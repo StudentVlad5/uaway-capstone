@@ -20,6 +20,7 @@ import usersRouter from "./routes/users.routes.js";
 import publicsRouter from "./routes/publicDetails.routes.js";
 import siteMapRouter from "./routes/sitemap.routes.js";
 import verificationRouter from "./routes/verification.routes.js";
+import serviceRequestRoutes from "./routes/serviceRequest.routes.js";
 import statsRouter from "./routes/stats.routes.js";
 
 import "./helper/cron.js";
@@ -65,6 +66,7 @@ app.use("/api/service-categories", serviceCategoriesRouter);
 app.use("/api/product-categories", productCategoriesRouter);
 app.use("/api/public", publicsRouter);
 app.use("/api/verification", verificationRouter);
+app.use("/api/service-requests", serviceRequestRoutes);
 app.use("/api/stats", statsRouter);
 app.use("/api", siteMapRouter);
 

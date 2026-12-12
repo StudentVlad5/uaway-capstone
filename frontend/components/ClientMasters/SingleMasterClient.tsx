@@ -3,19 +3,22 @@
 import { motion } from "framer-motion";
 import Image from "next/image";
 import {
-  Mail,
-  MessageCircle,
-  Send,
   Languages,
   MapPin,
   Euro,
   ArrowLeft,
   BookOpen,
+  Star,
+  ShieldCheck,
+  Building2,
+  ClipboardCheck,
+  CalendarPlus,
+  MessageSquareQuote,
 } from "lucide-react";
 import { Link } from "@/navigation";
 import defaultImage from "@/public/images/no-photo-available-icon.jpg";
-import { useState } from "react";
-import { ISpecialist } from "@/helper/types/specialist";
+import { useEffect, useState } from "react";
+import { ISpecialist } from "@/helper/types/specialist.js";
 import { useLocale, useTranslations } from "next-intl";
 import { Lang } from "@/helper/types/common";
 import Lightbox from "yet-another-react-lightbox";
@@ -27,18 +30,70 @@ import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
+import ServiceOrderModal from "../ServiceRequest/ServiceOrderModal";
+import { getSpecialistReviews } from "@/helper/api/serviceRequestApi";
+
+interface ReviewItem {
+  id: string;
+  taskTitle: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  authorName: string;
+}
+
+// Extended local type to safely read newly added backend fields without breaking existing ISpecialist
+type ExtendedSpecialist = ISpecialist & {
+  specialistCode?: string;
+  entityType?: "individual" | "company";
+  reviewsCount?: number;
+  availability?: {
+    status?: "available" | "busy" | "vacation" | "offline";
+  };
+  performanceMetrics?: {
+    completedOrders?: number;
+    isVerifiedDocuments?: boolean;
+  };
+  companyDetails?: {
+    legalName?: string;
+    teamSize?: number;
+  };
+};
 
 export default function SingleMasterClient({
   initialMaster,
 }: {
-  initialMaster: ISpecialist;
+  initialMaster: ExtendedSpecialist;
 }) {
   const master = initialMaster;
   const locale = useLocale() as Lang;
   const masterName = initialMaster.name[locale] || initialMaster.name.uk;
   const [index, setIndex] = useState(-1);
+  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const slides = master?.portfolio?.map((src) => ({ src })) || [];
   const t = useTranslations("specialists");
+
+  useEffect(() => {
+    let active = true;
+    getSpecialistReviews(master._id)
+      .then((data) => {
+        if (active && Array.isArray(data.reviews)) {
+          setReviews(data.reviews);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [master._id]);
+
+  const ratingValue = Number(master.rating || 0).toFixed(1);
+  const reviewsCount = master.reviewsCount ?? reviews.length;
+  const completedOrders = master.performanceMetrics?.completedOrders ?? 0;
+  const isAvailable =
+    (master.availability?.status || "available") === "available";
 
   return (
     <div className="min-h-screen bg-white pb-20 text-slate-900 mt-15">
@@ -58,13 +113,13 @@ export default function SingleMasterClient({
         </Link>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          {/* ЛІВА КОЛОНКА */}
+          {/* LEFT COLUMN */}
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             className="lg:col-span-4 space-y-6"
           >
-            <div className="relative h-[500px] w-full rounded-[40px] overflow-hidden shadow-2xl ring-4 ring-gray-50">
+            <div className="relative h-[460px] w-full rounded-[40px] overflow-hidden shadow-2xl ring-4 ring-gray-50">
               <Image
                 src={master.imageUrl || defaultImage}
                 alt={master.name[locale] || master.name.uk || "Master"}
@@ -73,7 +128,35 @@ export default function SingleMasterClient({
                 priority
                 className="object-cover"
               />
+
+              {/* Availability badge */}
+              <div className="absolute top-4 left-4">
+                <span
+                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider shadow-md ${
+                    isAvailable
+                      ? "bg-emerald-600 text-white"
+                      : "bg-amber-500 text-white"
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isAvailable ? "bg-white animate-pulse" : "bg-amber-100"
+                    }`}
+                  />
+                  {isAvailable ? "Available" : "Busy"}
+                </span>
+              </div>
             </div>
+
+            {/* Primary Order CTA Button */}
+            <button
+              type="button"
+              onClick={() => setIsOrderModalOpen(true)}
+              className="w-full py-4 px-6 bg-nl-red text-white rounded-3xl font-black text-lg uppercase tracking-wide shadow-xl shadow-nl-red/25 hover:scale-[1.02] active:scale-[0.99] transition flex items-center justify-center gap-3 cursor-pointer"
+            >
+              <CalendarPlus size={24} />
+              <span>{t("Order") || "Замовити послугу"}</span>
+            </button>
 
             <div className="bg-ua-blue/5 rounded-3xl p-6 border border-ua-blue/10 space-y-4">
               <div className="flex items-center gap-4">
@@ -108,32 +191,80 @@ export default function SingleMasterClient({
             </div>
           </motion.div>
 
-          {/* ПРАВА КОЛОНКА */}
+          {/* RIGHT COLUMN */}
           <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             className="lg:col-span-8 space-y-8"
           >
             <div>
-              <span className="bg-nl-red text-white px-5 py-1.5 rounded-full text-sm font-black uppercase tracking-widest shadow-md">
-                {master.specialty[locale] || master.specialty.uk}
-              </span>
-              <h1 className="text-5xl md:text-6xl font-black text-nl-blue mt-6 leading-tight">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="bg-nl-red text-white px-5 py-1.5 rounded-full text-sm font-black uppercase tracking-widest shadow-md">
+                  {master.specialty[locale] || master.specialty.uk}
+                </span>
+
+                {master.entityType === "company" && (
+                  <span className="inline-flex items-center gap-1.5 bg-slate-900 text-white px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
+                    <Building2 size={14} />
+                    Company
+                    {master.companyDetails?.teamSize
+                      ? ` (${master.companyDetails.teamSize})`
+                      : ""}
+                  </span>
+                )}
+
+                {master.specialistCode && (
+                  <span className="bg-slate-100 text-slate-600 px-3.5 py-1.5 rounded-full text-xs font-mono font-bold">
+                    {master.specialistCode}
+                  </span>
+                )}
+              </div>
+
+              <h1 className="text-4xl md:text-6xl font-black text-nl-blue mt-5 leading-tight">
                 {master.name[locale] || master.name.uk}
               </h1>
-              <div className="inline-flex items-center gap-3 bg-white/50 backdrop-blur-sm border border-slate-200 p-4 rounded-2xl mt-8 shadow-sm">
-                <span className="flex-shrink-0 w-10 h-10 bg-nl-blue/10 text-nl-blue rounded-full flex items-center justify-center">
-                  <BookOpen size={20} />
-                </span>
-                <div className="flex flex-col">
-                  <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
-                    {t("Academic Background")}
+
+              {/* Rating & Trust Summary Bar */}
+              <div className="flex flex-wrap items-center gap-4 mt-5">
+                <div className="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 px-4 py-2 rounded-2xl">
+                  <Star size={20} className="text-amber-500 fill-amber-500" />
+                  <span className="text-lg font-black text-slate-900">
+                    {ratingValue}
                   </span>
-                  <h3 className="text-base md:text-lg font-bold text-slate-700">
-                    {master.education[locale] || master.education.uk}
-                  </h3>
+                  <span className="text-sm text-slate-500 font-semibold">
+                    ({reviewsCount})
+                  </span>
                 </div>
+
+                <div className="inline-flex items-center gap-2 bg-slate-50 border border-slate-200 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700">
+                  <ClipboardCheck size={18} className="text-ua-blue" />
+                  <span>{completedOrders} completed</span>
+                </div>
+
+                {master.performanceMetrics?.isVerifiedDocuments && (
+                  <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl text-sm font-bold text-emerald-700">
+                    <ShieldCheck size={18} />
+                    <span>Verified</span>
+                  </div>
+                )}
               </div>
+
+              {master.education &&
+                (master.education[locale] || master.education.uk) && (
+                  <div className="inline-flex items-center gap-3 bg-white/50 backdrop-blur-sm border border-slate-200 p-4 rounded-2xl mt-6 shadow-sm">
+                    <span className="flex-shrink-0 w-10 h-10 bg-nl-blue/10 text-nl-blue rounded-full flex items-center justify-center">
+                      <BookOpen size={20} />
+                    </span>
+                    <div className="flex flex-col">
+                      <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
+                        {t("Academic Background")}
+                      </span>
+                      <h3 className="text-base md:text-lg font-bold text-slate-700">
+                        {master.education[locale] || master.education.uk}
+                      </h3>
+                    </div>
+                  </div>
+                )}
             </div>
 
             {master.description && (
@@ -144,23 +275,10 @@ export default function SingleMasterClient({
               </div>
             )}
 
+            {/* Languages & Protected Contact Notice */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex items-center gap-5 p-6 bg-white rounded-3xl shadow-sm border-2 border-gray-100 hover:border-ua-blue transition-colors">
-                <div className="w-14 h-14 bg-ua-blue rounded-2xl flex items-center justify-center text-white shrink-0">
-                  <Mail size={28} />
-                </div>
-                <div className="min-w-0">
-                  <h5 className="font-black text-slate-900 uppercase text-xs tracking-widest">
-                    Email
-                  </h5>
-                  <p className="text-lg font-bold text-ua-blue truncate">
-                    {master.email || t("Not specified")}
-                  </p>
-                </div>
-              </div>
-
               <div className="flex flex-col gap-3 p-6 bg-white rounded-3xl shadow-sm border-2 border-gray-100">
-                <div className="flex items-center gap-2 text-nl-blue mb-2">
+                <div className="flex items-center gap-2 text-nl-blue mb-1">
                   <Languages size={20} />
                   <span className="font-black uppercase text-xs tracking-widest text-slate-900">
                     {t("Languages")}
@@ -170,42 +288,30 @@ export default function SingleMasterClient({
                   {master.languages?.map((l) => (
                     <span
                       key={l}
-                      className="bg-nl-blue text-white px-4 py-2 rounded-xl text-sm font-bold capitalize"
+                      className="bg-nl-blue text-white px-4 py-2 rounded-xl text-sm font-bold uppercase"
                     >
                       {l}
                     </span>
                   ))}
                 </div>
               </div>
+
+              <div className="flex flex-col justify-between p-6 bg-slate-50 rounded-3xl border-2 border-slate-100">
+                <p className="text-sm font-semibold text-slate-600 leading-relaxed">
+                  Direct phone and messenger contacts are shared automatically
+                  once the specialist confirms your service request.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsOrderModalOpen(true)}
+                  className="mt-4 py-3 px-5 bg-ua-blue text-white rounded-2xl font-bold text-sm hover:opacity-95 transition w-fit cursor-pointer"
+                >
+                  {t("Order") || "Замовити послугу"}
+                </button>
+              </div>
             </div>
 
-            {/* Месенджери */}
-            <div className="flex flex-wrap gap-4 pt-4">
-              {master.telegram && (
-                <a
-                  href={`https://t.me/${master.telegram.replace("@", "")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 min-w-[200px] flex items-center justify-center gap-3 py-4 bg-[#0088cc] text-white rounded-2xl font-black hover:scale-105 transition shadow-xl"
-                >
-                  <Send size={22} />
-                  <span>TELEGRAM</span>
-                </a>
-              )}
-              {master.whatsapp && (
-                <a
-                  href={`https://wa.me/${master.whatsapp.replace(/\D/g, "")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 min-w-[200px] flex items-center justify-center gap-3 py-4 bg-[#25D366] text-white rounded-2xl font-black hover:scale-105 transition shadow-xl"
-                >
-                  <MessageCircle size={22} />
-                  <span>WHATSAPP</span>
-                </a>
-              )}
-            </div>
-
-            {/* СЕКЦІЯ ПОРТФОЛІО */}
+            {/* PORTFOLIO SECTION */}
             {master?.portfolio && master.portfolio.length > 0 && (
               <div className="mt-12 space-y-6">
                 <div className="flex items-center justify-between">
@@ -249,27 +355,83 @@ export default function SingleMasterClient({
                   ))}
                 </Swiper>
 
-                {/* Модальне вікно для перегляду */}
                 <Lightbox
                   index={index}
                   open={index >= 0}
                   close={() => setIndex(-1)}
                   slides={slides}
-                  plugins={[Zoom]} // Додаємо плагін зуму
+                  plugins={[Zoom]}
                   zoom={{
-                    maxZoomPixelRatio: 3, // Наскільки сильно можна збільшити
+                    maxZoomPixelRatio: 3,
                     zoomInMultiplier: 2,
                     doubleTapDelay: 300,
                   }}
                   carousel={{
-                    padding: "0px", // Прибираємо відступи повністю для максимального розміру
+                    padding: "0px",
                   }}
                 />
               </div>
             )}
+
+            {/* CLIENT REVIEWS SECTION */}
+            <div className="mt-12 pt-8 border-t border-slate-200 space-y-6">
+              <div className="flex items-center justify-between">
+                <h4 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-3">
+                  <MessageSquareQuote size={28} className="text-ua-blue" />
+                  <span>Reviews ({reviewsCount})</span>
+                </h4>
+                <div className="flex items-center gap-1.5 text-amber-500 font-black text-xl">
+                  <Star size={22} className="fill-amber-500" />
+                  <span>{ratingValue} / 5.0</span>
+                </div>
+              </div>
+
+              {reviews.length === 0 ? (
+                <div className="bg-slate-50 rounded-3xl p-6 text-slate-500 text-sm font-medium border border-slate-100">
+                  No written reviews yet. Be the first to order a service and
+                  leave feedback!
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="p-5 bg-white rounded-3xl border border-slate-200 shadow-sm space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900 text-sm">
+                          {rev.authorName}
+                        </span>
+                        <div className="flex items-center gap-1 text-amber-500 font-bold text-sm">
+                          <Star size={14} className="fill-amber-500" />
+                          <span>{rev.rating}</span>
+                        </div>
+                      </div>
+                      <p className="text-xs font-semibold text-ua-blue">
+                        {rev.taskTitle}
+                      </p>
+                      {rev.comment && (
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                          {rev.comment}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </motion.div>
         </div>
       </div>
+
+      {/* Service Order Modal */}
+      <ServiceOrderModal
+        isOpen={isOrderModalOpen}
+        onClose={() => setIsOrderModalOpen(false)}
+        specialist={master}
+        specialistName={masterName}
+        locale={locale}
+      />
     </div>
   );
 }

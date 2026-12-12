@@ -1,4 +1,3 @@
-// proxy.ts
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
@@ -14,22 +13,15 @@ const intlMiddleware = createIntlMiddleware({
 });
 
 export default function proxy(request: NextRequest) {
-  // 1️⃣ СПОЧАТКУ next-intl
   const intlResponse = intlMiddleware(request);
 
-  // Якщо next-intl зробив redirect — повертаємо одразу
-  if (intlResponse) {
-    const location = intlResponse.headers.get("location");
-    if (location) {
-      return intlResponse;
-    }
+  // Return immediately if next-intl issued a redirect
+  if (intlResponse && intlResponse.headers.get("location")) {
+    return intlResponse;
   }
 
-  // 2️⃣ ТЕПЕР можна працювати з URL
-  const url = request.nextUrl;
-  const pathname = url.pathname;
+  const { pathname } = request.nextUrl;
 
-  // locale тепер гарантовано в URL
   const locale =
     locales.find(
       (l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`),
@@ -45,17 +37,14 @@ export default function proxy(request: NextRequest) {
   );
   const isAuthRoute = authRoutes.some((path) => cleanPathname.startsWith(path));
 
-  // 🔒 Protected
   if (isProtectedRoute && !accessToken) {
     return NextResponse.redirect(new URL(`/${locale}/login`, request.url));
   }
 
-  // 🚪 Auth pages
   if (isAuthRoute && accessToken) {
     return NextResponse.redirect(new URL(`/${locale}/profile`, request.url));
   }
 
-  // 3️⃣ Продовжуємо звичайний flow
   return intlResponse ?? NextResponse.next();
 }
 

@@ -61,6 +61,7 @@ services:
       - .env
     environment:
       - PORT=3000
+      - INTERNAL_API_URL=http://backend:3030/api
     volumes:
       - ./frontend:/app
       - /app/node_modules

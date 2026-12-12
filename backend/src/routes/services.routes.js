@@ -1,6 +1,6 @@
 import express from "express";
-import uploadCloud from "../middlewares/uploadMiddleware";
-import { verifyToken, requireRole } from "../middlewares/auth.middleware";
+import uploadCloud from "../middlewares/uploadMiddleware.js";
+import { verifyToken, requireRole } from "../middlewares/auth.middleware.js";
 import {
   createService,
   getServices,
@@ -17,7 +17,7 @@ router.post(
   verifyToken,
   requireRole(["seller", "admin"]),
   uploadCloud.single("avatar"),
-  createService
+  createService,
 );
 
 router.get("/", getServices);
@@ -25,7 +25,7 @@ router.get(
   "/stats",
   verifyToken,
   requireRole(["seller", "admin"]),
-  getServicesStats
+  getServicesStats,
 );
 router.get("/:id", getServiceById);
 
@@ -34,14 +34,14 @@ router.put(
   verifyToken,
   requireRole(["seller", "admin"]),
   uploadCloud.single("avatar"),
-  updateService
+  updateService,
 );
 
 router.delete(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  deleteService
+  deleteService,
 );
 
 export default router;
