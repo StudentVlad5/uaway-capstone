@@ -1,7 +1,7 @@
 import { ProductCardProps } from "@/helper/types/product";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { Sparkles, Recycle } from "lucide-react"; // Додаємо іконки
 import { Lang } from "@/helper/types/common";
 

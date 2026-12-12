@@ -1,7 +1,7 @@
 import { getPublicNews } from "@/helper/api/viewProductData";
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { useEffect, useState } from "react";
 import { NewsCardSkeleton } from "./NewsCardSkeleton";
 import { motion } from "framer-motion";

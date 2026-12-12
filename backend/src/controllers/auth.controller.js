@@ -1,6 +1,8 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
+import crypto from "crypto";
+import { sendRegistrationEmail } from "../helper/email_notifications.js";
 
 const JWT_SECRET = process.env.SECRET_KEY || "supersecretjwt";
 
@@ -13,15 +15,23 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: "Email already registered" });
 
     const hashed = await bcrypt.hash(password, 10);
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const tokenExpires = Date.now() + 24 * 60 * 60 * 1000; // діє 24 години
+
     const user = await User.create({
       email,
       password: hashed,
       phone,
       emailVerified: false,
+      verificationTokenEmail: token,
+      verificationTokenEmailExpires: tokenExpires,
       phoneVerified: false,
       role: "user",
     });
 
+    const verifyUrl = `https://uaway.eu/verify-email?token=${token}`;
+    await sendRegistrationEmail(email, verifyUrl);
     res
       .status(201)
       .json({ message: "User created", user: { email: user.email } });

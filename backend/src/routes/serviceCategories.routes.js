@@ -1,11 +1,11 @@
 import express from "express";
 import {
-  getAllCategories,
-  getCategoriesById,
-  addCategory,
-  updateCategoryById,
-  deleteCategoryById,
-} from "../controllers/category.controller.js";
+  getAllServiceCategories,
+  getServiceCategoriesById,
+  addServiceCategory,
+  updateServiceCategoryById,
+  deleteServeceCategoryById,
+} from "../controllers/servicesCategory.controller.js";
 import { requireRole, verifyToken } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
@@ -14,30 +14,35 @@ router.get(
   "/",
   verifyToken,
   requireRole(["seller", "admin"]),
-  getAllCategories
+  getAllServiceCategories
 );
 
 router.get(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  getCategoriesById
+  getServiceCategoriesById
 );
 
-router.post("/", verifyToken, requireRole(["seller", "admin"]), addCategory);
+router.post(
+  "/",
+  verifyToken,
+  requireRole(["seller", "admin"]),
+  addServiceCategory
+);
 
 router.put(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  updateCategoryById
+  updateServiceCategoryById
 );
 
 router.delete(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  deleteCategoryById
+  deleteServeceCategoryById
 );
 
 export default router;

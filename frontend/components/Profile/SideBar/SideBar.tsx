@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Cookies from "js-cookie";
 import { UserProfile } from "@/helper/types/userData";
 import { BASE_URL } from "@/helper/CONST";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import {
   IconAddProduct,
   IconFavorites,

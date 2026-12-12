@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/navigation";
 import { Input } from "@/components/UI/Input/Input";
 import { Button } from "@/components/UI/Button/Button";
 import { BASE_URL } from "@/helper/CONST";
@@ -26,11 +26,12 @@ export default function RegisterForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password, phone }),
       });
+      const data = await res.json();
 
       if (res.ok) {
-        router.push("/profile");
+        router.push("/login");
+        router.refresh();
       } else {
-        const data = await res.json();
         setError(data.message || t("Registration error"));
       }
     } catch (err) {

@@ -137,7 +137,7 @@
     "Education": "Ausbildung",
     "Profile description": "Profilbeschreibung",
     "Phone": "Telefon",
-    "order": "Mindestbestellung (€)",
+    "order": "Preis pro Stunde, ab (€)",
     "Rating": "Bewertung",
     "City and Country": "Stadt und Land",
     "Enter a city (eg Amsterdam, NL)": "Geben Sie eine Stadt ein (z. B. Amsterdam, NL)",
@@ -150,6 +150,8 @@
     "Delete": "Löschen"
   },
   "specialists": {
+    "Academic Background": "Akademischer Hintergrund",
+    "Price per hour": "Preis pro Stunde, ab",
     "Please log in": "Bitte melden Sie sich an",
     "metadata_title": "Unsere Spezialisten in Europa",
     "metadata_description": "Finden Sie verifizierte Spezialisten und Dienstleister in Europa. Suche nach Kategorien und Standort: Ärzte, Handwerker, Berater und mehr an einem Ort.",
@@ -165,7 +167,7 @@
     "Failed to load wizard data": "Assistentendaten konnten nicht geladen werden",
     "Back to the masters": "Zurück zu den Meistern",
     "Location": "Standort",
-    "Order": "Befehl",
+    "Order": "Preis pro Stunde",
     "From": "Aus",
     "The price is negotiable": "Der Preis ist Verhandlungsbasis",
     "Not specified": "Nicht angegeben",

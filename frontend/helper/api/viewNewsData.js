@@ -15,7 +15,6 @@ export async function getNews(token) {
   if (!res.ok) {
     throw new Error("Failed to fetch news");
   }
-
   return res.json();
 }
 
@@ -42,7 +41,7 @@ export async function saveNews(token, formData) {
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(
-      errorData.message || `Failed to ${isUpdate ? "update" : "create"} news`
+      errorData.message || `Failed to ${isUpdate ? "update" : "create"} news`,
     );
   }
 

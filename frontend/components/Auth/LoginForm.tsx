@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/navigation";
 import { Input } from "@/components/UI/Input/Input";
 import { Button } from "@/components/UI/Button/Button";
 import Cookies from "js-cookie";
@@ -31,9 +31,9 @@ export default function LoginForm() {
         Cookies.set("accessToken", data.token, {
           expires: 1,
         });
+        router.refresh();
         router.push("/profile");
       } else {
-        const data = await res.json();
         setError(data.message || t("Invalid email"));
       }
     } catch (err) {

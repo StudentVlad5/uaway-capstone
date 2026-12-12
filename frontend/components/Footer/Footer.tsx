@@ -1,6 +1,6 @@
 "use client";
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
+import { Link } from "@/navigation";
 
 export const Footer: React.FC = () => {
   const t = useTranslations("foot");

@@ -7,7 +7,7 @@ import { ISpecialist } from "@/helper/types/specialist";
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import defaultImage from "@/public/images/no-photo-available-icon.jpg";
 import { Lang } from "@/helper/types/common";
 
@@ -98,9 +98,9 @@ export const ProvidersSection: React.FC = () => {
                       {provider.name[locale] || provider.name.uk}
                     </h3>
                     <p className="text-blue-600 capitalize text-center">
-                      {provider.specialty[locale].length < 20
-                        ? provider.specialty[locale]
-                        : provider.specialty[locale].slice(0, 20) + "..."}
+                      {provider?.specialty[locale]?.length < 20
+                        ? provider?.specialty[locale]
+                        : provider?.specialty[locale]?.slice(0, 20) + "..."}
                     </p>
                   </Link>
                 ))}

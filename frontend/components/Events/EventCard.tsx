@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { IActiveEvent } from "@/helper/types/activeEvent";
 import { Lang } from "@/helper/types/common";

@@ -19,14 +19,14 @@ export const SPECIALIST_LANGUAGES = [
   "ar",
 ];
 
-// export const BASE_URL =
-//   "https://ukrainians-in-the-netherlands-backend.onrender.com/api";
-// export const BASE_URL = "http://localhost:3030/api";
-// export const BASE_URL = "http://127.0.0.1:3030/api";
+const IS_SERVER = typeof window === "undefined";
 
-export const SEO_URL = "https://uaway.eu/";
-export const BASE_URL =
-  "https://ukrainians-in-the-netherlands-backend.fly.dev/api";
+export const BASE_URL = IS_SERVER
+  ? process.env.INTERNAL_API_URL || "http://backend:3030/api"
+  : process.env.NEXT_PUBLIC_API_URL || "http://localhost:3030/api";
+
+export const SEO_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const container = {
   hidden: {},

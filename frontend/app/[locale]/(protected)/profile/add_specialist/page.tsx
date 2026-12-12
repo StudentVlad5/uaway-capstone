@@ -18,7 +18,7 @@ import {
   deleteSpecialist,
 } from "@/helper/api/viewSpecialistData";
 import { SpecialistForm } from "@/components/Administration/SpecialistForm/SpecialistForm";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/navigation";
 import { refreshUserProfile } from "@/helper/api/viewProfileData";
 import { useTranslations, useLocale } from "next-intl";
 import type { Lang } from "@/helper/types/common";
@@ -132,7 +132,7 @@ export default function SpecialistsDashboardPage() {
                     <td className="p-2">
                       {(() => {
                         const cat = category.find(
-                          (it) => it._id === s.category
+                          (it) => it._id === s.category,
                         );
                         return cat ? cat.title[locale] : "—";
                       })()}

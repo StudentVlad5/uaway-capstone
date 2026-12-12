@@ -103,7 +103,7 @@ export function ProductForm({
       <section className="space-y-4">
         <h3 className="font-bold text-lg border-b pb-1">Назва товару</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {(["uk", "en", "nl", "de"] as const).map((lang) => (
+          {(["uk", "en", "nl", "de", "pl"] as const).map((lang) => (
             <Input
               key={lang}
               id={`title-${lang}`}

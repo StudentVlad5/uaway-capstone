@@ -72,7 +72,7 @@ export const updateNews = async (req, res) => {
     const updatedNews = await News.findByIdAndUpdate(
       id,
       { $set: data },
-      { new: true } // Повернути вже оновлений об'єкт
+      { new: true }, // Повернути вже оновлений об'єкт
     );
 
     res.json(updatedNews);
@@ -103,8 +103,6 @@ export const deleteNews = async (req, res) => {
 
 export const getNewsBySlugOrId = async (req, res) => {
   const { idOrSlug } = req.params;
-
-  console.log("idOrSlug:", idOrSlug);
 
   let query;
 

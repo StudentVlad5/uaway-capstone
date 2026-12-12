@@ -1,41 +1,23 @@
 "use client";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { useTranslations } from "next-intl";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { navMenu } from "@/helper/CONST";
 import { useState, useEffect } from "react";
 import { MenuIcon, XIcon } from "../UI/Icons/icons";
 
-function NavItem({ item, locale, t, pathname, onClick }) {
+function NavItem({ item, t, pathname, onClick }) {
   const [isHovered, setIsHovered] = useState(false);
+
   const itemPath = item.path.startsWith("/") ? item.path : `/${item.path}`;
-
-  const pathnameWithoutLocale = pathname.replace(
-    new RegExp(`^/${locale}(/|$)`),
-    "/",
-  );
-
-  const normalizedPathname = pathnameWithoutLocale.startsWith("/")
-    ? pathnameWithoutLocale
-    : `/${pathnameWithoutLocale}`;
-
-  //  Прибираємо локаль із pathname через RegExp
   const isActive =
-    itemPath === "/"
-      ? normalizedPathname === "/"
-      : normalizedPathname.startsWith(itemPath);
+    itemPath === "/" ? pathname === "/" : pathname.startsWith(itemPath);
 
   return (
     <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-      <Link
-        href={`/${locale}${
-          item.path.startsWith("/") ? item.path : `/${item.path}`
-        }`}
-        onClick={onClick}
-        className="w-full text-center"
-      >
+      <Link href={itemPath} onClick={onClick} className="w-full text-center">
         <motion.span
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}

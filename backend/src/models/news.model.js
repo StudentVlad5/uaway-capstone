@@ -5,6 +5,7 @@ const MultilangSchema = {
   en: { type: String, default: "" },
   nl: { type: String, default: "" },
   de: { type: String, default: "" },
+  pl: { type: String, default: "" },
 };
 
 const NewsSchema = new Schema(
@@ -27,7 +28,7 @@ const NewsSchema = new Schema(
       },
     ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export const News = model("News", NewsSchema);

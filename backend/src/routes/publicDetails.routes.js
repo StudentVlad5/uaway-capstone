@@ -8,7 +8,9 @@ import {
   gePublicServices,
   gePublicActiveEvents,
   getPublicActiveEventById,
-  getAllTestimonials,
+  getAllPublicTestimonials,
+  getAllServiceCategories,
+  getAllProductsCategories,
 } from "../controllers/publicDetails.controller.js";
 
 const router = express.Router();
@@ -21,6 +23,9 @@ router.get("/products/:id", getPublicProductById);
 router.get("/services", gePublicServices);
 router.get("/active-events", gePublicActiveEvents);
 router.get("/active-events/:id", getPublicActiveEventById);
-router.get("/testimonials", getAllTestimonials);
+router.get("/testimonials", getAllPublicTestimonials);
+router.get("/service-categories", getAllServiceCategories);
+router.get("/product-categories", getAllProductsCategories);
+router.get("/sitemap-data", getAllProductsCategories);
 
 export default router;

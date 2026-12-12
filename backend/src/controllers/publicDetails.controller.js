@@ -3,45 +3,72 @@ import Testimonial from "../models/testimonial.model.js";
 
 export const getPublicSpecialists = async (req, res) => {
   try {
-    let specialists = [];
-    const limit = parseInt(req.query.limit);
-    if (limit) {
-      specialists = await Specialist.find({ isActive: true })
-        .sort({ rating: -1 })
-        .limit(limit);
-    } else {
-      specialists = await Specialist.find({ isActive: true }).sort({
-        rating: -1,
-      });
+    const {
+      page = 1,
+      limit = 10,
+      categories,
+      lat,
+      lng,
+      radius = 50,
+      search,
+      languages,
+    } = req.query;
+
+    const query = { isActive: true };
+
+    // 1. Пошук за категоріями та мовами
+    if (categories) {
+      query.category = { $in: categories.split(",") };
     }
-    res.json(specialists);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+    if (languages) {
+      query.languages = { $in: languages.split(",") };
+    }
 
-export const getPublicProductsWithLimits = async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 8; // Співпадає з фронтендом
-    const skip = (page - 1) * limit;
+    // 2. Пошук по імені (текстовий)
+    if (search) {
+      const searchRegex = { $regex: search, $options: "i" };
+      query.$or = [
+        { "name.uk": searchRegex },
+        { "name.en": searchRegex },
+        { "name.nl": searchRegex },
+        { "name.de": searchRegex },
+      ];
+    }
 
-    // Отримуємо продукти
-    const products = await Product.find({ status: "active" })
-      .sort({ updatedAt: -1 })
+    // 3. Гео-фільтрація за координатами (Bounding Box)
+    if (lat && lng) {
+      const floatLat = parseFloat(lat);
+      const floatLng = parseFloat(lng);
+      const rad = parseInt(radius);
+
+      // Приблизний розрахунок: 1 градус широти ≈ 111 км
+      const latDelta = rad / 111;
+      // Довгота залежить від широти (косинус широти)
+      const lngDelta = rad / (111 * Math.cos(floatLat * (Math.PI / 180)));
+
+      query["location.lat"] = {
+        $gte: floatLat - latDelta,
+        $lte: floatLat + latDelta,
+      };
+      query["location.lng"] = {
+        $gte: floatLng - lngDelta,
+        $lte: floatLng + lngDelta,
+      };
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const specialists = await Specialist.find(query)
+      .sort({ rating: -1 })
       .skip(skip)
-      .limit(limit);
+      .limit(parseInt(limit));
 
-    // Отримуємо загальну кількість активних продуктів
-    const total = await Product.countDocuments({ status: "active" });
+    const total = await Specialist.countDocuments(query);
 
     res.json({
-      success: true,
-      data: products,
+      data: specialists,
       pagination: {
         total,
-        page,
-        limit,
+        page: parseInt(page),
         totalPages: Math.ceil(total / limit),
       },
     });
@@ -50,7 +77,122 @@ export const getPublicProductsWithLimits = async (req, res) => {
   }
 };
 
-/** READ ONE */
+// export const getPublicProductsWithLimits = async (req, res) => {
+//   try {
+//     const page = parseInt(req.query.page) || 1;
+//     const limit = parseInt(req.query.limit) || 8; // Співпадає з фронтендом
+//     const skip = (page - 1) * limit;
+
+//     // Отримуємо продукти
+//     const products = await Product.find({ status: "active" })
+//       .sort({ updatedAt: -1 })
+//       .skip(skip)
+//       .limit(limit);
+
+//     // Отримуємо загальну кількість активних продуктів
+//     const total = await Product.countDocuments({ status: "active" });
+
+//     res.json({
+//       success: true,
+//       data: products,
+//       pagination: {
+//         total,
+//         page,
+//         limit,
+//         totalPages: Math.ceil(total / limit),
+//       },
+//     });
+//   } catch (error) {
+//     res.status(500).json({ message: error.message });
+//   }
+// };
+
+export const getPublicProductsWithLimits = async (req, res) => {
+  try {
+    const {
+      page = 1,
+      limit = 10,
+      categories,
+      lat,
+      lng,
+      radius = 50,
+      search,
+    } = req.query;
+
+    // Початковий фільтр: тільки активні товари
+    const query = { status: "active" };
+
+    // 1. Фільтрація за категоріями
+    if (categories) {
+      // split(',') дозволяє передавати кілька категорій через кому
+      query.category = { $in: categories.split(",") };
+    }
+
+    // 2. Пошук по заголовку та опису (мультимовний regex)
+    if (search) {
+      const searchRegex = { $regex: search, $options: "i" };
+      query.$or = [
+        { "title.uk": searchRegex },
+        { "title.en": searchRegex },
+        { "title.nl": searchRegex },
+        { "title.de": searchRegex },
+        { "description.uk": searchRegex },
+        { "description.en": searchRegex },
+        { "description.nl": searchRegex },
+        { "description.de": searchRegex },
+        { tags: searchRegex },
+      ];
+    }
+
+    // 3. Гео-фільтрація за координатами (Bounding Box)
+    if (lat && lng) {
+      const floatLat = parseFloat(lat);
+      const floatLng = parseFloat(lng);
+      const rad = parseInt(radius);
+
+      // 1 градус широти ≈ 111 км
+      const latDelta = rad / 111;
+      // Довгота залежить від широти
+      const lngDelta = rad / (111 * Math.cos(floatLat * (Math.PI / 180)));
+
+      query["location.lat"] = {
+        $gte: floatLat - latDelta,
+        $lte: floatLat + latDelta,
+      };
+      query["location.lng"] = {
+        $gte: floatLng - lngDelta,
+        $lte: floatLng + lngDelta,
+      };
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    // Виконуємо запит із сортуванням, пагінацією та populate
+    const [products, total] = await Promise.all([
+      Product.find(query)
+        .populate("user", "fullName email phone telegram whatsapp") // Дані продавця для SingleProductPage
+        .populate("category") // Якщо категорія - це посилання на іншу модель
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit))
+        .lean(),
+      Product.countDocuments(query),
+    ]);
+
+    res.json({
+      data: products,
+      pagination: {
+        total,
+        currentPage: parseInt(page),
+        totalPages: Math.ceil(total / parseInt(limit)),
+      },
+    });
+  } catch (error) {
+    console.error("Get public products error:", error);
+    res.status(500).json({ message: "Error loading products" });
+  }
+};
+
 export const getPublicSpecialistById = async (req, res) => {
   try {
     const specialist = await Specialist.findById(req.params.id);
@@ -79,7 +221,7 @@ export const getPublicProducts = async (req, res) => {
         updatedAt: -1,
       });
     }
-    console.log("products", products);
+
     res.json(products);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -247,6 +389,8 @@ export const gePublicActiveEvents = async (req, res) => {
 
 // Контролер для отримання одного івенту за ID
 import mongoose from "mongoose"; // Переконайтеся, що цей імпорт є зверху файлу
+import { ServiceCategories } from "../models/servicesCategories.model.js";
+import { ProductCategories } from "../models/productCategories.model.js";
 
 export const getPublicActiveEventById = async (req, res) => {
   const { id } = req.params;
@@ -322,7 +466,7 @@ export const getPublicActiveEventById = async (req, res) => {
   }
 };
 
-export const getAllTestimonials = async (req, res) => {
+export const getAllPublicTestimonials = async (req, res) => {
   try {
     const testimonials = await Testimonial.find().sort({ createdAt: -1 });
     res.status(200).json(testimonials);
@@ -332,5 +476,22 @@ export const getAllTestimonials = async (req, res) => {
       message: "Помилка при отриманні відгуків",
       error: error.message,
     });
+  }
+};
+
+export const getAllServiceCategories = async (req, res) => {
+  try {
+    const result = await ServiceCategories.find().sort({ "title.uk": 1 });
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching categories" });
+  }
+};
+export const getAllProductsCategories = async (req, res) => {
+  try {
+    const result = await ProductCategories.find().sort({ "title.uk": 1 });
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching categories" });
   }
 };

@@ -137,7 +137,7 @@
     "Education": "Education",
     "Profile description": "Profile description",
     "Phone": "Phone",
-    "order": "Min. order (€)",
+    "order": "Price per hour, from (€)",
     "Rating": "Rating",
     "City and Country": "City and Country",
     "Enter a city (eg Amsterdam, NL)": "Enter a city (e.g. Amsterdam, NL)",
@@ -150,6 +150,8 @@
     "Delete": "Delete"
   },
   "specialists": {
+    "Academic Background": "Academic background",
+    "Price per hour": "Price per hour, from",
     "Please log in": "Please log in",
     "metadata_title": "Our Specialists in Europe",
     "metadata_description": "Find verified specialists and service providers in Europe. From legal advice to beauty services—search by category and location to find the best expert for your needs.",
@@ -165,7 +167,7 @@
     "Failed to load wizard data": "Failed to load wizard data",
     "Back to the masters": "Back to the masters",
     "Location": "Location",
-    "Order": "Order",
+    "Order": "Price per hour",
     "From": "From",
     "The price is negotiable": "The price is negotiable",
     "Not specified": "Not specified",

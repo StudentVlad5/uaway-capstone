@@ -31,7 +31,7 @@ export const editUserData = async (token, id, formData) => {
 };
 
 export const DeleteUserData = async (token, id) => {
-  await fetch(`${BASE_URL}/users/${id}`, {
+  const res = await fetch(`${BASE_URL}/users/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -40,6 +40,5 @@ export const DeleteUserData = async (token, id) => {
     const errorData = await res.json();
     throw new Error(errorData.message || "Failed to remove");
   }
-
-  return res.json();
+  return res.status !== 204 ? res.json() : { success: true };
 };

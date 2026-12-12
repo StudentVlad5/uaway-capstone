@@ -10,7 +10,7 @@ import {
 } from "@/components/UI/Dialog/dialog";
 import { Button } from "@/components/UI/Button/Button";
 import Cookies from "js-cookie";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/navigation";
 import { useTranslations, useLocale } from "next-intl";
 
 import { IOrder, IOrdersResponse } from "@/helper/types/orders";

@@ -5,7 +5,7 @@ export interface ISpecialist {
   isActive: boolean;
   name: MultilangString;
   specialty: MultilangString;
-  education?: MultilangString;
+  education: MultilangString;
   description?: MultilangString;
   imageUrl?: string;
   languages: string[];

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import hero_img from "@/helper/images/hero_img.webp";
 import { useTranslations } from "next-intl";
 

@@ -1,7 +1,7 @@
 import { BASE_URL, SEO_URL } from "@/helper/CONST";
 import { MetadataRoute } from "next";
 
-const locales = ["uk", "en", "nl", "de"]; // Додайте ваші мови
+const locales = ["uk", "en", "nl", "de"];
 interface SitemapItem {
   id: string;
   lastModified: string | Date;
@@ -17,7 +17,7 @@ interface SitemapData {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const response = await fetch(`${BASE_URL}/sitemap-data`, {
-      next: { revalidate: 60 }, // Кешувати мінімум на хвилину
+      next: { revalidate: 60 },
     });
 
     if (!response.ok) {
@@ -43,7 +43,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       })),
     );
     // 2. Динамічні маршрути
-    // Створюємо функцію-помічник для мапінгу
     const mapDynamic = (
       items: SitemapItem[],
       path: string,
@@ -71,7 +70,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [...staticRoutes, ...dynamicRoutes];
   } catch (error) {
     console.error("SITEMAP ERROR:", error);
-    // Якщо бекенд впав, повертаємо хоча б статику
     return [];
   }
 }

@@ -14,6 +14,7 @@ import Cookies from "js-cookie";
 import { useTranslations } from "next-intl";
 import { UserProfile } from "@/helper/types/userData";
 import { DeleteUserData, getAllUsers } from "@/helper/api/viewUsersData";
+import { onFetchError, onSuccess } from "@/lib/Messages/NotifyMessages";
 
 export default function UsersAdministrationPage() {
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -34,9 +35,10 @@ export default function UsersAdministrationPage() {
         const data = await getAllUsers(token, page, search);
         setUsers(data.users);
         setTotalPages(data.totalPages);
-        setIsFatch(false);
       } catch (error) {
         console.log(error);
+      } finally {
+        setIsFatch(false);
       }
     };
     if ((!isModalOpen && (search === "" || search.length > 3)) || isFatch)
@@ -50,8 +52,15 @@ export default function UsersAdministrationPage() {
 
   const deleteUser = async (id: string) => {
     if (!confirm(t("Are you sure?"))) return;
-    await DeleteUserData(token, id);
-    setIsFatch(true);
+
+    try {
+      await DeleteUserData(token, id);
+      setUsers((prevUsers) => prevUsers.filter((user) => user._id !== id));
+      onSuccess("User deleted");
+    } catch (error) {
+      console.error("Delete failed", error);
+      onFetchError(`Delete failed: ${error}`);
+    }
   };
 
   return (

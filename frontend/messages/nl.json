@@ -137,7 +137,7 @@
     "Education": "Opleiding",
     "Profile description": "Profielbeschrijving",
     "Phone": "Telefoon",
-    "order": "Minimale bestelling (€)",
+    "order": "Prijs per uur, vanaf (€)",
     "Rating": "Beoordeling",
     "City and Country": "Stad en land",
     "Enter a city (eg Amsterdam, NL)": "Voer een stad in (bijv. Amsterdam, NL)",
@@ -150,6 +150,8 @@
     "Delete": "Verwijderen"
   },
   "specialists": {
+    "Academic Background": "Academische achtergrond",
+    "Price per hour": "Prijs per uur, vanaf",
     "Please log in": "Gelieve in te loggen",
     "metadata_title": "Onze Specialisten in Europa",
     "metadata_description": "Vind gekwalificeerde specialisten en vakmensen in Europa. Bekijk profielen, portfolio's en recensies. Zoek eenvoudig op categorie, stad of straal in uw buurt.",
@@ -165,7 +167,7 @@
     "Failed to load wizard data": "Kan wizardgegevens niet laden",
     "Back to the masters": "Terug naar de meesters",
     "Location": "Locatie",
-    "Order": "Volgorde",
+    "Order": "Prijs per uur",
     "From": "Van",
     "The price is negotiable": "De prijs is bespreekbaar",
     "Not specified": "Niet gespecificeerd",

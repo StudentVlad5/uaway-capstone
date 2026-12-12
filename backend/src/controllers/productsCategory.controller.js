@@ -1,8 +1,8 @@
-import { Categories } from "../models/categories.model.js";
+import { ProductCategories } from "../models/productCategories.model.js";
 
-export const addCategory = async (req, res) => {
+export const addProductCategory = async (req, res) => {
   try {
-    const newCategory = await Categories.create(req.body);
+    const newCategory = await ProductCategories.create(req.body);
 
     res.status(201).json(newCategory);
   } catch (error) {
@@ -12,23 +12,23 @@ export const addCategory = async (req, res) => {
   }
 };
 
-export const getAllCategories = async (req, res) => {
+export const getAllProductCategories = async (req, res) => {
   try {
-    const result = await Categories.find().sort({ "title.uk": 1 });
+    const result = await ProductCategories.find().sort({ "title.uk": 1 });
     res.json(result);
   } catch (error) {
     res.status(500).json({ message: "Error fetching categories" });
   }
 };
 
-export const updateCategoryById = async (req, res) => {
+export const updateProductCategoryById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const updatedCategory = await Categories.findByIdAndUpdate(
+    const updatedCategory = await ProductCategories.findByIdAndUpdate(
       id,
       { $set: req.body },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     );
 
     if (!updatedCategory)
@@ -39,9 +39,9 @@ export const updateCategoryById = async (req, res) => {
   }
 };
 
-export const deleteCategoryById = async (req, res) => {
+export const deleteProductCategoryById = async (req, res) => {
   try {
-    const result = await Categories.findByIdAndDelete(req.params.id);
+    const result = await ProductCategories.findByIdAndDelete(req.params.id);
     if (!result) return res.status(404).json({ message: "Not found" });
     res.json({ message: "Deleted successfully" });
   } catch (error) {
@@ -49,9 +49,9 @@ export const deleteCategoryById = async (req, res) => {
   }
 };
 
-export const getCategoriesById = async (req, res) => {
+export const getProductCategoriesById = async (req, res) => {
   try {
-    const result = await Categories.findById(req.params.id);
+    const result = await ProductCategories.findById(req.params.id);
     if (!result) return res.status(404).json({ message: "Not found" });
     res.json(result);
   } catch (error) {

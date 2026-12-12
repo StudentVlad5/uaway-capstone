@@ -1,12 +1,21 @@
 import mongoose from "mongoose";
 const { Schema } = mongoose;
 
+const LocationSchema = new mongoose.Schema(
+  {
+    address: { type: String },
+    lat: { type: Number },
+    lng: { type: Number },
+  },
+  { _id: false },
+);
 // Схема для перекладних рядків
 const translatableStringSchema = {
   uk: { type: String, required: true },
   nl: { type: String, required: true },
   de: { type: String, required: true },
   en: { type: String, required: true },
+  pl: { type: String, required: true },
 };
 
 // Основна схема товару
@@ -48,11 +57,7 @@ const ProductSchema = new Schema(
       validate: [(val) => val.length <= 3, "Можна завантажити максимум 3 фото"],
     },
 
-    location: {
-      city: { type: String, required: true },
-      postalCode: { type: String },
-      address: { type: String },
-    },
+    location: LocationSchema,
 
     deliveryOptions: {
       pickup: { type: Boolean, default: false },
@@ -73,7 +78,7 @@ const ProductSchema = new Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Індекси для пошуку
@@ -87,7 +92,7 @@ ProductSchema.index({
   "description.de": "text",
   "description.en": "text",
   tags: "text",
-  "location.city": 1,
+  "location.address": 1,
 });
 
 export default mongoose.model("Product", ProductSchema);

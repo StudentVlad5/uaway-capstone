@@ -13,7 +13,7 @@ import { Button } from "@/components/UI/Button/Button";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { checkToken } from "@/helper/api/checkTocken";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/navigation";
 import { refreshUserProfile } from "@/helper/api/viewProfileData";
 import Cookies from "js-cookie";
 import { ProductForm } from "@/components/Administration/ProductForm/ProductForm";

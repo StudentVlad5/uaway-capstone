@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { INews } from "@/helper/types/news";
 import { Lang } from "@/helper/types/common";
@@ -8,6 +8,7 @@ import defaultImage from "@/public/images/no-photo-available-icon.jpg";
 export default function NewsCard({ item }: { item: INews }) {
   const locale = useLocale() as Lang;
   const t = useTranslations("news");
+
   return (
     <Link href={`/news/${item.slug || item._id}`}>
       <article className="group bg-white rounded-[32px] overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 flex flex-col h-full">
@@ -25,7 +26,10 @@ export default function NewsCard({ item }: { item: INews }) {
         </div>
 
         <div className="p-6 flex flex-col flex-grow">
-          <span className="text-gray-400 text-sm font-bold mb-2">
+          <span
+            className="text-gray-400 text-sm font-bold mb-2"
+            suppressHydrationWarning
+          >
             {new Date(item.date).toLocaleDateString(locale)}
           </span>
           <h3 className="text-xl font-black text-slate-900 mb-3 line-clamp-2 leading-tight group-hover:text-ua-blue transition-colors">

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { useTranslations } from "next-intl";
 import { FileQuestion, CalendarOff, ArrowLeft } from "lucide-react";
 

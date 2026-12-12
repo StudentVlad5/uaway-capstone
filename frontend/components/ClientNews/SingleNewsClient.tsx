@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Lang } from "@/helper/types/common";
 import Image from "next/image";
 import { ArrowLeft, Calendar } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/navigation";
 
 export default function SingleNewsClient({ article }: { article: INews }) {
   const locale = useLocale() as Lang;

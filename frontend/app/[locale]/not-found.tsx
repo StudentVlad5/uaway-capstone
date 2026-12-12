@@ -1,10 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import { ArrowLeft, Home, Search } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/navigation";
 
 export default function NotFound() {
   const t = useTranslations("metadata_not_found");

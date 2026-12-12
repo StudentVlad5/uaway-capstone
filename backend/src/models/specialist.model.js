@@ -6,7 +6,7 @@ const LocationSchema = new mongoose.Schema(
     lat: { type: Number },
     lng: { type: Number },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const MultiLangSchema = new mongoose.Schema(
@@ -15,8 +15,9 @@ const MultiLangSchema = new mongoose.Schema(
     en: { type: String },
     nl: { type: String },
     de: { type: String },
+    pl: { type: String },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const SpecialistSchema = new mongoose.Schema(
@@ -39,7 +40,12 @@ const SpecialistSchema = new mongoose.Schema(
     },
 
     languages: {
-      type: [{ type: String, enum: ["uk", "en", "nl", "de"] }],
+      type: [
+        {
+          type: String,
+          enum: ["uk", "en", "nl", "de", "pl", "ru", "fr", "tr", "ar"],
+        },
+      ],
       default: [],
     },
 
@@ -59,13 +65,14 @@ const SpecialistSchema = new mongoose.Schema(
     minOrder: { type: Number, required: true },
 
     location: LocationSchema,
+    category: { type: String, required: true },
     author: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export default mongoose.model("Specialist", SpecialistSchema);

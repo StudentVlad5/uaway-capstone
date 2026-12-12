@@ -13,6 +13,8 @@ const UserSchema = new Schema({
 
   phone: { type: String, trim: true },
   emailVerified: { type: Boolean, default: false },
+  verificationTokenEmail: { type: String, required: false },
+  verificationTokenEmailExpires: { type: Date, required: false },
   phoneVerified: { type: Boolean, default: false },
 
   contacts: {
@@ -21,13 +23,13 @@ const UserSchema = new Schema({
     facebook: { type: String, trim: true },
   },
 
-  locale: { type: String, enum: ["ua", "nl", "de", "en"], default: "ua" },
+  locale: { type: String, enum: ["ua", "nl", "de", "en", "pl"], default: "ua" },
   status: {
     type: String,
     enum: ["active", "inactive", "blocked"],
     default: "active",
   },
-
+  favorites: [{ type: Schema.Types.ObjectId, ref: "Specialist" }],
   createdAt: { type: Date, default: Date.now },
 });
 

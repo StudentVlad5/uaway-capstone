@@ -7,6 +7,7 @@ const translatableStringSchema = {
   nl: { type: String, required: true },
   de: { type: String, required: true },
   en: { type: String, required: true },
+  pl: { type: String, required: true },
 };
 
 // Основна схема сервісу / спеціаліста
@@ -72,7 +73,7 @@ const ServiceSchema = new Schema(
   },
   {
     timestamps: true, // createdAt + updatedAt
-  }
+  },
 );
 
 // Індекс для пошуку

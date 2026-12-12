@@ -15,7 +15,7 @@ interface Props {
   onSaved: () => void;
 }
 
-const LANGUAGES: (keyof MultilangString)[] = ["uk", "en", "nl", "de"];
+const LANGUAGES: (keyof MultilangString)[] = ["uk", "en", "nl", "de", "pl"];
 
 export function NewsForm({ initialData, token, onSaved }: Props) {
   const [loading, setLoading] = useState(false);
@@ -26,17 +26,17 @@ export function NewsForm({ initialData, token, onSaved }: Props) {
   const { register, control, handleSubmit, watch, setValue } = useForm<INews>({
     defaultValues: initialData || {
       date: new Date().toISOString().split("T")[0],
-      category: { uk: "", en: "", nl: "", de: "" },
+      category: { uk: "", en: "", nl: "", de: "", pl: "" },
       imageUrl: "",
       sourceUrl: "",
       isActive: true,
       slug: "",
-      title: { uk: "", en: "", nl: "", de: "" },
-      shortDescription: { uk: "", en: "", nl: "", de: "" },
+      title: { uk: "", en: "", nl: "", de: "", pl: "" },
+      shortDescription: { uk: "", en: "", nl: "", de: "", pl: "" },
       paragraphs: [
         {
-          title: { uk: "", en: "", nl: "", de: "" },
-          body: { uk: "", en: "", nl: "", de: "" },
+          title: { uk: "", en: "", nl: "", de: "", pl: "" },
+          body: { uk: "", en: "", nl: "", de: "", pl: "" },
         },
       ],
     },
@@ -252,8 +252,8 @@ export function NewsForm({ initialData, token, onSaved }: Props) {
           className="border-2 px-6 py-2 h-auto text-sm cursor-pointer hover:bg-gray-100"
           onClick={() =>
             append({
-              title: { uk: "", en: "", nl: "", de: "" },
-              body: { uk: "", en: "", nl: "", de: "" },
+              title: { uk: "", en: "", nl: "", de: "", pl: "" },
+              body: { uk: "", en: "", nl: "", de: "", pl: "" },
             })
           }
         >

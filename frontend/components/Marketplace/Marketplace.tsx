@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { MarketplaceCard } from "./MarketplaceCard";
 import { MarketplaceCardSkeleton } from "./MarketplaceCardSkeleton";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { ProductApi, ServiceApi, IMarketItem } from "@/helper/types/market";
 import { motion } from "framer-motion";
 import { container, it } from "@/helper/CONST";

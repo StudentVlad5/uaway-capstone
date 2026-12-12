@@ -21,7 +21,7 @@ export const CategoryForm = ({ category, onSaved, token, type }: Props) => {
   const [activeLang, setActiveLang] = useState<Lang>("uk");
   const [isLoading, setIsLoading] = useState(false);
   const [form, setForm] = useState<Partial<ICategory>>({
-    title: category?.title ?? { uk: "", en: "", nl: "", de: "" },
+    title: category?.title ?? { uk: "", en: "", nl: "", de: "", pl: "" },
   });
   const t = useTranslations("profile");
   const handleSave = async () => {
@@ -47,7 +47,7 @@ export const CategoryForm = ({ category, onSaved, token, type }: Props) => {
   return (
     <div className="space-y-6">
       <div className="flex gap-1 p-1 bg-gray-100 rounded-lg">
-        {(["uk", "en", "nl", "de"] as Lang[]).map((l) => (
+        {(["uk", "en", "nl", "de", "pl"] as Lang[]).map((l) => (
           <button
             type="button"
             key={l}
@@ -67,7 +67,7 @@ export const CategoryForm = ({ category, onSaved, token, type }: Props) => {
         <Input
           id="title"
           label={`Назва категорії (${activeLang.toUpperCase()})`}
-          value={form.title?.[activeLang]}
+          value={form.title?.[activeLang] ?? ""}
           onChange={(e) =>
             setForm({
               ...form,

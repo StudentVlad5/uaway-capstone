@@ -10,7 +10,7 @@ import { ITranslatableString } from "@/helper/types/category";
 import Image from "next/image";
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 
-const langs = ["uk", "en", "nl", "de"] as const;
+const langs = ["uk", "en", "nl", "de", "pl"] as const;
 
 export const EventForm = ({
   event,
@@ -30,8 +30,14 @@ export const EventForm = ({
   const locale = useLocale() as keyof ITranslatableString;
   const t = useTranslations("event_form");
   const [form, setForm] = useState({
-    title: event?.title ?? { uk: "", en: "", nl: "", de: "" },
-    description: event?.description ?? { uk: "", en: "", nl: "", de: "" },
+    title: event?.title ?? { uk: "", en: "", nl: "", de: "", pl: "" },
+    description: event?.description ?? {
+      uk: "",
+      en: "",
+      nl: "",
+      de: "",
+      pl: "",
+    },
     article_event: event?.article_event ?? "",
     duration: event?.duration ?? "",
     category: event?.category ?? "",
@@ -94,7 +100,7 @@ export const EventForm = ({
       <Input
         id="title"
         label={t("title", { lang: activeLang.toUpperCase() })}
-        value={form.title[activeLang]}
+        value={form.title[activeLang] ?? ""}
         onChange={(e) =>
           setForm({
             ...form,
@@ -110,7 +116,7 @@ export const EventForm = ({
         <textarea
           className="w-full border p-2 rounded h-32 focus:ring-2 focus:ring-blue-500 outline-none"
           placeholder={t("description_placeholder")}
-          value={form.description[activeLang]}
+          value={form.description[activeLang] ?? ""}
           onChange={(e) =>
             setForm({
               ...form,

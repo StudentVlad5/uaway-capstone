@@ -3,7 +3,7 @@ import { useState, useMemo } from "react";
 import { isSameDay, isSameWeek, isSameMonth, parseISO, format } from "date-fns";
 import Image from "next/image";
 import { IActiveEvent } from "@/helper/types/activeEvent";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { motion } from "framer-motion";
 

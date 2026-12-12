@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { IActiveEvent } from "@/helper/types/activeEvent";
 import { useState, useEffect } from "react";
 import BookingModal from "@/components/UI/BookingModal/BookingModal";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { ArrowLeft } from "lucide-react";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 import { getPublicActiveEventsById } from "@/helper/api/getPublicData";

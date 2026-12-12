@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ISpecialist } from "@/helper/types/specialist";
 import { Input } from "@/components/UI/Input/Input";
@@ -16,7 +16,8 @@ import { ICategory } from "@/helper/types/category";
 import { LocationInput } from "@/components/UI/LocationAutocomplete/LocationInput";
 import { SPECIALIST_LANGUAGES } from "@/helper/CONST";
 
-const langs = ["uk", "en", "nl", "de"] as const;
+const langs = ["uk", "en", "nl", "de", "pl"] as const;
+const emptyMultilang = { uk: "", en: "", nl: "", de: "", pl: "" };
 
 export const SpecialistForm = ({
   specialist,
@@ -48,17 +49,17 @@ export const SpecialistForm = ({
   const [isLoading, setIsLoading] = useState(false);
 
   const [form, setForm] = useState<Partial<ISpecialist>>({
-    name: specialist?.name ?? { uk: "", en: "", nl: "", de: "" },
-    specialty: specialist?.specialty ?? { uk: "", en: "", nl: "", de: "" },
-    education: specialist?.education ?? { uk: "", en: "", nl: "", de: "" },
-    description: specialist?.description ?? { uk: "", en: "", nl: "", de: "" },
+    name: { ...emptyMultilang, ...specialist?.name },
+    specialty: { ...emptyMultilang, ...specialist?.specialty },
+    education: { ...emptyMultilang, ...specialist?.education },
+    description: { ...emptyMultilang, ...specialist?.description },
     email: specialist?.email ?? "",
     phone: specialist?.phone ?? "",
     rating: specialist?.rating ?? 0,
     instagram: specialist?.instagram ?? "",
     telegram: specialist?.telegram ?? "",
     whatsapp: specialist?.whatsapp ?? "",
-    minOrder: specialist?.minOrder ?? "", // тепер обробляємо як число або рядок з валютою
+    minOrder: specialist?.minOrder ?? "",
     languages: specialist?.languages ?? [],
     location: specialist?.location ?? { address: "", lat: 0, lng: 0 },
     isActive: specialist?.isActive ?? false,
@@ -67,6 +68,15 @@ export const SpecialistForm = ({
 
   const t = useTranslations("add_specialist");
   const locale = useLocale() as Lang;
+
+  useEffect(() => {
+    if (form.category) {
+      const currentCat = category.find((c) => c._id === form.category);
+      if (currentCat) {
+        setCategoryInput(currentCat.title[locale]);
+      }
+    }
+  }, [form.category, locale, category]);
 
   // Валідація Email (регулярний вираз)
   const validateEmail = (email: string) => {
@@ -268,7 +278,7 @@ export const SpecialistForm = ({
           <Input
             id="name"
             label={`${t("Full name")} (${activeLang})`}
-            value={form.name?.[activeLang]}
+            value={form.name?.[activeLang] || ""}
             onChange={(e) =>
               setForm({
                 ...form,
@@ -395,12 +405,12 @@ export const SpecialistForm = ({
             onChange={(e) => {
               const value = e.target.value;
               setCategoryInput(value);
-              const selected = category.find((c) => c.title[locale] === value);
+              const selected = category.find((c) =>
+                Object.values(c.title).some((t) => t === value),
+              );
+
               if (selected) {
-                setForm((prev) => ({
-                  ...prev,
-                  category: selected._id,
-                }));
+                setForm((prev) => ({ ...prev, category: selected._id }));
               }
             }}
           />
@@ -423,7 +433,7 @@ export const SpecialistForm = ({
           error={errors.location}
           onChange={(locationValue) => {
             setForm((prev) => ({ ...prev, location: locationValue }));
-            setIsLocationSelected(true); // або перевіряйте валідність в самому об'єкті
+            setIsLocationSelected(true);
             setErrors((prev) => ({ ...prev, location: "" }));
           }}
         />

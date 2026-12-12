@@ -10,8 +10,9 @@ import {
   MapPin,
   Euro,
   ArrowLeft,
+  BookOpen,
 } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import defaultImage from "@/public/images/no-photo-available-icon.jpg";
 import { useState } from "react";
 import { ISpecialist } from "@/helper/types/specialist";
@@ -76,7 +77,7 @@ export default function SingleMasterClient({
 
             <div className="bg-ua-blue/5 rounded-3xl p-6 border border-ua-blue/10 space-y-4">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-ua-blue text-white rounded-2xl flex items-center justify-center shadow-lg shadow-ua-blue/20">
+                <div className="w-12 h-12 bg-ua-blue text-white rounded-2xl flex items-center justify-center shadow-lg shadow-ua-blue/20 flex-shrink-0">
                   <MapPin size={24} />
                 </div>
                 <div>
@@ -90,7 +91,7 @@ export default function SingleMasterClient({
               </div>
 
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-nl-red text-white rounded-2xl flex items-center justify-center shadow-lg shadow-nl-red/20">
+                <div className="w-12 h-12 bg-nl-red text-white rounded-2xl flex items-center justify-center shadow-lg shadow-nl-red/20 flex-shrink-0">
                   <Euro size={24} />
                 </div>
                 <div>
@@ -120,6 +121,19 @@ export default function SingleMasterClient({
               <h1 className="text-5xl md:text-6xl font-black text-nl-blue mt-6 leading-tight">
                 {master.name[locale] || master.name.uk}
               </h1>
+              <div className="inline-flex items-center gap-3 bg-white/50 backdrop-blur-sm border border-slate-200 p-4 rounded-2xl mt-8 shadow-sm">
+                <span className="flex-shrink-0 w-10 h-10 bg-nl-blue/10 text-nl-blue rounded-full flex items-center justify-center">
+                  <BookOpen size={20} />
+                </span>
+                <div className="flex flex-col">
+                  <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
+                    {t("Academic Background")}
+                  </span>
+                  <h3 className="text-base md:text-lg font-bold text-slate-700">
+                    {master.education[locale] || master.education.uk}
+                  </h3>
+                </div>
+              </div>
             </div>
 
             {master.description && (

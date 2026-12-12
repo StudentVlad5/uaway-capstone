@@ -7,7 +7,7 @@ import { useState } from "react";
 export default function LanguageSwitcher({ locale }) {
   const router = useRouter();
   const pathname = usePathname();
-  const locales = ["uk", "nl", "de", "en"];
+  const locales = ["uk", "nl", "de", "en", "pl"];
   const [isAnimating, setIsAnimating] = useState(false);
 
   const changeLanguage = async (newLocale) => {

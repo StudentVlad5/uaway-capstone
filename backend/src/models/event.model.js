@@ -7,6 +7,7 @@ const translatableStringSchema = {
   nl: { type: String, required: [true, "Dutch translation is required"] },
   de: { type: String, required: [true, "German translation is required"] },
   en: { type: String, required: [true, "English translation is required"] },
+  pl: { type: String, required: [true, "Poland translation is required"] },
 };
 
 const EventsSchema = new Schema(
@@ -39,7 +40,7 @@ const EventsSchema = new Schema(
       },
     },
   },
-  { timestamps: true, versionKey: false }
+  { timestamps: true, versionKey: false },
 );
 
 export const Events = model("Event", EventsSchema);

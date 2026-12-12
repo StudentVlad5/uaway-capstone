@@ -10,11 +10,19 @@ import specialistRoutes from "./routes/specialist.routes.js";
 import newsRoutes from "./routes/news.routes.js";
 import eventsRouter from "./routes/events.routes.js";
 import activeEventsRouter from "./routes/activeEvents.routes.js";
-import categoriesRouter from "./routes/categories.routes.js";
+import newsCategoriesRouter from "./routes/newsCategories.routes.js";
+import serviceCategoriesRouter from "./routes/serviceCategories.routes.js";
+import productCategoriesRouter from "./routes/productCategories.routes.js";
 import ordersRouter from "./routes/orders.routers.js";
 import testimonialsRouter from "./routes/testimonial.routes.js";
 import roleRequestRouter from "./routes/roleRequest.routes.js";
+import usersRouter from "./routes/users.routes.js";
 import publicsRouter from "./routes/publicDetails.routes.js";
+import siteMapRouter from "./routes/sitemap.routes.js";
+import verificationRouter from "./routes/verification.routes.js";
+import statsRouter from "./routes/stats.routes.js";
+
+import "./helper/cron.js";
 
 dotenv.config();
 
@@ -26,9 +34,10 @@ const corsOptions = {
   origin: [
     "http://localhost:3000",
     "https://ukrainians-in-the-netherlands-front.vercel.app",
+    "https://uaway.eu",
   ],
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+  allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
   credentials: true,
 };
 
@@ -44,15 +53,21 @@ app.use("/api/profile", profileRouter);
 app.use("/api/products", productsRouter);
 app.use("/api/specialists", specialistRoutes);
 app.use("/api/news", newsRoutes);
+app.use("/api/users", usersRouter);
 
 app.use("/api/events", eventsRouter);
 app.use("/api/active-events", activeEventsRouter);
 app.use("/api/orders", ordersRouter);
 app.use("/api/testimonials", testimonialsRouter);
 app.use("/api/role-requests", roleRequestRouter);
-app.use("/api/categories", categoriesRouter);
-
+app.use("/api/categories", newsCategoriesRouter);
+app.use("/api/service-categories", serviceCategoriesRouter);
+app.use("/api/product-categories", productCategoriesRouter);
 app.use("/api/public", publicsRouter);
+app.use("/api/verification", verificationRouter);
+app.use("/api/stats", statsRouter);
+app.use("/api", siteMapRouter);
+
 app.use("/api", (req, res) => {
   console.log("!!!!! 404 Handler for API route !!!!!!");
   res.status(404).json({ messages: "API route not found" });
@@ -89,9 +104,9 @@ if (process.env.VERCEL !== "1") {
   // Ми запускаємо `connectDB` один раз при старті
   connectDB()
     .then(() => {
-      app.listen(PORT, () => {
+      app.listen(PORT, "0.0.0.0", () => {
         console.log(
-          `✅ DB connected. 🚀 Server running on http://localhost:${PORT}`
+          `✅ DB connected. 🚀 Server running on http://localhost:${PORT}`,
         );
       });
     })
@@ -100,6 +115,4 @@ if (process.env.VERCEL !== "1") {
     });
 }
 
-// 3. Експортуємо сам 'app' для Vercel.
-//    Vercel сам оберне це в правильний serverless handler.
 export default app;

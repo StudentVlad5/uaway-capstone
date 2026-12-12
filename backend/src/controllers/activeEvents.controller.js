@@ -13,14 +13,17 @@ export const getActiveEvents = async (req, res) => {
   try {
     let matchQuery = {};
 
-    // Фільтрація
+    // Варіант 1: Логіка фільтрації "на льоту"
     if (filter === "active") {
+      // Має бути статус active ТА дата в майбутньому
       matchQuery.status = "active";
       matchQuery.date = { $gte: now };
-    }
-
-    if (filter === "archived") {
+    } else if (filter === "archived") {
+      // Має бути або статус archived, АБО дата вже минула
       matchQuery.$or = [{ status: "archived" }, { date: { $lt: now } }];
+    } else {
+      // Для filter === "all" (якщо потрібно виводити все без винятку)
+      matchQuery = {};
     }
 
     const pipeline = [
@@ -39,22 +42,41 @@ export const getActiveEvents = async (req, res) => {
           "parentEvent.title.uk": { $regex: search, $options: "i" },
         },
       },
-      { $sort: { date: 1 } },
+      // Сортування: активні (найближчі) спочатку, архівні — останніми
+      { $sort: { date: filter === "active" ? 1 : -1 } },
       { $skip: Number(skip) },
       { $limit: Number(limit) },
     ];
 
     const data = await ActiveEvents.aggregate(pipeline);
 
-    const total = await ActiveEvents.aggregate([
-      ...pipeline.slice(0, 3),
+    // Розрахунок загальної кількості для пагінації з урахуванням тих самих фільтрів
+    const totalCountResult = await ActiveEvents.aggregate([
+      {
+        $lookup: {
+          from: "events",
+          localField: "eventId",
+          foreignField: "_id",
+          as: "parentEvent",
+        },
+      },
+      { $unwind: "$parentEvent" },
+      {
+        $match: {
+          ...matchQuery,
+          "parentEvent.title.uk": { $regex: search, $options: "i" },
+        },
+      },
       { $count: "count" },
     ]);
 
+    const total = totalCountResult[0]?.count || 0;
+
     res.json({
       data,
-      total: total[0]?.count || 0,
-      totalPages: Math.ceil((total[0]?.count || 0) / limit),
+      total,
+      totalPages: Math.ceil(total / limit),
+      currentPage: Number(page),
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -133,7 +155,7 @@ export const deleteActiveEventById = async (req, res) => {
     const deleted = await ActiveEvents.findByIdAndUpdate(
       id,
       { status: "archived" },
-      { new: true }
+      { new: true },
     );
 
     if (!deleted) {

@@ -35,7 +35,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { IProduct } from "@/helper/types/product";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 
 export default function SingleProductClient({

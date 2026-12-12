@@ -1,6 +1,6 @@
 "use client";
 import { useLayoutEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/navigation";
 
 export default function ProfileRootPage() {
   const router = useRouter();

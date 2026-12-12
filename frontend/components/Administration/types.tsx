@@ -3,6 +3,7 @@ export interface ITranslatableString {
   nl: string;
   de: string;
   en: string;
+  pl: string;
 }
 
 export interface IProduct {
@@ -28,8 +29,8 @@ export interface IProduct {
 export const defaultFormState: IProduct = {
   _id: "",
   user: "",
-  title: { uk: "", nl: "", de: "", en: "" },
-  description: { uk: "", nl: "", de: "", en: "" },
+  title: { uk: "", nl: "", de: "", en: "", pl: "" },
+  description: { uk: "", nl: "", de: "", en: "", pl: "" },
   price: 0,
   category: "",
   tags: [],

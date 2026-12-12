@@ -3,10 +3,10 @@
 import { motion } from "framer-motion";
 import Image from "next/image";
 import defaultImage from "@/public/images/no-photo-available-icon.jpg";
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { ISpecialist } from "@/helper/types/specialist";
 import { useLocale, useTranslations } from "next-intl";
-import { Heart } from "lucide-react";
+import { Heart, Euro } from "lucide-react";
 import Cookies from "js-cookie";
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 import { useFavorites } from "@/context/FavoritesContext";
@@ -60,7 +60,7 @@ export default function MasterCard({ master }: MasterCardProps) {
           alt={master.name[locale as keyof typeof master.name] || "Master"}
           fill
           priority
-          className="object-cover transition-transform duration-700 group-hover:scale-110"
+          className="object-cover transition-transform duration-700 group-hover:scale-110 cursor-pointer"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
@@ -103,21 +103,22 @@ export default function MasterCard({ master }: MasterCardProps) {
             : ""}
         </p>
 
-        <div className="mt-4 pt-4 border-t border-gray-50 flex items-center justify-between">
-          <div className="flex flex-col">
-            <span className="text-[10px] text-gray-400 uppercase tracking-tighter">
-              {t("Education")}
+        <div className="mt-auto pt-4 border-t border-gray-50 flex items-center justify-between gap-3">
+          <div className="flex flex-col bg-blue-50/50 px-3 py-1.5 rounded-xl border border-blue-100/50 min-w-[90px]">
+            <span className="text-[9px] text-blue-400 uppercase font-bold tracking-tight leading-none mb-1">
+              {t("Price per hour")}
             </span>
-            <span className="text-xs font-medium text-gray-700 truncate max-w-[120px]">
-              {master.education
-                ? master.education[locale as keyof typeof master.education]
-                : t("Не вказано")}
-            </span>
+            <div className="flex items-center gap-0.5">
+              <span className="text-xl font-black text-blue-700 leading-none">
+                {master.minOrder || 0}
+              </span>
+              <Euro size={14} className="text-blue-700 stroke-[3px]" />
+            </div>
           </div>
 
           <Link
             href={`/masters/${master._id}`}
-            className="bg-red-500 hover:bg-blue-600 text-white text-center px-5 py-2 rounded-xl text-sm  font-semibold transition-all active:scale-95 shadow-lg shadow-red-500/20 cursor-pointer"
+            className="flex-1 bg-red-500 hover:bg-red-600 text-white text-center py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95 shadow-md shadow-red-500/20 cursor-pointer whitespace-nowrap"
           >
             {t("more details")}
           </Link>

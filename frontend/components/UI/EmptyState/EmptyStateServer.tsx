@@ -1,5 +1,5 @@
 // components/UI/EmptyState/EmptyStateDisplay.tsx
-import Link from "next/link";
+import { Link } from "@/navigation";
 import { FileQuestion, CalendarOff, ArrowLeft } from "lucide-react";
 
 interface EmptyStateProps {
