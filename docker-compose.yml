@@ -1,0 +1,73 @@
+services:
+  # 1. Database MongoDB (with support for 2dsphere indexes)
+  mongo:
+    image: mongo:7
+    container_name: uaway-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # 2. Redis (for idempotency of requests, BullMQ queues and Blacklist cache)
+  redis:
+    image: redis:7-alpine
+    container_name: uaway-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # 3. Local email server for testing multilingual notifications
+  mailpit:
+    image: axllent/mailpit
+    container_name: uaway-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP port for Node.js
+      - "8025:8025" # web interface for viewing emails
+
+  # 4. Backend (Node.js + Express + BullMQ Worker)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: uaway-backend
+    restart: unless-stopped
+    ports:
+      - "3030:3030"
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+      - ./.env:/app/.env:ro
+    depends_on:
+      - mongo
+      - redis
+      - mailpit
+
+  # 5. Frontend (Next.js)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: uaway-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - PORT=3000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - ./.env:/app/.env.local:ro
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
+  redis_data:

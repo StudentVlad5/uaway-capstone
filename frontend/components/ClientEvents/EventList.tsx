@@ -1,0 +1,68 @@
+"use client";
+import { useEffect, useState } from "react";
+import { IActiveEvent } from "@/helper/types/activeEvent";
+import Calendar from "@/components/ActiveEvents/CalendarEvents";
+import ActiveEvents from "@/components/ActiveEvents/ActiveEvents";
+import { useTranslations } from "next-intl";
+import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
+
+const EventList = ({ events }: { events: IActiveEvent[] }) => {
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+
+  const t = useTranslations("events");
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  return (
+    <div className="container mx-auto px-4 py-12 max-w-7xl">
+      <div className="pl-2">
+        <Breadcrumbs
+          customLabels={{
+            events: t("events"),
+          }}
+        />
+      </div>
+      <div className="flex flex-col lg:flex-row gap-12">
+        {/* Ліва колонка: Календар */}
+        <aside className="w-full lg:w-[400px] flex-shrink-0">
+          <div className="sticky top-24">
+            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 ml-2">
+              {t("Select a date")}
+            </h3>
+            <Calendar
+              selectedDate={selectedDate}
+              setSelectedDate={setSelectedDate}
+              events={events}
+            />
+
+            {/* Додаткова інфо-картка під календарем */}
+            <div className="mt-6 p-4 bg-blue-50 rounded-2xl border border-blue-100">
+              <p className="text-blue-800 text-xs leading-relaxed">
+                💡 {t("Click on the date from")}{" "}
+                <span className="text-red-500 font-bold">{t("red dot")}</span>,{" "}
+                {t("to see available events")}.
+              </p>
+            </div>
+          </div>
+        </aside>
+
+        {/* Права колонка: Список подій */}
+        <main className="flex-grow">
+          <div className="mb-6">
+            <h1 className="text-3xl font-black text-gray-900 mb-2 italic uppercase">
+              {t("events")}
+            </h1>
+            <p className="text-gray-500 italic">
+              {t("Find the perfect event for you")}
+            </p>
+          </div>
+          <ActiveEvents events={events} selectedDate={selectedDate} />
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default EventList;
