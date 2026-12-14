@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { X } from "lucide-react";
 import { IEvent } from "@/helper/types/event";
 import { Input } from "@/components/UI/Input/Input";
 import { Button } from "@/components/UI/Button/Button";
@@ -8,13 +10,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { SaveEvent } from "@/helper/api/viewEventsData";
 import { ITranslatableString } from "@/helper/types/category";
 import Image from "next/image";
-import { onFetchError } from "@/lib/Messages/NotifyMessages";
-
-const langs = ["uk", "en", "nl", "de", "pl"] as const;
+import { langs, emptyMultilang } from "@/components/Administration/types";
+import { EventFormState } from "@/components/Administration/types";
 
 export const EventForm = ({
   event,
   onSaved,
+  onCancel,
   token,
   specialists,
   categories,
@@ -22,6 +24,7 @@ export const EventForm = ({
 }: {
   event: IEvent | null;
   onSaved: () => void;
+  onCancel?: () => void;
   token?: string;
   specialists: { _id: string; name: string | ITranslatableString }[];
   categories: { _id: string; title: string | ITranslatableString }[];
@@ -29,27 +32,74 @@ export const EventForm = ({
 }) => {
   const locale = useLocale() as keyof ITranslatableString;
   const t = useTranslations("event_form");
-  const [form, setForm] = useState({
-    title: event?.title ?? { uk: "", en: "", nl: "", de: "", pl: "" },
-    description: event?.description ?? {
-      uk: "",
-      en: "",
-      nl: "",
-      de: "",
-      pl: "",
-    },
-    article_event: event?.article_event ?? "",
-    duration: event?.duration ?? "",
-    category: event?.category ?? "",
-    rating: event?.rating ?? 5,
-    specialistId: event?.specialistId ?? "",
-  });
+  const draftStorageKey = `uaway_event_draft_${event?._id || "new"}`;
+
   const [activeLang, setActiveLang] = useState<(typeof langs)[number]>("uk");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [draftRestored, setDraftRestored] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>(event?.images || []);
 
-  // 🔹 auto specialist for seller
+  const [form, setForm] = useState<EventFormState>(() => {
+    const baseForm: EventFormState = {
+      title: {
+        ...emptyMultilang,
+        ...(typeof event?.title === "object" ? event.title : {}),
+      },
+      description: {
+        ...emptyMultilang,
+        ...(typeof event?.description === "object" ? event.description : {}),
+      },
+      article_event: event?.article_event ?? "",
+      duration: event?.duration ?? "",
+      category: event?.category ?? "",
+      rating: event?.rating ?? 5,
+      specialistId: event?.specialistId ?? "",
+    };
+
+    if (typeof window !== "undefined") {
+      try {
+        const savedDraft = localStorage.getItem(draftStorageKey);
+        if (savedDraft) {
+          const parsed = JSON.parse(savedDraft);
+          return {
+            ...baseForm,
+            ...parsed,
+            title: { ...emptyMultilang, ...parsed.title },
+            description: { ...emptyMultilang, ...parsed.description },
+          };
+        }
+      } catch {
+        // Ignore malformed localStorage draft
+      }
+    }
+
+    return baseForm;
+  });
+
+  // Detect if draft was restored on mount
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      localStorage.getItem(draftStorageKey)
+    ) {
+      setDraftRestored(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-save form state to localStorage so accidental refreshes never lose translations
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(draftStorageKey, JSON.stringify(form));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [form, draftStorageKey]);
+
+  // Auto-assign specialist for seller accounts with a single profile
   useEffect(() => {
     if (
       userRole === "seller" &&
@@ -60,76 +110,214 @@ export const EventForm = ({
     }
   }, [userRole, specialists, form.specialistId]);
 
+  const clearDraft = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(draftStorageKey);
+    }
+    setDraftRestored(false);
+  };
+
+  const handleCloseWithoutSaving = () => {
+    clearDraft();
+    if (onCancel) {
+      onCancel();
+    } else {
+      onSaved();
+    }
+  };
+
+  // Check whether all required translated fields are explicitly filled for a given language
+  const isLangComplete = (l: (typeof langs)[number]) => {
+    return Boolean(form.title?.[l]?.trim() && form.description?.[l]?.trim());
+  };
+
+  const validate = () => {
+    const newErrors: Record<string, string> = {};
+
+    const incompleteLangs = langs.filter((l) => !isLangComplete(l));
+    if (incompleteLangs.length > 0) {
+      const firstMissing = incompleteLangs[0];
+      setActiveLang(firstMissing);
+
+      if (!form.title?.[firstMissing]?.trim()) {
+        newErrors.title = `${t("error_title")} (${firstMissing.toUpperCase()})`;
+      }
+      if (!form.description?.[firstMissing]?.trim()) {
+        newErrors.description = `${t("error_description")} (${firstMissing.toUpperCase()})`;
+      }
+
+      newErrors.langs = `${t("error_all_langs_required")}: ${incompleteLangs
+        .map((l) => l.toUpperCase())
+        .join(", ")}`;
+    }
+
+    if (!form.category) {
+      newErrors.category = t("error_category");
+    }
+    if (!form.specialistId) {
+      newErrors.specialist = t("error_specialist");
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSave = async () => {
-    const valid = langs.every((l) => form.title[l]?.trim());
-    if (!valid) return onFetchError(t("error_title"));
-    if (!form.category) return onFetchError(t("error_category"));
-    if (!form.specialistId) return onFetchError(t("error_specialist"));
+    if (!validate()) return;
+
+    const cleanMultilang = (
+      obj?: Partial<Record<(typeof langs)[number], string>>,
+    ): ITranslatableString => ({
+      uk: obj?.uk?.trim() || "",
+      en: obj?.en?.trim() || "",
+      nl: obj?.nl?.trim() || "",
+      de: obj?.de?.trim() || "",
+      pl: obj?.pl?.trim() || "",
+    });
+
+    const payload = {
+      ...form,
+      title: cleanMultilang(form.title),
+      description: cleanMultilang(form.description),
+    };
 
     const fd = new FormData();
-    fd.append("data", JSON.stringify(form));
+    fd.append("data", JSON.stringify(payload));
     imageFiles.forEach((file) => fd.append("images", file));
 
     try {
       setIsLoading(true);
-      await SaveEvent(token, event, fd);
+      await SaveEvent(token, event, fd, t("saved_success"));
+      clearDraft();
       onSaved();
+    } catch (err) {
+      console.error("Failed to save event:", err);
+      setErrors((prev) => ({
+        ...prev,
+        global: t("error_save_server"),
+      }));
     } finally {
       setIsLoading(false);
     }
   };
 
+  const ErrorMsg = ({ field }: { field: string }) => (
+    <AnimatePresence mode="wait">
+      {errors[field] && (
+        <motion.p
+          initial={{ height: 0, opacity: 0, y: -5 }}
+          animate={{ height: "auto", opacity: 1, y: 0 }}
+          exit={{ height: 0, opacity: 0 }}
+          className="text-red-500 text-xs mt-1 font-medium"
+        >
+          {errors[field]}
+        </motion.p>
+      )}
+    </AnimatePresence>
+  );
+
   return (
-    <div className="space-y-4 pb-4">
-      {/* Мовні таби */}
-      <div className="flex gap-2 bg-gray-100 p-1 rounded">
-        {langs.map((l) => (
+    <div className="space-y-6 max-w-3xl mx-auto p-6 bg-white border rounded-2xl shadow-xl text-gray-800">
+      {/* Local draft notification banner */}
+      {draftRestored && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <span>{t("draft_restored")}</span>
           <button
             type="button"
-            key={l}
-            onClick={() => setActiveLang(l)}
-            className={`flex-1 p-2 rounded transition ${
-              activeLang === l ? "bg-white shadow" : "hover:bg-gray-200"
-            }`}
+            onClick={clearDraft}
+            className="font-bold underline hover:text-amber-950 cursor-pointer"
           >
-            {l.toUpperCase()}
+            {t("reset_draft")}
           </button>
-        ))}
+        </div>
+      )}
+
+      {/* Language Tabs with per-language translation completion indicator */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-xs text-gray-500">
+          <span className="font-bold uppercase">{t("translation_header")}</span>
+          <span>
+            {t("filled_count")}: {langs.filter((l) => isLangComplete(l)).length}{" "}
+            / {langs.length}
+          </span>
+        </div>
+
+        <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
+          {langs.map((l) => {
+            const complete = isLangComplete(l);
+            return (
+              <button
+                type="button"
+                key={l}
+                onClick={() => setActiveLang(l)}
+                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeLang === l
+                    ? "bg-white shadow text-blue-600"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                <span>{l.toUpperCase()}</span>
+                <span
+                  title={complete ? t("lang_complete") : t("lang_incomplete")}
+                  className={`w-2 h-2 rounded-full ${
+                    complete ? "bg-emerald-500" : "bg-amber-400"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <ErrorMsg field="langs" />
       </div>
 
-      <Input
-        id="title"
-        label={t("title", { lang: activeLang.toUpperCase() })}
-        value={form.title[activeLang] ?? ""}
-        onChange={(e) =>
-          setForm({
-            ...form,
-            title: { ...form.title, [activeLang]: e.target.value },
-          })
-        }
-      />
+      {/* Multilingual Title & Description for activeLang */}
+      <div className="space-y-4">
+        <div>
+          <Input
+            id={`title-${activeLang}`}
+            label={`${t("title", { lang: activeLang.toUpperCase() })} *`}
+            value={form.title[activeLang] ?? ""}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                title: { ...form.title, [activeLang]: e.target.value },
+              })
+            }
+          />
+          <ErrorMsg field="title" />
+        </div>
 
-      <div className="flex flex-col gap-1">
-        <label className="text-sm font-medium">
-          {t("description", { lang: activeLang.toUpperCase() })}
-        </label>
-        <textarea
-          className="w-full border p-2 rounded h-32 focus:ring-2 focus:ring-blue-500 outline-none"
-          placeholder={t("description_placeholder")}
-          value={form.description[activeLang] ?? ""}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              description: {
-                ...form.description,
-                [activeLang]: e.target.value,
-              },
-            })
-          }
-        />
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={`desc-${activeLang}`}
+            className="text-sm font-bold block"
+          >
+            {t("description", { lang: activeLang.toUpperCase() })} *
+          </label>
+          <textarea
+            id={`desc-${activeLang}`}
+            className="w-full border rounded-xl p-3 text-sm h-32 focus:ring-2 focus:ring-blue-500 outline-none"
+            placeholder={t("description_placeholder")}
+            value={form.description[activeLang] ?? ""}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                description: {
+                  ...form.description,
+                  [activeLang]: e.target.value,
+                },
+              })
+            }
+          />
+          <ErrorMsg field="description" />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <hr />
+
+      {/* Event Details Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Input
           id="article_event"
           label={t("article")}
@@ -137,22 +325,31 @@ export const EventForm = ({
           onChange={(e) => setForm({ ...form, article_event: e.target.value })}
         />
 
-        {/* Вибір категорії */}
+        {/* Category Select */}
         <div className="flex flex-col gap-1">
-          <label className="text-sm font-bold">{t("category")}</label>
+          <label htmlFor="event-category" className="text-sm font-bold">
+            {t("category")} *
+          </label>
           <select
+            id="event-category"
             title="category"
-            className="border p-2 rounded h-[42px]"
+            className="border p-2 rounded-xl h-[45px] bg-white focus:ring-2 focus:ring-blue-500 outline-none"
             value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
+            onChange={(e) => {
+              setForm({ ...form, category: e.target.value });
+              setErrors((prev) => ({ ...prev, category: "" }));
+            }}
           >
             <option value="">{t("category_select")}</option>
             {categories.map((cat) => (
               <option key={cat._id} value={cat._id}>
-                {typeof cat.title === "object" ? cat.title[locale] : cat.title}
+                {typeof cat.title === "object"
+                  ? cat.title[locale] || cat.title.uk
+                  : cat.title}
               </option>
             ))}
           </select>
+          <ErrorMsg field="category" />
         </div>
 
         <Input
@@ -173,60 +370,94 @@ export const EventForm = ({
         />
       </div>
 
-      {/* Вибір спеціаліста */}
-      <div className="flex flex-col gap-1">
-        <label className="text-sm font-bold">{t("specialist")}</label>
+      {/* Specialist Select */}
+      <div className="flex flex-col gap-1 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+        <label htmlFor="event-specialist" className="text-sm font-bold">
+          {t("specialist")} *
+        </label>
         <select
+          id="event-specialist"
           title="specialists"
-          className="border p-2 rounded"
+          className="border p-2 rounded-xl h-[45px] bg-white focus:ring-2 focus:ring-blue-500 outline-none"
           value={form.specialistId}
-          onChange={(e) => setForm({ ...form, specialistId: e.target.value })}
+          onChange={(e) => {
+            setForm({ ...form, specialistId: e.target.value });
+            setErrors((prev) => ({ ...prev, specialist: "" }));
+          }}
           disabled={userRole === "seller" && specialists.length <= 1}
         >
           <option value="">{t("specialist_select")}</option>
           {specialists.map((spec) => (
             <option key={spec._id} value={spec._id}>
-              {typeof spec.name === "object" ? spec.name[locale] : spec.name}
+              {typeof spec.name === "object"
+                ? spec.name[locale] || spec.name.uk
+                : spec.name}
             </option>
           ))}
         </select>
         {userRole === "seller" && (
-          <p className="text-xs text-gray-500">{t("seller_hint")}</p>
+          <p className="text-xs text-gray-500 mt-1">{t("seller_hint")}</p>
         )}
+        <ErrorMsg field="specialist" />
       </div>
 
-      {/* Зображення */}
-      <div>
-        <label className="block text-sm font-bold mb-2">{t("images")}</label>
+      {/* Images Upload & Previews */}
+      <div className="bg-gray-50 p-4 rounded-xl border border-dashed border-gray-300 space-y-3">
+        <label className="block text-sm font-bold">{t("images")}</label>
         <input
           title="images"
           type="file"
           multiple
           accept="image/*"
-          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
           onChange={(e) => {
             const files = Array.from(e.target.files || []).slice(0, 3);
             setImageFiles(files);
             setPreviews(files.map((f) => URL.createObjectURL(f)));
           }}
         />
-        <div className="flex gap-2 mt-2">
-          {previews.map((src, i) => (
-            <div key={i} className="relative w-[60px] h-[60px]">
-              <Image
-                src={src}
-                fill
-                className="rounded border object-cover"
-                alt="preview"
-              />
-            </div>
-          ))}
-        </div>
+        {previews.length > 0 && (
+          <div className="flex gap-2 pt-1 flex-wrap">
+            {previews.map((src, i) => (
+              <div key={i} className="relative w-16 h-16">
+                <Image
+                  src={src}
+                  fill
+                  className="rounded-lg border bg-white object-cover"
+                  alt={`Preview ${i + 1}`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <Button onClick={handleSave} disabled={isLoading}>
-        {isLoading ? t("saving") : t("save")}
-      </Button>
+      {errors.global && (
+        <p className="text-red-600 text-sm font-semibold text-center">
+          {errors.global}
+        </p>
+      )}
+
+      {/* Action Buttons: Close without saving & Save */}
+      <div className="flex flex-col sm:flex-row gap-3 pt-2">
+        <Button
+          type="button"
+          onClick={handleCloseWithoutSaving}
+          disabled={isLoading}
+          className="sm:w-1/3 py-4 rounded-xl text-sm font-bold bg-slate-200 text-slate-800 hover:bg-slate-300 inline-flex items-center justify-center gap-1.5"
+        >
+          <X size={16} />
+          <span>{t("close_without_saving")}</span>
+        </Button>
+
+        <Button
+          onClick={handleSave}
+          disabled={isLoading}
+          className="sm:flex-1 py-4 rounded-xl text-lg font-extrabold shadow-blue-200 shadow-lg"
+        >
+          {isLoading ? t("saving") : t("save")}
+        </Button>
+      </div>
     </div>
   );
 };

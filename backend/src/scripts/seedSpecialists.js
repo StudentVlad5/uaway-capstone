@@ -41,11 +41,14 @@ const SEED_DATA = [
         uk: "Сертифікований електрик (NEN 1010 / NEN 3140). Монтаж щитків, зарядних станцій EV та освітлення.",
         en: "Certified electrician (NEN 1010 / NEN 3140). Fuse boxes, EV chargers, and residential wiring.",
         nl: "Gecertificeerd elektricien (NEN 1010 / NEN 3140). Groepenkasten, laadpalen en verlichting.",
+        de: "Zertifizierter Elektriker (NEN 1010 / NEN 3140). Sicherungskästen, EV-Ladestationen und Beleuchtung.",
+        pl: "Certyfikowany elektryk (NEN 1010 / NEN 3140). Rozdzielnice, ładowarki EV i oświetlenie.",
       },
       category: "electrical",
       secondaryCategories: ["repair", "smart-home"],
       languages: ["uk", "en", "nl"],
       minOrder: 85,
+      calloutFee: 37,
       rating: 4.9,
       reviewsCount: 24,
       completedOrders: 31,
@@ -90,11 +93,15 @@ const SEED_DATA = [
         uk: "Комплексний ремонт та реконструкція будинків",
         en: "Full Home Renovation & Construction",
         nl: "Complete Woningrenovatie & Verbouw",
+        de: "Komplettrenovierung & Hausbau",
+        pl: "Kompleksowe remonty i przebudowa domów",
       },
       description: {
         uk: "Бригада з 8 фахівців у Північній Голландії. Бетонні роботи, покрівля, утеплення, оздоблення під ключ.",
         en: "Team of 8 specialists in North Holland. Concrete works, roofing, insulation, and turnkey renovation.",
         nl: "Team van 8 vakmensen in Noord-Holland. Betonwerk, dakwerk, isolatie en totaalrenovatie.",
+        de: "Team aus 8 Fachkräften in Nordholland. Betonarbeiten, Dacharbeiten, Dämmung und Komplettsanierung.",
+        pl: "Zespół 8 specjalistów w Holandii Północnej. Prace betoniarskie, dachy, izolacje i remonty pod klucz.",
       },
       companyDetails: {
         legalName: "Noord-Holland Bouw B.V.",
@@ -111,6 +118,7 @@ const SEED_DATA = [
       secondaryCategories: ["roofing", "painting", "plumbing"],
       languages: ["nl", "en", "uk", "pl"],
       minOrder: 250,
+      calloutFee: 0,
       rating: 4.85,
       reviewsCount: 42,
       completedOrders: 56,
@@ -148,21 +156,28 @@ const SEED_DATA = [
         uk: "Сергій Бондар",
         en: "Serhii Bondar",
         nl: "Serhii Bondar",
+        de: "Serhii Bondar",
+        pl: "Serhii Bondar",
       },
       specialty: {
         uk: "Сантехнік та опалення (CV-ketel)",
         en: "Plumber & Heating Systems",
         nl: "Loodgieter & CV-installaties",
+        de: "Klempner & Heizungsanlagen",
+        pl: "Hydraulik i systemy grzewcze",
       },
       description: {
         uk: "Аварійний виїзд, усунення протікань, монтаж сантехніки, теплої підлоги та радіаторів.",
         en: "Emergency leak repairs, bathroom plumbing, underfloor heating, and radiator installation.",
         nl: "Spoedreparatie lekkages, sanitair, vloerverwarming en radiatoren.",
+        de: "Notdienst bei Leckagen, Sanitärinstallation, Fußbodenheizung und Heizkörper.",
+        pl: "Pogotowie hydrauliczne, usuwanie wycieków, montaż sanitariatów i ogrzewania podłogowego.",
       },
       category: "plumbing",
       secondaryCategories: ["heating", "repair"],
       languages: ["uk", "ru", "en"],
       minOrder: 75,
+      calloutFee: 37,
       rating: 4.75,
       reviewsCount: 15,
       completedOrders: 19,
@@ -200,21 +215,28 @@ const SEED_DATA = [
         uk: "Олена Мельник",
         en: "Olena Melnyk",
         nl: "Olena Melnyk",
+        de: "Olena Melnyk",
+        pl: "Olena Melnyk",
       },
       specialty: {
         uk: "Бухгалтерський супровід ZZP та податки в Нідерландах",
         en: "ZZP Accounting & Dutch Tax Advisor",
         nl: "ZZP Boekhouding & Belastingadvies",
+        de: "ZZP-Buchhaltung & Steuerberatung in den Niederlanden",
+        pl: "Księgowość ZZP i doradztwo podatkowe w Holandii",
       },
       description: {
         uk: "Реєстрація ZZP у KvK, квартальні звіти BTW, річна декларація Inkomstenbelasting, консультації.",
         en: "KvK ZZP registration, quarterly BTW filings, annual income tax returns, and business consulting.",
         nl: "KvK ZZP inschrijving, kwartaalaangifte BTW en inkomstenbelasting.",
+        de: "KvK-ZZP-Registrierung, vierteljährliche BTW-Meldungen und jährliche Einkommensteuererklärung.",
+        pl: "Rejestracja ZZP w KvK, kwartalne deklaracje BTW oraz roczne rozliczenie podatku dochodowego.",
       },
       category: "accounting",
       secondaryCategories: ["legal", "consulting"],
       languages: ["uk", "en", "nl"],
       minOrder: 60,
+      calloutFee: 0,
       rating: 5.0,
       reviewsCount: 38,
       completedOrders: 45,
@@ -252,16 +274,22 @@ const SEED_DATA = [
         uk: "Клінінгова компанія CleanPro NL",
         en: "CleanPro NL Cleaning Services",
         nl: "CleanPro NL Schoonmaakdiensten",
+        de: "CleanPro NL Reinigungsservice",
+        pl: "Firma sprzątająca CleanPro NL",
       },
       specialty: {
         uk: "Генеральне прибирання після ремонту та виїзду",
         en: "Deep Post-Renovation & End-of-Tenancy Cleaning",
         nl: "Dieptereiniging na Verbouwing & Eindschoonmaak",
+        de: "Grundreinigung nach Renovierung & Auszug",
+        pl: "Generalne sprzątanie po remoncie i wyprowadzce",
       },
       description: {
         uk: "Професійний клінінг квартир, офісів та будинків перед здачею орендодавцю. Власне обладнання та еко-хімія.",
         en: "Professional apartment, office, and end-of-tenancy cleaning with industrial equipment.",
         nl: "Professionele schoonmaak van woningen en kantoren met eigen apparatuur.",
+        de: "Professionelle Reinigung von Wohnungen und Büros mit eigener Spezialausrüstung.",
+        pl: "Profesjonalne sprzątanie mieszkań, biur i domów przed zdaniem wynajmującemu.",
       },
       companyDetails: {
         legalName: "CleanPro Nederland V.O.F.",
@@ -277,6 +305,7 @@ const SEED_DATA = [
       secondaryCategories: ["moving"],
       languages: ["uk", "en", "nl", "pl"],
       minOrder: 110,
+      calloutFee: 0,
       rating: 4.8,
       reviewsCount: 29,
       completedOrders: 40,
@@ -314,21 +343,28 @@ const SEED_DATA = [
         uk: "Дмитро Шевченко",
         en: "Dmytro Shevchenko",
         nl: "Dmytro Shevchenko",
+        de: "Dmytro Shevchenko",
+        pl: "Dmytro Shevchenko",
       },
       specialty: {
         uk: "Автомеханік та комп'ютерна діагностика",
         en: "Auto Mechanic & Diagnostics",
         nl: "Automonteur & Diagnose",
+        de: "Kfz-Mechaniker & Fahrzeugdiagnose",
+        pl: "Mechanik samochodowy i diagnostyka komputerowa",
       },
       description: {
         uk: "Виїзна діагностика авто перед купівлею, заміна гальм, мастил, підвіски та підготовка до APK.",
         en: "Mobile pre-purchase car inspection, brakes, oil service, suspension, and APK preparation.",
         nl: "Mobiele aankoopkeuring, remmen, onderhoud en APK-voorbereiding.",
+        de: "Mobile Gebrauchtwagenprüfung, Bremsen, Ölwechsel und APK-Vorbereitung.",
+        pl: "Mobilna diagnostyka auta przed zakupem, wymiana hamulców, oleju oraz przygotowanie do APK.",
       },
       category: "auto-service",
       secondaryCategories: ["repair"],
       languages: ["uk", "ru", "en"],
       minOrder: 70,
+      calloutFee: 37,
       rating: 4.95,
       reviewsCount: 19,
       completedOrders: 22,
@@ -366,21 +402,28 @@ const SEED_DATA = [
         uk: "Максим Ткаченко",
         en: "Maksym Tkachenko",
         nl: "Maksym Tkachenko",
+        de: "Maksym Tkachenko",
+        pl: "Maksym Tkachenko",
       },
       specialty: {
         uk: "Малярні роботи, шпаклювання та фасади",
         en: "Interior & Exterior Painting, Plastering",
         nl: "Schilderwerk Binnen & Buiten, Stucwerk",
+        de: "Innen- & Außenmalerarbeiten, Verputzen",
+        pl: "Malowanie wnętrz i elewacji, szpachlowanie",
       },
       description: {
         uk: "Фарбування стін, стель, дерев'яних віконних рам (kozijn), безповітряне фарбування Airless.",
         en: "Wall, ceiling, and wooden window frame painting, plus airless spray finishing.",
         nl: "Schilderen van wanden, plafonds, kozijnen en airless spuitwerk.",
+        de: "Streichen von Wänden, Decken, Holzfensterrahmen sowie Airless-Spritzlackierung.",
+        pl: "Malowanie ścian, sufitów, drewnianych ram okiennych oraz natrysk bezpowietrzny Airless.",
       },
       category: "painting",
       secondaryCategories: ["renovation"],
       languages: ["uk", "en", "pl"],
       minOrder: 95,
+      calloutFee: 0,
       rating: 4.65,
       reviewsCount: 8,
       completedOrders: 11,
@@ -418,16 +461,22 @@ const SEED_DATA = [
         uk: "Вантажоперевезення та переїзди Express NL",
         en: "Express NL Moving & Transport",
         nl: "Express NL Verhuisservice & Transport",
+        de: "Express NL Umzugsservice & Transport",
+        pl: "Przeprowadzki i transport Express NL",
       },
       specialty: {
         uk: "Квартирні переїзди та доставка меблів по Нідерландах",
         en: "Apartment Moving & Furniture Delivery across NL",
         nl: "Woningverhuizingen & Meubeltransport door heel NL",
+        de: "Wohnungsumzüge & Möbeltransport in den gesamten Niederlanden",
+        pl: "Przeprowadzki mieszkań i transport mebli w całej Holandii",
       },
       description: {
         uk: "Буси 20 м³ з гідробортом, 2 вантажники, пакування меблів та перевезення по всій країні.",
         en: "20m³ box trucks with tail-lift, 2 movers, furniture disassembly/assembly across the Netherlands.",
         nl: "Verhuiswagens 20m³ met laadklep, 2 verhuizers en meubelmontage.",
+        de: "20m³-Kastenwagen mit Ladebordwand, 2 Umzugshelfer und Möbelmontage landesweit.",
+        pl: "Busy 20 m³ z windą załadowczą, 2 tragarzy, pakowanie i montaż mebli w całym kraju.",
       },
       companyDetails: {
         legalName: "Express NL Logistics B.V.",
@@ -443,6 +492,7 @@ const SEED_DATA = [
       secondaryCategories: ["delivery"],
       languages: ["uk", "en", "nl", "de"],
       minOrder: 120,
+      calloutFee: 0,
       rating: 4.88,
       reviewsCount: 33,
       completedOrders: 48,
@@ -483,6 +533,7 @@ async function seed() {
 
     const hashedPassword = await bcrypt.hash("TestPass123!", 10);
     let createdCount = 0;
+    let updatedCount = 0;
 
     for (const item of SEED_DATA) {
       let user = await User.findOne({ email: item.user.email });
@@ -491,17 +542,14 @@ async function seed() {
         user = await User.create({
           ...item.user,
           password: hashedPassword,
-          role: "specialist",
+          role: "seller",
           emailVerified: true,
           phoneVerified: true,
           status: "active",
         });
-      }
-
-      const existingSpec = await Specialist.findOne({ author: user._id });
-      if (existingSpec) {
-        console.log(`⏭️ Skipping existing specialist for ${item.user.email}`);
-        continue;
+      } else if (user.role !== "seller" && user.role !== "admin") {
+        user.role = "seller";
+        await user.save();
       }
 
       const bayesianScore = calculateBayesianRating(
@@ -519,32 +567,46 @@ async function seed() {
       };
       metrics.riskScore = calculateSpecialistRiskScore(metrics);
 
-      const specialist = await Specialist.create({
+      const payload = {
         ...item.specialist,
         author: user._id,
         email: item.user.email,
         phone: item.user.phone,
+        isActive: true,
+        moderationStatus: "approved",
         bayesianScore,
         performanceMetrics: metrics,
         availability: {
           status: "available",
           updatedAt: new Date(),
         },
-      });
+      };
+
+      let specialist = await Specialist.findOne({ author: user._id });
+
+      if (specialist) {
+        Object.assign(specialist, payload);
+        await specialist.save();
+        updatedCount++;
+        console.log(
+          `🔄 Updated ${specialist.specialistCode} [${specialist.entityType}] - ${specialist.name.en} (${specialist.location.city})`,
+        );
+      } else {
+        specialist = await Specialist.create(payload);
+        createdCount++;
+        console.log(
+          `✔ Created ${specialist.specialistCode} [${specialist.entityType}] - ${specialist.name.en} (${specialist.location.city})`,
+        );
+      }
 
       await User.findByIdAndUpdate(user._id, {
         $addToSet: { specialistProfiles: specialist._id },
       });
-
-      createdCount++;
-      console.log(
-        `✔ Created ${specialist.specialistCode} [${specialist.entityType}] - ${specialist.name.en} (${specialist.location.city})`,
-      );
     }
 
     await Specialist.syncIndexes();
     console.log(
-      `✅ Seeding complete! Added ${createdCount} new specialists/companies and synced 2dsphere indexes.`,
+      `✅ Seeding complete! Created: ${createdCount}, Updated: ${updatedCount}. Synced 2dsphere indexes.`,
     );
     process.exit(0);
   } catch (error) {

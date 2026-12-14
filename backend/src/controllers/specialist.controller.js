@@ -2,24 +2,43 @@ import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.js";
 import Specialist from "../models/specialist.model.js";
 import parseIfString from "../helper/parseIfString.js";
 
+const JSON_FIELDS = [
+  "name",
+  "specialty",
+  "education",
+  "description",
+  "location",
+  "languages",
+  "companyDetails",
+  "secondaryCategories",
+];
+
+const PROTECTED_FIELDS = [
+  "rating",
+  "reviewsCount",
+  "bayesianScore",
+  "performanceMetrics",
+  "specialistCode",
+  "author",
+];
+
 /** CREATE */
 export const createSpecialist = async (req, res) => {
   if (!req.user?.id) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
-  [
-    "name",
-    "specialty",
-    "education",
-    "description",
-    "location",
-    "languages",
-  ].forEach((field) => {
+  JSON_FIELDS.forEach((field) => {
     if (req.body[field]) {
       req.body[field] = parseIfString(req.body[field]);
     }
   });
+
+  if (Array.isArray(req.body.secondaryCategories) && req.body.category) {
+    req.body.secondaryCategories = [
+      ...new Set(req.body.secondaryCategories),
+    ].filter((c) => c && c !== req.body.category);
+  }
 
   if (req.files?.imageUrl?.[0]) {
     req.body.imageUrl = req.files.imageUrl[0].path;
@@ -30,6 +49,7 @@ export const createSpecialist = async (req, res) => {
   }
 
   try {
+    PROTECTED_FIELDS.forEach((field) => delete req.body[field]);
     const specialist = await Specialist.create({
       ...req.body,
       author: req.user.id,
@@ -47,18 +67,18 @@ export const updateSpecialist = async (req, res) => {
     const specialist = req.specialist;
 
     const updateData = { ...req.body };
-    [
-      "name",
-      "specialty",
-      "education",
-      "description",
-      "location",
-      "languages",
-    ].forEach((field) => {
-      if (updateData[field]) {
+    JSON_FIELDS.forEach((field) => {
+      if (updateData[field] !== undefined) {
         updateData[field] = parseIfString(updateData[field]);
       }
     });
+
+    const effectiveCategory = updateData.category || specialist.category;
+    if (Array.isArray(updateData.secondaryCategories) && effectiveCategory) {
+      updateData.secondaryCategories = [
+        ...new Set(updateData.secondaryCategories),
+      ].filter((c) => c && c !== effectiveCategory);
+    }
 
     if (req.files?.imageUrl?.[0]) {
       if (specialist.imageUrl) await deleteFromCloudinary(specialist.imageUrl);
@@ -74,11 +94,10 @@ export const updateSpecialist = async (req, res) => {
       updateData.portfolio = req.files.portfolio.map((f) => f.path);
     }
 
-    const updated = await Specialist.findByIdAndUpdate(
-      req.params.id,
-      updateData,
-      { new: true }
-    );
+    PROTECTED_FIELDS.forEach((field) => delete req.body[field]);
+    // Use Object.assign + .save() so pre("save") hooks (GeoJSON sync, validation) execute
+    Object.assign(specialist, updateData);
+    const updated = await specialist.save();
 
     res.json(updated);
   } catch (error) {
@@ -128,7 +147,7 @@ export const deleteSpecialist = async (req, res) => {
 
     if (specialist.portfolio && specialist.portfolio.length > 0) {
       await Promise.all(
-        specialist.portfolio.map((imgUrl) => deleteFromCloudinary(imgUrl))
+        specialist.portfolio.map((imgUrl) => deleteFromCloudinary(imgUrl)),
       );
     }
     await Specialist.findByIdAndDelete(specialist._id);

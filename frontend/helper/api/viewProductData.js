@@ -2,7 +2,12 @@ import Cookies from "js-cookie";
 import { BASE_URL } from "../CONST";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
 
-export const SaveDataProduct = async (token, product, formData) => {
+export const SaveDataProduct = async (
+  token,
+  product,
+  formData,
+  successMessage = "Saved successfully",
+) => {
   const res = await fetch(
     `${BASE_URL}/products${product ? `/${product._id}` : ""}`,
     {
@@ -14,42 +19,51 @@ export const SaveDataProduct = async (token, product, formData) => {
 
   if (!res.ok) {
     if (res.status === 401) Cookies.remove("accessToken");
-    router.push("/login");
-    throw new Error("Не вдалося завантажити профіль.");
+    throw new Error("Failed to save product.");
   }
 
   const data = await res.json();
-  if (data) onSuccess("Збереження відбулося успішно");
+  if (data) onSuccess(successMessage);
   return data;
 };
 
 export const getProducts = async (
   token,
-  page,
-  search,
-  category,
-  status,
-  address,
+  page = 1,
+  search = "",
+  category = "",
+  status = "",
+  address = "",
+  limit = 10,
 ) => {
-  const res = await fetch(
-    `${BASE_URL}/products?page=${page}&search=${search}&category=${category}&status=${status}&address=${address}`,
-    {
-      method: "GET",
-      headers: { Authorization: `Bearer ${token}` },
-    },
-  );
+  const params = new URLSearchParams({
+    page: String(page ?? 1),
+    limit: String(limit ?? 10),
+    search: search ?? "",
+    category: category ?? "",
+    status: status ?? "",
+    address: address ?? "",
+  });
+
+  const res = await fetch(`${BASE_URL}/products?${params.toString()}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
   if (!res.ok) {
     if (res.status === 401) Cookies.remove("accessToken");
-    router.push("/login");
-    throw new Error("Не вдалося завантажити профіль.");
+    throw new Error("Failed to fetch products.");
   }
 
   const data = await res.json();
   return data;
 };
 
-export const DeleteDataProduct = async (token, id) => {
+export const DeleteDataProduct = async (
+  token,
+  id,
+  successMessage = "Deleted successfully",
+) => {
   const res = await fetch(`${BASE_URL}/products/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
@@ -57,12 +71,11 @@ export const DeleteDataProduct = async (token, id) => {
 
   if (!res.ok) {
     if (res.status === 401) Cookies.remove("accessToken");
-    router.push("/login");
-    throw new Error("Не вдалося завантажити профіль.");
+    throw new Error("Failed to delete product.");
   }
 
   const data = await res.json();
-  if (data) onSuccess("Видалення відбулося успішно");
+  if (data) onSuccess(successMessage);
   return data;
 };
 
@@ -80,7 +93,6 @@ export async function getPublicNews(page = 1, limit = 10) {
   } catch (error) {
     console.error("Error in getPublicNews:", error);
     return [];
-    // throw error;
   }
 }
 

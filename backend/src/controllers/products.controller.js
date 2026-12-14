@@ -174,33 +174,34 @@ export const getProducts = async (req, res) => {
 
     const filter = {};
 
-    // 1. Пошук по тексту (тільки якщо search не порожній)
-    if (search && search.trim() !== "") {
-      filter.$text = { $search: search };
+    // 1. Full-text search (only when search is non-empty)
+    if (search && search !== "undefined" && search.trim() !== "") {
+      filter.$text = { $search: search.trim() };
     }
 
-    // 2. Пошук по адресі (використовуємо regex для гнучкості)
-    // Додаємо перевірку на рядок "undefined"
+    // 2. Address search via case-insensitive regex
     if (address && address !== "undefined" && address.trim() !== "") {
-      filter["location.address"] = { $regex: address, $options: "i" };
+      filter["location.address"] = { $regex: address.trim(), $options: "i" };
     }
 
-    // 3. Категорія (тільки якщо це валідний ID або рядок)
+    // 3. Category filter
     if (category && category !== "undefined" && category.trim() !== "") {
-      filter.category = category;
+      filter.category = category.trim();
     }
 
-    // 4. Статус
+    // 4. Status filter
     if (status && status !== "undefined" && status.trim() !== "") {
-      filter.status = status;
+      filter.status = status.trim();
     }
 
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(1000, Math.max(1, Number(limit) || 10));
+    const skip = (safePage - 1) * safeLimit;
 
     const [docs, total] = await Promise.all([
       Product.find(filter)
         .skip(skip)
-        .limit(Number(limit))
+        .limit(safeLimit)
         .sort({ createdAt: -1 })
         .lean(),
       Product.countDocuments(filter),
@@ -208,12 +209,16 @@ export const getProducts = async (req, res) => {
 
     const items = docs.map((item) => ({
       ...item,
-      tags: item.tags ? item.tags.split(",") : [],
+      tags: Array.isArray(item.tags)
+        ? item.tags
+        : item.tags
+          ? String(item.tags).split(",")
+          : [],
     }));
 
     res.json({
-      page: Number(page),
-      pages: Math.ceil(total / limit),
+      page: safePage,
+      pages: Math.ceil(total / safeLimit),
       total,
       items,
     });

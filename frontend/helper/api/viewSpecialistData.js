@@ -1,5 +1,6 @@
 import Cookies from "js-cookie";
 import { BASE_URL } from "../CONST";
+import { onSuccess } from "@/lib/Messages/NotifyMessages";
 
 /* ===================== GET ALL ===================== */
 export async function getSpecialists(token) {
@@ -20,22 +21,34 @@ export async function getSpecialists(token) {
 }
 
 /* ===================== CREATE ===================== */
-export async function createSpecialist(token, formData) {
+export async function createSpecialist(
+  token,
+  formData,
+  successMessage = "Specialist created successfully",
+) {
   const res = await fetch(`${BASE_URL}/specialists`, {
     method: "POST",
     headers: {
-      // ПРИМІТКА: Content-Type НЕ ставимо вручну для FormData!
+      // NOTE: Do not set Content-Type manually when sending FormData
       Authorization: `Bearer ${token}`,
     },
-    body: formData, // Передаємо FormData напряму
+    body: formData,
   });
 
   if (!res.ok) throw new Error("Failed to create specialist");
-  return res.json();
+
+  const data = await res.json();
+  if (data) onSuccess(successMessage);
+  return data;
 }
 
 /* ===================== UPDATE ===================== */
-export async function updateSpecialist(token, id, formData) {
+export async function updateSpecialist(
+  token,
+  id,
+  formData,
+  successMessage = "Specialist updated successfully",
+) {
   const res = await fetch(`${BASE_URL}/specialists/${id}`, {
     method: "PUT",
     headers: {
@@ -45,11 +58,18 @@ export async function updateSpecialist(token, id, formData) {
   });
 
   if (!res.ok) throw new Error("Failed to update specialist");
-  return res.json();
+
+  const data = await res.json();
+  if (data) onSuccess(successMessage);
+  return data;
 }
 
 /* ===================== HIDE (SOFT DELETE) ===================== */
-export async function hideSpecialist(token, id) {
+export async function hideSpecialist(
+  token,
+  id,
+  successMessage = "Specialist status changed",
+) {
   const res = await fetch(`${BASE_URL}/specialists/${id}/hide`, {
     method: "PATCH",
     headers: {
@@ -61,11 +81,17 @@ export async function hideSpecialist(token, id) {
     throw new Error("Failed to hide specialist");
   }
 
-  return res.json();
+  const data = await res.json();
+  if (data) onSuccess(successMessage);
+  return data;
 }
 
 /* ===================== DELETE ===================== */
-export async function deleteSpecialist(token, id) {
+export async function deleteSpecialist(
+  token,
+  id,
+  successMessage = "Specialist deleted successfully",
+) {
   const res = await fetch(`${BASE_URL}/specialists/${id}`, {
     method: "DELETE",
     headers: {
@@ -77,5 +103,7 @@ export async function deleteSpecialist(token, id) {
     throw new Error("Failed to delete specialist");
   }
 
-  return res.json();
+  const data = await res.json();
+  if (data) onSuccess(successMessage);
+  return data;
 }

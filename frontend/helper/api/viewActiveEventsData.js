@@ -1,49 +1,89 @@
 import axios from "axios";
+import Cookies from "js-cookie";
 import { BASE_URL } from "../CONST";
+import { onSuccess } from "@/lib/Messages/NotifyMessages";
 
-/**
- * Отримання списку активованих івентів з пагінацією та фільтрами
- */
-export const getActiveEvents = async (token, params) => {
-  const response = await axios.get(`${BASE_URL}/active-events`, {
-    headers: { Authorization: `Bearer ${token}` },
-    params, // axios автоматично перетворить об'єкт у query string: ?page=1&limit=10...
-  });
-  return response.data;
+const handleAuthError = (error) => {
+  if (error?.response?.status === 401) {
+    Cookies.remove("accessToken");
+  }
+  throw error;
 };
 
 /**
- * Створення або оновлення сеансу в календарі
+ * Fetch paginated and filtered list of scheduled events
  */
-export const saveActiveEvent = async (token, id, data) => {
-  if (id) {
-    // Редагування існуючого сеансу
-    const response = await axios.put(`${BASE_URL}/active-events/${id}`, data, {
+export const getActiveEvents = async (token, params) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/active-events`, {
       headers: { Authorization: `Bearer ${token}` },
+      params,
     });
     return response.data;
-  } else {
-    // Створення нового запису
-    const response = await axios.post(`${BASE_URL}/active-events`, data, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return response.data;
+  } catch (error) {
+    handleAuthError(error);
   }
 };
 
 /**
- * Видалення сеансу (або зміна статусу на заблокований)
+ * Create or update a scheduled event session
  */
-export const deleteActiveEvent = async (token, id) => {
-  const response = await axios.delete(`${BASE_URL}/active-events/${id}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return response.data;
+export const saveActiveEvent = async (
+  token,
+  id,
+  data,
+  successMessage = "Saved successfully",
+) => {
+  try {
+    const response = id
+      ? await axios.put(`${BASE_URL}/active-events/${id}`, data, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+      : await axios.post(`${BASE_URL}/active-events`, data, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+    if (response.data) {
+      onSuccess(successMessage);
+    }
+    return response.data;
+  } catch (error) {
+    handleAuthError(error);
+  }
 };
 
+/**
+ * Delete a scheduled event session
+ */
+export const deleteActiveEvent = async (
+  token,
+  id,
+  successMessage = "Deleted successfully",
+) => {
+  try {
+    const response = await axios.delete(`${BASE_URL}/active-events/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (response.data) {
+      onSuccess(successMessage);
+    }
+    return response.data;
+  } catch (error) {
+    handleAuthError(error);
+  }
+};
+
+/**
+ * Fetch a single scheduled event by ID
+ */
 export const getActiveEventById = async (token, id) => {
-  const response = await axios.get(`${BASE_URL}/active-events/${id}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return response.data;
+  try {
+    const response = await axios.get(`${BASE_URL}/active-events/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  } catch (error) {
+    handleAuthError(error);
+  }
 };

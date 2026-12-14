@@ -193,6 +193,11 @@ const SpecialistSchema = new Schema(
     portfolio: [{ type: String }],
 
     minOrder: { type: Number, required: true, min: 0 },
+    calloutFee: {
+      type: Number,
+      default: 0, // 0 = free visit/estimate, > 0 = paid diagnostic if repair is declined
+      min: 0,
+    },
 
     location: LocationSchema,
 

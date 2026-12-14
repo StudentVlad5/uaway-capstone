@@ -41,3 +41,22 @@ export const defaultFormState: IProduct = {
   createdAt: "",
   updatedAt: "",
 };
+
+export interface EventFormState {
+  title: ITranslatableString;
+  description: ITranslatableString;
+  article_event: string;
+  duration: string;
+  category: string;
+  rating: number;
+  specialistId: string;
+}
+
+export const langs = ["uk", "en", "nl", "de", "pl"] as const;
+export const emptyMultilang: ITranslatableString = {
+  uk: "",
+  en: "",
+  nl: "",
+  de: "",
+  pl: "",
+};

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ISpecialist } from "@/helper/types/specialist";
+import { Building2, UserCheck, Check, X } from "lucide-react";
+import { ISpecialist, ICompanyDetails } from "@/helper/types/specialist";
 import { Input } from "@/components/UI/Input/Input";
 import { Button } from "@/components/UI/Button/Button";
 import {
@@ -19,25 +20,40 @@ import { SPECIALIST_LANGUAGES } from "@/helper/CONST";
 const langs = ["uk", "en", "nl", "de", "pl"] as const;
 const emptyMultilang = { uk: "", en: "", nl: "", de: "", pl: "" };
 
+const emptyCompanyDetails: ICompanyDetails = {
+  legalName: "",
+  tradeName: "",
+  registrationNumber: "",
+  vatNumber: "",
+  teamSize: 1,
+  contactPersonName: "",
+  website: "",
+};
+
 export const SpecialistForm = ({
   specialist,
   onSaved,
+  onCancel,
   category,
   token,
 }: {
   specialist: ISpecialist | null;
   onSaved: () => void;
+  onCancel: () => void;
   token: string | undefined;
   category: ICategory[];
 }) => {
+  const draftStorageKey = `uaway_specialist_draft_${specialist?._id || "new"}`;
+
   const [activeLang, setActiveLang] = useState<(typeof langs)[number]>("uk");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLocationSelected, setIsLocationSelected] = useState(
-    specialist?.location?.lat ? true : false,
+    Boolean(specialist?.location?.lat),
   );
   const [categoryInput, setCategoryInput] = useState("");
+  const [draftRestored, setDraftRestored] = useState(false);
 
-  // Файли та прев'ю
+  // Files and previews
   const [avatar, setAvatar] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string>(
     specialist?.imageUrl || "",
@@ -48,37 +64,104 @@ export const SpecialistForm = ({
   );
   const [isLoading, setIsLoading] = useState(false);
 
-  const [form, setForm] = useState<Partial<ISpecialist>>({
-    name: { ...emptyMultilang, ...specialist?.name },
-    specialty: { ...emptyMultilang, ...specialist?.specialty },
-    education: { ...emptyMultilang, ...specialist?.education },
-    description: { ...emptyMultilang, ...specialist?.description },
-    email: specialist?.email ?? "",
-    phone: specialist?.phone ?? "",
-    rating: specialist?.rating ?? 0,
-    instagram: specialist?.instagram ?? "",
-    telegram: specialist?.telegram ?? "",
-    whatsapp: specialist?.whatsapp ?? "",
-    minOrder: specialist?.minOrder ?? "",
-    languages: specialist?.languages ?? [],
-    location: specialist?.location ?? { address: "", lat: 0, lng: 0 },
-    isActive: specialist?.isActive ?? false,
-    category: specialist?.category ?? "",
+  const [form, setForm] = useState<Partial<ISpecialist>>(() => {
+    const baseForm: Partial<ISpecialist> = {
+      entityType: specialist?.entityType ?? "individual",
+      name: { ...emptyMultilang, ...specialist?.name },
+      specialty: { ...emptyMultilang, ...specialist?.specialty },
+      education: { ...emptyMultilang, ...specialist?.education },
+      description: { ...emptyMultilang, ...specialist?.description },
+      companyDetails: {
+        ...emptyCompanyDetails,
+        ...specialist?.companyDetails,
+      },
+      email: specialist?.email ?? "",
+      phone: specialist?.phone ?? "",
+      instagram: specialist?.instagram ?? "",
+      telegram: specialist?.telegram ?? "",
+      whatsapp: specialist?.whatsapp ?? "",
+      minOrder: specialist?.minOrder ?? "",
+      calloutFee: specialist?.calloutFee ?? 37,
+      languages: specialist?.languages ?? [],
+      location: specialist?.location ?? { address: "", lat: 0, lng: 0 },
+      isActive: specialist?.isActive ?? true,
+      category: specialist?.category ?? "",
+      secondaryCategories: specialist?.secondaryCategories ?? [],
+    };
+
+    if (typeof window !== "undefined") {
+      try {
+        const savedDraft = localStorage.getItem(draftStorageKey);
+        if (savedDraft) {
+          const parsed = JSON.parse(savedDraft);
+          return { ...baseForm, ...parsed };
+        }
+      } catch {
+        // Ignore malformed localStorage draft
+      }
+    }
+    return baseForm;
   });
 
   const t = useTranslations("add_specialist");
   const locale = useLocale() as Lang;
 
+  // Detect if draft was restored on mount
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      localStorage.getItem(draftStorageKey)
+    ) {
+      setDraftRestored(true);
+      if (form.location?.lat) {
+        setIsLocationSelected(true);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-save form state to localStorage so accidental refreshes never lose multi-language input
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(draftStorageKey, JSON.stringify(form));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [form, draftStorageKey]);
+
   useEffect(() => {
     if (form.category) {
       const currentCat = category.find((c) => c._id === form.category);
       if (currentCat) {
-        setCategoryInput(currentCat.title[locale]);
+        setCategoryInput(currentCat.title[locale] || currentCat.title.uk);
       }
     }
   }, [form.category, locale, category]);
 
-  // Валідація Email (регулярний вираз)
+  const clearDraft = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(draftStorageKey);
+    }
+    setDraftRestored(false);
+  };
+
+  const handleCloseWithoutSaving = () => {
+    clearDraft();
+    onCancel();
+  };
+
+  const toggleSecondaryCategory = (catId: string) => {
+    if (catId === form.category) return;
+    setForm((prev) => {
+      const current = prev.secondaryCategories || [];
+      const updated = current.includes(catId)
+        ? current.filter((id) => id !== catId)
+        : [...current, catId];
+      return { ...prev, secondaryCategories: updated };
+    });
+  };
+
   const validateEmail = (email: string) => {
     return String(email)
       .toLowerCase()
@@ -87,20 +170,46 @@ export const SpecialistForm = ({
       );
   };
 
+  // Check whether all required translated fields are explicitly filled for a given language
+  const isLangComplete = (l: (typeof langs)[number]) => {
+    return Boolean(
+      form.name?.[l]?.trim() &&
+      form.specialty?.[l]?.trim() &&
+      form.description?.[l]?.trim(),
+    );
+  };
+
   const validate = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!form.name?.[activeLang])
-      newErrors.name = t("Please enter a name for the current language");
+    const incompleteLangs = langs.filter((l) => !isLangComplete(l));
+    if (incompleteLangs.length > 0) {
+      const firstMissing = incompleteLangs[0];
+      setActiveLang(firstMissing);
+
+      if (!form.name?.[firstMissing]?.trim()) {
+        newErrors.name = `${t("error_name_required")} (${firstMissing.toUpperCase()})`;
+      }
+      if (!form.specialty?.[firstMissing]?.trim()) {
+        newErrors.specialty = `${t("error_specialty_required")} (${firstMissing.toUpperCase()})`;
+      }
+      if (!form.description?.[firstMissing]?.trim()) {
+        newErrors.description = `${t("error_description_required")} (${firstMissing.toUpperCase()})`;
+      }
+
+      newErrors.langs = `${t("error_all_langs_required")}: ${incompleteLangs
+        .map((l) => l.toUpperCase())
+        .join(", ")}`;
+    }
+
     if (!validateEmail(form.email || ""))
       newErrors.email = t("Enter a valid email address");
     if (!form.phone || form.phone.length < 9)
       newErrors.phone = t("Enter a valid phone number");
     if (!form.location?.lat || form.location?.lat === 0)
       newErrors.location = t("Need to find city to get coordinates");
-    if (!form.minOrder)
+    if (form.minOrder === "" || form.minOrder === undefined)
       newErrors.minOrder = t("Indicate the amount of the minimum order");
-    if (!form.rating) newErrors.rating = t("Indicate a rating from 0 to 5");
     if (!form.category) newErrors.category = t("Chose the category");
 
     setErrors(newErrors);
@@ -112,32 +221,65 @@ export const SpecialistForm = ({
     if (!isLocationSelected) {
       setErrors((prev) => ({
         ...prev,
-        location: t("Будь ласка, оберіть адресу зі списку"),
+        location: t("error_select_address_from_list"),
       }));
       return;
     }
-    const formData = new FormData();
-    // 1. Складні об'єкти додаємо як JSON
-    [
-      "name",
-      "specialty",
-      "education",
-      "description",
-      "location",
-      "languages",
-    ].forEach((key) => {
-      formData.append(key, JSON.stringify(form[key as keyof ISpecialist]));
+
+    const cleanMultilang = (
+      obj?: Partial<Record<(typeof langs)[number], string>>,
+    ) => ({
+      uk: obj?.uk?.trim() || "",
+      en: obj?.en?.trim() || "",
+      nl: obj?.nl?.trim() || "",
+      de: obj?.de?.trim() || "",
+      pl: obj?.pl?.trim() || "",
     });
 
-    // 2. Прості поля додаємо ЯК Є (без JSON.stringify, щоб не було зайвих лапок)
+    const cleanSecondaryCategories = (form.secondaryCategories || []).filter(
+      (id) => id && id !== form.category,
+    );
+
+    const formData = new FormData();
+
+    // 1. Complex JSON objects (exact user-provided translations per language)
+    formData.append("name", JSON.stringify(cleanMultilang(form.name)));
+    formData.append(
+      "specialty",
+      JSON.stringify(cleanMultilang(form.specialty)),
+    );
+    formData.append(
+      "education",
+      JSON.stringify(cleanMultilang(form.education)),
+    );
+    formData.append(
+      "description",
+      JSON.stringify(cleanMultilang(form.description)),
+    );
+    formData.append("location", JSON.stringify(form.location));
+    formData.append("languages", JSON.stringify(form.languages || []));
+    formData.append(
+      "secondaryCategories",
+      JSON.stringify(cleanSecondaryCategories),
+    );
+    formData.append(
+      "companyDetails",
+      JSON.stringify(
+        form.entityType === "company" ? form.companyDetails || {} : {},
+      ),
+    );
+
+    // 2. Scalar fields
+    formData.append("entityType", form.entityType || "individual");
     formData.append("email", form.email || "");
     formData.append("phone", form.phone || "");
     formData.append("instagram", form.instagram || "");
     formData.append("telegram", form.telegram || "");
     formData.append("whatsapp", form.whatsapp || "");
-    formData.append("minOrder", String(form.minOrder));
-    formData.append("rating", String(form.rating));
+    formData.append("minOrder", String(form.minOrder ?? 0));
+    formData.append("calloutFee", String(form.calloutFee ?? 0));
     formData.append("category", form.category || "");
+    formData.append("isActive", String(Boolean(form.isActive)));
 
     if (avatar) formData.append("imageUrl", avatar);
     portfolioFiles.forEach((file) => formData.append("portfolio", file));
@@ -145,10 +287,20 @@ export const SpecialistForm = ({
     try {
       setIsLoading(true);
       if (specialist?._id) {
-        await updateSpecialist(token!, specialist._id, formData);
+        await updateSpecialist(
+          token!,
+          specialist._id,
+          formData,
+          t("Specialist updated successfully"),
+        );
       } else {
-        await createSpecialist(token!, formData);
+        await createSpecialist(
+          token!,
+          formData,
+          t("Specialist created successfully"),
+        );
       }
+      clearDraft();
       onSaved();
     } catch (e) {
       console.log(e);
@@ -177,26 +329,207 @@ export const SpecialistForm = ({
   );
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto p-6 bg-white border rounded-2xl shadow-xl text-gray-800">
-      {/* Мовні перемикачі */}
-      <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
-        {langs.map((l) => (
+    <div className="space-y-6 max-w-3xl mx-auto p-6 bg-white border rounded-2xl shadow-xl text-gray-800">
+      {/* Local draft notification banner */}
+      {draftRestored && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <span>{t("draft_restored")}</span>
           <button
             type="button"
-            key={l}
-            onClick={() => setActiveLang(l)}
-            className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer ${
-              activeLang === l
-                ? "bg-white shadow text-blue-600"
-                : "text-gray-500 hover:text-gray-700"
+            onClick={clearDraft}
+            className="font-bold underline hover:text-amber-950 cursor-pointer"
+          >
+            {t("reset_draft")}
+          </button>
+        </div>
+      )}
+
+      {/* Entity type switcher: Individual specialist vs Company */}
+      <div>
+        <label className="block text-xs font-bold uppercase text-gray-500 mb-2">
+          {t("executor_profile_type")}
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setForm({ ...form, entityType: "individual" })}
+            className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition cursor-pointer ${
+              form.entityType !== "company"
+                ? "border-blue-600 bg-blue-50/70 text-blue-950 shadow-sm"
+                : "border-gray-200 hover:bg-gray-50"
             }`}
           >
-            {l.toUpperCase()}
+            <UserCheck size={20} className="text-blue-600 shrink-0" />
+            <div>
+              <div className="font-bold text-sm">
+                {t("private_specialist_zzp")}
+              </div>
+              <div className="text-xs text-gray-500">
+                {t("individual_specialist_desc")}
+              </div>
+            </div>
           </button>
-        ))}
+
+          <button
+            type="button"
+            onClick={() => setForm({ ...form, entityType: "company" })}
+            className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition cursor-pointer ${
+              form.entityType === "company"
+                ? "border-blue-600 bg-blue-50/70 text-blue-950 shadow-sm"
+                : "border-gray-200 hover:bg-gray-50"
+            }`}
+          >
+            <Building2 size={20} className="text-blue-600 shrink-0" />
+            <div>
+              <div className="font-bold text-sm">{t("company_or_team")}</div>
+              <div className="text-xs text-gray-500">
+                {t("company_or_team_desc")}
+              </div>
+            </div>
+          </button>
+        </div>
       </div>
 
-      {/* Фото прев'ю */}
+      {/* Company Details Block (only when entityType === "company") */}
+      {form.entityType === "company" && (
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <h4 className="text-xs font-black uppercase text-slate-600">
+            {t("company_details_header")}
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <Input
+              id="legalName"
+              label={t("legal_name_label")}
+              placeholder={t("legal_name_placeholder")}
+              value={form.companyDetails?.legalName || ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  companyDetails: {
+                    ...form.companyDetails,
+                    legalName: e.target.value,
+                  },
+                })
+              }
+            />
+            <Input
+              id="tradeName"
+              label={t("trade_name_label")}
+              value={form.companyDetails?.tradeName || ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  companyDetails: {
+                    ...form.companyDetails,
+                    tradeName: e.target.value,
+                  },
+                })
+              }
+            />
+            <Input
+              id="registrationNumber"
+              label={t("registration_number_label")}
+              value={form.companyDetails?.registrationNumber || ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  companyDetails: {
+                    ...form.companyDetails,
+                    registrationNumber: e.target.value,
+                  },
+                })
+              }
+            />
+            <Input
+              id="vatNumber"
+              label={t("vat_number_label")}
+              placeholder="NL..."
+              value={form.companyDetails?.vatNumber || ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  companyDetails: {
+                    ...form.companyDetails,
+                    vatNumber: e.target.value,
+                  },
+                })
+              }
+            />
+            <Input
+              id="teamSize"
+              label={t("team_size_label")}
+              type="number"
+              min="1"
+              value={form.companyDetails?.teamSize ?? 1}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  companyDetails: {
+                    ...form.companyDetails,
+                    teamSize: Number(e.target.value) || 1,
+                  },
+                })
+              }
+            />
+            <Input
+              id="companyWebsite"
+              label={t("company_website_label")}
+              placeholder="https://..."
+              value={form.companyDetails?.website || ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  companyDetails: {
+                    ...form.companyDetails,
+                    website: e.target.value,
+                  },
+                })
+              }
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Language Tabs with per-language translation completion indicator */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-xs text-gray-500">
+          <span className="font-bold uppercase">{t("translation_header")}</span>
+          <span>
+            {t("filled_count")}: {langs.filter((l) => isLangComplete(l)).length}{" "}
+            / {langs.length}
+          </span>
+        </div>
+
+        <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
+          {langs.map((l) => {
+            const complete = isLangComplete(l);
+            return (
+              <button
+                type="button"
+                key={l}
+                onClick={() => setActiveLang(l)}
+                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeLang === l
+                    ? "bg-white shadow text-blue-600"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                <span>{l.toUpperCase()}</span>
+                <span
+                  title={complete ? t("lang_complete") : t("lang_incomplete")}
+                  className={`w-2 h-2 rounded-full ${
+                    complete ? "bg-emerald-500" : "bg-amber-400"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <ErrorMsg field="langs" />
+      </div>
+
+      {/* Photo previews */}
       <div className="flex flex-col md:flex-row gap-6 bg-gray-50 p-4 rounded-xl border">
         <div className="flex-1 space-y-2 cursor-pointer">
           <label
@@ -272,12 +605,12 @@ export const SpecialistForm = ({
         </div>
       </div>
 
-      {/* Основна інформація */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 ">
+      {/* Main information */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="col-span-2">
           <Input
             id="name"
-            label={`${t("Full name")} (${activeLang})`}
+            label={`${t("Full name")} (${activeLang.toUpperCase()}) *`}
             value={form.name?.[activeLang] || ""}
             onChange={(e) =>
               setForm({
@@ -289,38 +622,44 @@ export const SpecialistForm = ({
           <ErrorMsg field="name" />
         </div>
 
-        <Input
-          id="specialty"
-          label={t("Specialty")}
-          value={form.specialty?.[activeLang]}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              specialty: { ...form.specialty!, [activeLang]: e.target.value },
-            })
-          }
-        />
-        <Input
-          id="education"
-          label={t("Education")}
-          value={form.education?.[activeLang]}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              education: { ...form.education!, [activeLang]: e.target.value },
-            })
-          }
-        />
+        <div>
+          <Input
+            id="specialty"
+            label={`${t("Specialty")} (${activeLang.toUpperCase()}) *`}
+            value={form.specialty?.[activeLang] || ""}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                specialty: { ...form.specialty!, [activeLang]: e.target.value },
+              })
+            }
+          />
+          <ErrorMsg field="specialty" />
+        </div>
+
+        <div>
+          <Input
+            id="education"
+            label={`${t("Education")} (${activeLang.toUpperCase()})`}
+            value={form.education?.[activeLang] || ""}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                education: { ...form.education!, [activeLang]: e.target.value },
+              })
+            }
+          />
+        </div>
 
         <div className="col-span-2">
           <label htmlFor="description" className="text-sm font-bold block mb-1">
-            {t("Profile description")} ({activeLang})
+            {t("Profile description")} ({activeLang.toUpperCase()}) *
           </label>
           <textarea
             id="description"
             title="description"
             className="w-full border rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[100px]"
-            value={form.description?.[activeLang]}
+            value={form.description?.[activeLang] || ""}
             onChange={(e) =>
               setForm({
                 ...form,
@@ -331,6 +670,7 @@ export const SpecialistForm = ({
               })
             }
           />
+          <ErrorMsg field="description" />
         </div>
 
         <div>
@@ -354,8 +694,8 @@ export const SpecialistForm = ({
         </div>
       </div>
 
-      {/* Соцмережі та фінанси */}
-      <div className="grid grid-cols-2 gap-4">
+      {/* Socials and pricing */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           id="telegram"
           label="Telegram (@username)"
@@ -378,54 +718,98 @@ export const SpecialistForm = ({
           <Input
             id="minOrder"
             label={t("order")}
-            placeholder="напр. 50"
+            type="number"
+            min="0"
+            placeholder={t("min_order_placeholder")}
             value={form.minOrder}
             onChange={(e) => setForm({ ...form, minOrder: e.target.value })}
           />
           <ErrorMsg field="minOrder" />
         </div>
-        <div>
+        <div className="sm:col-span-2">
           <Input
-            id="rating"
-            label={t("Rating")}
+            id="calloutFee"
+            label={t("callout_fee_label")}
             type="number"
             min="0"
-            max="5"
-            value={form.rating}
-            onChange={(e) => setForm({ ...form, rating: e.target.value })}
+            placeholder="37"
+            value={form.calloutFee ?? 37}
+            onChange={(e) => setForm({ ...form, calloutFee: e.target.value })}
           />
-          <ErrorMsg field="rating" />
         </div>
+      </div>
+
+      {/* Primary & secondary categories */}
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
         <div>
           <Input
             id="category"
-            label={t("Category")}
+            label={`${t("Category")} (${t("primary_category_note")}) *`}
             list="category-list"
             value={categoryInput}
             onChange={(e) => {
               const value = e.target.value;
               setCategoryInput(value);
               const selected = category.find((c) =>
-                Object.values(c.title).some((t) => t === value),
+                Object.values(c.title).some((titleVal) => titleVal === value),
               );
 
               if (selected) {
-                setForm((prev) => ({ ...prev, category: selected._id }));
+                setForm((prev) => ({
+                  ...prev,
+                  category: selected._id,
+                  secondaryCategories: (prev.secondaryCategories || []).filter(
+                    (id) => id !== selected._id,
+                  ),
+                }));
               }
             }}
           />
 
           <datalist id="category-list">
             {category.map((c) => (
-              <option key={c._id} value={c.title[locale]} />
+              <option key={c._id} value={c.title[locale] || c.title.uk} />
             ))}
           </datalist>
 
           <ErrorMsg field="category" />
         </div>
+
+        {/* Multi-select secondary categories */}
+        {category.length > 1 && (
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-600 mb-2">
+              {t("secondary_categories_label")}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {category
+                .filter((c) => c._id !== form.category)
+                .map((cat) => {
+                  const isSelected = (form.secondaryCategories || []).includes(
+                    cat._id,
+                  );
+                  return (
+                    <button
+                      key={cat._id}
+                      type="button"
+                      onClick={() => toggleSecondaryCategory(cat._id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        isSelected
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                      }`}
+                    >
+                      {isSelected && <Check size={13} />}
+                      <span>{cat.title[locale] || cat.title.uk}</span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Локація з поясненням */}
+      {/* Location with hint */}
       <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100">
         <LocationInput
           label={t("City and Country")}
@@ -445,8 +829,8 @@ export const SpecialistForm = ({
         )}
       </div>
 
-      {/* Мови */}
-      <div className="flex justify-around py-3 border-t">
+      {/* Languages */}
+      <div className="flex flex-wrap justify-around gap-3 py-3 border-t">
         <h6>{t("My languages")} </h6>
         {SPECIALIST_LANGUAGES.map((lang) => (
           <label
@@ -470,6 +854,7 @@ export const SpecialistForm = ({
           </label>
         ))}
       </div>
+
       <div className="flex justify-around py-3 border-t">
         <h6>{t("IsActive")} </h6>
         <label
@@ -491,13 +876,32 @@ export const SpecialistForm = ({
         </label>
       </div>
 
-      <Button
-        disabled={isLoading || !isLocationSelected}
-        onClick={save}
-        className="w-full py-4 rounded-xl text-lg font-extrabold shadow-blue-200 shadow-lg"
-      >
-        {t("Save changes")}
-      </Button>
+      {errors.global && (
+        <p className="text-red-600 text-sm font-semibold text-center">
+          {errors.global}
+        </p>
+      )}
+
+      {/* Action Buttons: Save & Close without saving */}
+      <div className="flex flex-col sm:flex-row gap-3 pt-2">
+        <Button
+          type="button"
+          onClick={handleCloseWithoutSaving}
+          disabled={isLoading}
+          className="sm:w-1/3 py-4 rounded-xl text-sm font-bold bg-slate-200 text-slate-800 hover:bg-slate-300 inline-flex items-center justify-center gap-1.5"
+        >
+          <X size={16} />
+          <span>{t("Close without saving")}</span>
+        </Button>
+
+        <Button
+          disabled={isLoading || !isLocationSelected}
+          onClick={save}
+          className="sm:flex-1 py-4 rounded-xl text-lg font-extrabold shadow-blue-200 shadow-lg"
+        >
+          {t("Save changes")}
+        </Button>
+      </div>
     </div>
   );
 };

@@ -1,17 +1,29 @@
 import React from "react";
+import { X } from "lucide-react";
 
 type DialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  closeOnOverlayClick?: boolean;
   children: React.ReactNode;
 };
 
-export function Dialog({ open, onOpenChange, children }: DialogProps) {
+export function Dialog({
+  open,
+  onOpenChange,
+  closeOnOverlayClick = true,
+  children,
+}: DialogProps) {
   if (!open) return null;
+
   return (
     <div
-      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50"
-      onClick={() => onOpenChange(false)}
+      className="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4 z-50"
+      onClick={() => {
+        if (closeOnOverlayClick) {
+          onOpenChange(false);
+        }
+      }}
     >
       {children}
     </div>
@@ -20,10 +32,14 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
 
 type DivProps = React.HTMLAttributes<HTMLDivElement>;
 
-export function DialogContent({ className, children, ...props }: DivProps) {
+export function DialogContent({
+  className = "",
+  children,
+  ...props
+}: DivProps) {
   return (
     <div
-      className={`bg-white rounded-xl p-6 w-full ${className}`}
+      className={`relative bg-white rounded-xl p-6 w-full shadow-xl ${className}`}
       onClick={(e) => e.stopPropagation()}
       {...props}
     >
@@ -32,17 +48,42 @@ export function DialogContent({ className, children, ...props }: DivProps) {
   );
 }
 
-export function DialogHeader({ children, ...props }: DivProps) {
+type DialogHeaderProps = DivProps & {
+  onClose?: () => void;
+  closeTitle?: string;
+};
+
+export function DialogHeader({
+  className = "",
+  children,
+  onClose,
+  closeTitle = "Close without saving",
+  ...props
+}: DialogHeaderProps) {
   return (
-    <div className="mb-4" {...props}>
-      {children}
+    <div
+      className={`mb-4 flex items-center justify-between gap-4 border-b border-slate-100 pb-3 ${className}`}
+      {...props}
+    >
+      <div>{children}</div>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          title={closeTitle}
+          aria-label={closeTitle}
+          className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
+        >
+          <X size={20} />
+        </button>
+      )}
     </div>
   );
 }
 
-export function DialogTitle({ children, ...props }: DivProps) {
+export function DialogTitle({ className = "", children, ...props }: DivProps) {
   return (
-    <h2 className="text-xl font-bold" {...props}>
+    <h2 className={`text-xl font-bold text-slate-900 ${className}`} {...props}>
       {children}
     </h2>
   );

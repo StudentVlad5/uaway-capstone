@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Cookies from "js-cookie";
+import axios from "axios";
 import {
   X,
   Send,
@@ -12,8 +13,12 @@ import {
   AlertCircle,
   Loader2,
   Navigation,
+  ShieldCheck,
+  Info,
 } from "lucide-react";
 import { createServiceRequest } from "@/helper/api/serviceRequestApi";
+
+const DEFAULT_CONSULTATION_FEE = 37;
 
 interface ServiceOrderModalProps {
   isOpen: boolean;
@@ -23,6 +28,7 @@ interface ServiceOrderModalProps {
     specialistCode?: string;
     category: string;
     minOrder?: number | string;
+    calloutFee?: number | string | null;
     location?: {
       address?: string;
       city?: string;
@@ -66,6 +72,17 @@ const LABELS: Record<string, Record<string, string>> = {
     contactName: "Ваше ім'я",
     contactPhone: "Ваш телефон для зв'язку",
     messenger: "Зручний спосіб зв'язку",
+    termsTitle: "Виїзд та консультація (онлайн / на місці)",
+    feePaidBadge: "Консультація / виїзд: €{fee}",
+    feeFreeBadge: "Виїзд / консультація: €0 (безкоштовно)",
+    statusConfirmed: "Підтверджено",
+    statusPending: "Потрібне підтвердження",
+    calloutPaidText:
+      "Я підтверджую, що вартість виїзду або онлайн-консультації становить €{fee}. Ця сума входить у вартість ремонту, або оплачується окремо у разі відмови від робіт після огляду/консультації.",
+    agreementNote:
+      "Я погоджуюсь із передачею моїх контактів виконавцю після підтвердження заявки майстром. Я розумію, що обговорення остаточної вартості робіт відбувається на місці.",
+    confirmRequired:
+      "Будь ласка, підтвердіть вартість виїзду або консультації перед відправкою.",
     submitBtn: "Надіслати замовлення",
     submitting: "Відправка...",
     successTitle: "Замовлення успішно створено!",
@@ -95,6 +112,17 @@ const LABELS: Record<string, Record<string, string>> = {
     contactName: "Your name",
     contactPhone: "Your phone number",
     messenger: "Preferred contact channel",
+    termsTitle: "Call-out & Consultation (Online / On-site)",
+    feePaidBadge: "Consultation / call-out: €{fee}",
+    feeFreeBadge: "Call-out / consultation: €0 (Free)",
+    statusConfirmed: "Confirmed",
+    statusPending: "Confirmation required",
+    calloutPaidText:
+      "I confirm that the call-out or online consultation fee is €{fee}. This amount is deducted from the repair total, or paid separately if I decline the work after inspection/consultation.",
+    agreementNote:
+      "I agree to share my contact details with the specialist after the request is confirmed. I understand that the final cost of work is discussed and agreed on site.",
+    confirmRequired:
+      "Please confirm the call-out or consultation fee before submitting.",
     submitBtn: "Send Service Request",
     submitting: "Sending...",
     successTitle: "Service Request Sent!",
@@ -124,6 +152,17 @@ const LABELS: Record<string, Record<string, string>> = {
     contactName: "Uw naam",
     contactPhone: "Uw telefoonnummer",
     messenger: "Voorkeur contactkanaal",
+    termsTitle: "Voorrijkosten & Consult (Online / Op locatie)",
+    feePaidBadge: "Consult / voorrijkosten: €{fee}",
+    feeFreeBadge: "Voorrijkosten / consult: €0 (Gratis)",
+    statusConfirmed: "Bevestigd",
+    statusPending: "Bevestiging vereist",
+    calloutPaidText:
+      "Ik bevestig dat de kosten voor voorrijden of een online consult €{fee} bedragen. Dit bedrag wordt verrekend met de reparatie, of apart betaald als ik na inspectie afzie van de klus.",
+    agreementNote:
+      "Ik ga ermee akkoord dat mijn contactgegevens na bevestiging van de aanvraag met de vakman worden gedeeld. Ik begrijp dat de definitieve prijs van de werkzaamheden op locatie wordt besproken.",
+    confirmRequired:
+      "Bevestig eerst de kosten voor voorrijden of consult voordat u verstuurt.",
     submitBtn: "Aanvraag versturen",
     submitting: "Versturen...",
     successTitle: "Aanvraag verzonden!",
@@ -142,13 +181,30 @@ export default function ServiceOrderModal({
   locale,
 }: ServiceOrderModalProps) {
   const t = LABELS[locale] || LABELS.en;
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3030";
 
   const idempotencyKey = useMemo(
     () =>
       `req_${specialist._id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    [specialist._id, isOpen],
+    [specialist._id],
   );
+
+  // Resolve fee: explicit 0 stays 0 (free, no checkbox), missing/null falls back to DEFAULT_CONSULTATION_FEE (37)
+  const effectiveCalloutFee = useMemo(() => {
+    const raw = specialist.calloutFee;
+    if (raw === undefined || raw === null || String(raw).trim() === "") {
+      return DEFAULT_CONSULTATION_FEE;
+    }
+    const cleaned = String(raw).replace(/[^\d.]/g, "");
+    if (cleaned === "") {
+      return DEFAULT_CONSULTATION_FEE;
+    }
+    const parsed = Number(cleaned);
+    return Number.isFinite(parsed) && parsed >= 0
+      ? parsed
+      : DEFAULT_CONSULTATION_FEE;
+  }, [specialist.calloutFee]);
+
+  const isPaidConsultation = effectiveCalloutFee > 0;
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -169,6 +225,7 @@ export default function ServiceOrderModal({
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [preferredMessenger, setPreferredMessenger] = useState("whatsapp");
+  const [termsConfirmed, setTermsConfirmed] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -203,6 +260,11 @@ export default function ServiceOrderModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    if (isPaidConsultation && !termsConfirmed) {
+      setErrorMsg(t.confirmRequired);
+      return;
+    }
 
     const token = Cookies.get("accessToken");
     if (!token) {
@@ -240,9 +302,11 @@ export default function ServiceOrderModal({
       );
       setCreatedCode(data.serviceRequest?.requestCode || "REQ-CREATED");
     } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Failed to submit request",
-      );
+      if (axios.isAxiosError(err)) {
+        setErrorMsg(err.response?.data?.message || err.message);
+      } else {
+        setErrorMsg("Failed to submit request");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -267,7 +331,7 @@ export default function ServiceOrderModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition"
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition cursor-pointer"
           >
             <X size={20} />
           </button>
@@ -290,7 +354,7 @@ export default function ServiceOrderModal({
             <button
               type="button"
               onClick={onClose}
-              className="mt-4 w-full py-3.5 bg-ua-blue text-white font-bold rounded-2xl hover:opacity-95 transition"
+              className="mt-4 w-full py-3.5 bg-ua-blue text-white font-bold rounded-2xl hover:opacity-95 transition cursor-pointer"
             >
               {t.closeBtn}
             </button>
@@ -382,7 +446,7 @@ export default function ServiceOrderModal({
                     type="button"
                     onClick={handleDetectLocation}
                     title={t.useMyLocation}
-                    className="px-3 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700"
+                    className="px-3 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer"
                   >
                     <Navigation size={16} />
                   </button>
@@ -431,7 +495,7 @@ export default function ServiceOrderModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
                   {t.contactName} *
@@ -458,12 +522,97 @@ export default function ServiceOrderModal({
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
                 />
               </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  {t.messenger}
+                </label>
+                <select
+                  value={preferredMessenger}
+                  onChange={(e) => setPreferredMessenger(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm bg-white"
+                >
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="telegram">Telegram</option>
+                  <option value="viber">Viber</option>
+                  <option value="phone">Phone Call</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Call-out & Consultation Fee Block */}
+            <div
+              className={`rounded-2xl border p-4 space-y-2.5 transition ${
+                !isPaidConsultation || termsConfirmed
+                  ? "bg-emerald-50/80 border-emerald-300"
+                  : "bg-amber-50/80 border-amber-300"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase text-slate-800 flex items-center gap-1.5">
+                  {isPaidConsultation ? (
+                    <ShieldCheck
+                      size={16}
+                      className={
+                        termsConfirmed ? "text-emerald-600" : "text-amber-600"
+                      }
+                    />
+                  ) : (
+                    <Info size={16} className="text-emerald-600" />
+                  )}
+                  {t.termsTitle}
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white text-slate-800 border border-slate-200">
+                    {isPaidConsultation
+                      ? t.feePaidBadge.replace(
+                          "{fee}",
+                          String(effectiveCalloutFee),
+                        )
+                      : t.feeFreeBadge}
+                  </span>
+
+                  {isPaidConsultation && (
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                        termsConfirmed
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {termsConfirmed ? t.statusConfirmed : t.statusPending}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {t.agreementNote}
+              </p>
+
+              {isPaidConsultation && (
+                <label className="flex items-start gap-2.5 pt-2 border-t border-slate-200/80 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={termsConfirmed}
+                    onChange={(e) => setTermsConfirmed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-ua-blue focus:ring-ua-blue cursor-pointer shrink-0"
+                  />
+                  <span className="text-xs text-slate-800 leading-relaxed font-semibold">
+                    {t.calloutPaidText.replace(
+                      "{fee}",
+                      String(effectiveCalloutFee),
+                    )}
+                  </span>
+                </label>
+              )}
             </div>
 
             <button
               type="submit"
-              disabled={isLoading}
-              className="w-full py-3.5 bg-nl-red text-white font-black uppercase tracking-wide rounded-2xl shadow-lg shadow-nl-red/20 hover:opacity-95 transition flex items-center justify-center gap-2 disabled:opacity-60"
+              disabled={isLoading || (isPaidConsultation && !termsConfirmed)}
+              className="w-full py-3.5 bg-nl-red text-white font-black uppercase tracking-wide rounded-2xl shadow-lg shadow-nl-red/20 hover:opacity-95 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? (
                 <>

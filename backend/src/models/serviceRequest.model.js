@@ -200,6 +200,11 @@ const ServiceRequestSchema = new Schema(
       cancelledAt: { type: Date },
     },
 
+    calloutFeeSnapshot: {
+      type: Number,
+      default: 0,
+    },
+
     acceptedAt: { type: Date },
     startedAt: { type: Date },
     completedAt: { type: Date },
