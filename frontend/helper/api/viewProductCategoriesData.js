@@ -1,5 +1,6 @@
 import Cookies from "js-cookie";
 import { BASE_URL } from "../CONST";
+import { onSuccess } from "@/lib/Messages/NotifyMessages";
 
 /* ===================== GET ALL ===================== */
 export async function getProductCategories(token) {
@@ -13,45 +14,56 @@ export async function getProductCategories(token) {
   });
 
   if (!res.ok) {
-    throw new Error("Failed to fetch categories");
+    if (res.status === 401) Cookies.remove("accessToken");
+    throw new Error("Failed to fetch product categories");
   }
 
   return res.json();
 }
 
-/* ===================== CREATE ===================== */
-export async function saveProductCategory(token, data) {
-  const dataForm = JSON.stringify(data);
+/* ===================== CREATE / UPDATE ===================== */
+export async function saveProductCategory(
+  token,
+  data,
+  successMessage = "Saved successfully",
+) {
   const isUpdate = data._id || data.id;
-
   const url = isUpdate
     ? `${BASE_URL}/product-categories/${isUpdate}`
     : `${BASE_URL}/product-categories`;
-
   const method = isUpdate ? "PUT" : "POST";
 
   const res = await fetch(url, {
-    method: method,
+    method,
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: dataForm,
+    body: JSON.stringify(data),
   });
 
   if (!res.ok) {
+    if (res.status === 401) Cookies.remove("accessToken");
     const errorData = await res.json().catch(() => ({}));
     throw new Error(
       errorData.message ||
-        `Failed to ${isUpdate ? "update" : "create"} categories`,
+        `Failed to ${isUpdate ? "update" : "create"} product category`,
     );
   }
 
-  return res.json();
+  const responseData = await res.json();
+  if (responseData) {
+    onSuccess(successMessage);
+  }
+  return responseData;
 }
 
 /* ===================== DELETE ===================== */
-export async function deleteProductCategory(token, id) {
+export async function deleteProductCategory(
+  token,
+  id,
+  successMessage = "Deleted successfully",
+) {
   const res = await fetch(`${BASE_URL}/product-categories/${id}`, {
     method: "DELETE",
     headers: {
@@ -60,8 +72,11 @@ export async function deleteProductCategory(token, id) {
   });
 
   if (!res.ok) {
-    throw new Error("Failed to delete category");
+    if (res.status === 401) Cookies.remove("accessToken");
+    throw new Error("Failed to delete product category");
   }
 
-  return res.json();
+  const responseData = await res.json().catch(() => ({}));
+  onSuccess(successMessage);
+  return responseData;
 }
