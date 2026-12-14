@@ -329,7 +329,7 @@ export const SpecialistForm = ({
   );
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto p-6 bg-white border rounded-2xl shadow-xl text-gray-800">
+    <div className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-6 p-3 sm:p-6 bg-white sm:border sm:rounded-2xl sm:shadow-xl text-gray-800 overflow-x-hidden">
       {/* Local draft notification banner */}
       {draftRestored && (
         <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
@@ -500,7 +500,7 @@ export const SpecialistForm = ({
           </span>
         </div>
 
-        <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
+        <div className="grid grid-cols-5 gap-1 sm:gap-2 p-1 bg-gray-100 rounded-x">
           {langs.map((l) => {
             const complete = isLangComplete(l);
             return (
@@ -508,7 +508,7 @@ export const SpecialistForm = ({
                 type="button"
                 key={l}
                 onClick={() => setActiveLang(l)}
-                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-w-0 py-1.5 sm:py-2 px-1 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 sm:gap-1.5 ${
                   activeLang === l
                     ? "bg-white shadow text-blue-600"
                     : "text-gray-500 hover:text-gray-700"
@@ -530,8 +530,8 @@ export const SpecialistForm = ({
       </div>
 
       {/* Photo previews */}
-      <div className="flex flex-col md:flex-row gap-6 bg-gray-50 p-4 rounded-xl border">
-        <div className="flex-1 space-y-2 cursor-pointer">
+      <div className="flex flex-col md:flex-row gap-4 sm:gap-6 bg-gray-50 p-3 sm:p-4 rounded-xl border">
+        <div className="flex-1 min-w-0 space-y-2">
           <label
             htmlFor="avatarPreview"
             className="text-sm font-bold block cursor-pointer"
@@ -539,11 +539,11 @@ export const SpecialistForm = ({
             {t("Profile photo")} (Avatar)
           </label>
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-full bg-gray-200 overflow-hidden border">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gray-200 overflow-hidden border shrink-0">
               {avatarPreview && (
                 <Image
-                  width="56"
-                  height="56"
+                  width={56}
+                  height={56}
                   src={avatarPreview}
                   alt="Preview"
                   className="w-full h-full object-cover"
@@ -561,11 +561,12 @@ export const SpecialistForm = ({
                   setAvatarPreview(URL.createObjectURL(file));
                 }
               }}
-              className="text-xs cursor-pointer"
+              className="w-full max-w-full text-xs cursor-pointer file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
             />
           </div>
         </div>
-        <div className="flex-1 space-y-2 cursor-pointer">
+
+        <div className="flex-1 min-w-0 space-y-2">
           <label
             htmlFor="portfolioPreviews"
             className="text-sm font-bold block cursor-pointer"
@@ -583,31 +584,33 @@ export const SpecialistForm = ({
               setPortfolioFiles(files);
               setPortfolioPreviews(files.map((f) => URL.createObjectURL(f)));
             }}
-            className="text-xs cursor-pointer"
+            className="w-full max-w-full text-xs cursor-pointer file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
           />
-          <div className="flex gap-1 mt-2 flex-wrap">
-            {portfolioPreviews.slice(0, 5).map((url, i) => (
-              <Image
-                key={i}
-                alt="portfolio Previews"
-                src={url}
-                width="56"
-                height="56"
-                className="w-8 h-8 object-cover rounded shadow-sm"
-              />
-            ))}
-            {portfolioPreviews.length > 5 && (
-              <span className="text-xs text-gray-400">
-                +{portfolioPreviews.length - 5}
-              </span>
-            )}
-          </div>
+          {portfolioPreviews.length > 0 && (
+            <div className="flex gap-1.5 mt-2 flex-wrap">
+              {portfolioPreviews.slice(0, 5).map((url, i) => (
+                <Image
+                  key={i}
+                  alt="portfolio Previews"
+                  src={url}
+                  width={56}
+                  height={56}
+                  className="w-10 h-10 object-cover rounded-lg border shadow-sm"
+                />
+              ))}
+              {portfolioPreviews.length > 5 && (
+                <span className="text-xs text-gray-500 self-center font-medium">
+                  +{portfolioPreviews.length - 5}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Main information */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="col-span-2">
+        <div className="md:col-span-2">
           <Input
             id="name"
             label={`${t("Full name")} (${activeLang.toUpperCase()}) *`}
@@ -651,7 +654,7 @@ export const SpecialistForm = ({
           />
         </div>
 
-        <div className="col-span-2">
+        <div className="md:col-span-2">
           <label htmlFor="description" className="text-sm font-bold block mb-1">
             {t("Profile description")} ({activeLang.toUpperCase()}) *
           </label>

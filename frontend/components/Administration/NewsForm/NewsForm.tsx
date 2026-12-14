@@ -377,7 +377,7 @@ export function NewsForm({ initialData, token, onSaved, onCancel }: Props) {
           </span>
         </div>
 
-        <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
+        <div className="grid grid-cols-5 gap-1 sm:gap-2 p-1 bg-gray-100 rounded-x">
           {LANGUAGES.map((lang) => {
             const complete = isLangComplete(lang);
             return (
@@ -385,7 +385,7 @@ export function NewsForm({ initialData, token, onSaved, onCancel }: Props) {
                 key={lang}
                 type="button"
                 onClick={() => setActiveTab(lang)}
-                className={`flex-1 py-2 rounded-lg text-sm font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-w-0 py-1.5 sm:py-2 px-1 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 sm:gap-1.5 ${
                   activeTab === lang
                     ? "bg-white shadow text-blue-600"
                     : "text-gray-500 hover:text-gray-700"

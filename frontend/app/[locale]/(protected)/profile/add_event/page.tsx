@@ -280,7 +280,7 @@ export default function EventsDashboardPage() {
         onOpenChange={setModalOpen}
         closeOnOverlayClick={false}
       >
-        <DialogContent className="max-w-2xl h-[90vh] flex flex-col">
+        <DialogContent className="w-[95vw] sm:w-full max-w-2xl max-h-[92dvh] p-3 sm:p-6 flex flex-col">
           <DialogHeader onClose={handleCloseWithoutSaving}>
             <DialogTitle>
               {editing ? t("edit_event") : t("new_event")}

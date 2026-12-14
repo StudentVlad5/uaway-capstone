@@ -264,7 +264,7 @@ export function ProductForm({
   );
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto p-6 bg-white border rounded-2xl shadow-xl text-gray-800">
+    <div className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-6 p-3 sm:p-6 bg-white sm:border sm:rounded-2xl sm:shadow-xl text-gray-800 overflow-x-hidden">
       {/* Local draft notification banner */}
       {draftRestored && (
         <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
@@ -289,7 +289,7 @@ export function ProductForm({
           </span>
         </div>
 
-        <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
+        <div className="grid grid-cols-5 gap-1 sm:gap-2 p-1 bg-gray-100 rounded-x">
           {langs.map((l) => {
             const complete = isLangComplete(l);
             return (
@@ -297,7 +297,7 @@ export function ProductForm({
                 type="button"
                 key={l}
                 onClick={() => setActiveLang(l)}
-                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-w-0 py-1.5 sm:py-2 px-1 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 sm:gap-1.5 ${
                   activeLang === l
                     ? "bg-white shadow text-blue-600"
                     : "text-gray-500 hover:text-gray-700"
