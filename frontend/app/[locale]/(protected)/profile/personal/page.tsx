@@ -1,4 +1,5 @@
 "use client";
+
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/navigation";
@@ -22,10 +23,11 @@ export default function ProfilePage() {
   });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let isMounted = true;
+
     const handleAuthError = () => {
       Cookies.remove("accessToken");
       router.push("/login");
@@ -34,31 +36,54 @@ export default function ProfilePage() {
     const fetchProfile = async () => {
       setIsLoading(true);
       const token = checkToken(router);
+
       if (!token) {
-        router.push("/login");
+        handleAuthError();
         return;
       }
+
       try {
         const data = await refreshUserProfile(token);
+        if (!isMounted) return;
+
         if (data) {
-          setFormData(data);
+          setFormData((prev) => ({
+            ...prev,
+            ...data,
+            contacts: {
+              website: data.contacts?.website ?? prev.contacts?.website ?? "",
+              linkedin:
+                data.contacts?.linkedin ?? prev.contacts?.linkedin ?? "",
+              facebook:
+                data.contacts?.facebook ?? prev.contacts?.facebook ?? "",
+            },
+          }));
         } else {
-          router.push("/login");
           handleAuthError();
         }
       } catch (err: unknown) {
+        if (!isMounted) return;
         if (err instanceof Error) setError(err.message);
         handleAuthError();
       } finally {
-        setIsLoading(false);
+        if (isMounted) setIsLoading(false);
       }
     };
 
     fetchProfile();
+
+    return () => {
+      isMounted = false;
+    };
   }, [router]);
 
   if (isLoading) {
-    return <div className="p-10 text-center">{t("loading")}</div>;
+    return (
+      <div className="min-h-[320px] flex flex-col items-center justify-center gap-3 p-8 bg-white rounded-3xl border border-slate-200/80 shadow-sm">
+        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-600" />
+        <p className="text-sm font-semibold text-slate-500">{t("loading")}</p>
+      </div>
+    );
   }
 
   return (

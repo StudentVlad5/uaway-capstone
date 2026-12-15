@@ -18,7 +18,7 @@ import {
   getAllRoleRequests,
 } from "@/helper/api/viewRolesData";
 import { refreshUserProfile } from "@/helper/api/viewProfileData";
-import { onFetchError, onSuccess } from "@/lib/Messages/NotifyMessages";
+import { onFetchError } from "@/lib/Messages/NotifyMessages";
 
 export default function RoleRequestsPage() {
   const [requests, setRequests] = useState<IRoleRequest[]>([]);
@@ -74,13 +74,19 @@ export default function RoleRequestsPage() {
 
       try {
         setIsLoading(true);
-        const res = await editRoleRequests(accessToken, id, status, comment);
+        const successMsg =
+          status === "approved"
+            ? t("request_approved_success")
+            : t("request_rejected_success");
+
+        const res = await editRoleRequests(
+          accessToken,
+          id,
+          status,
+          comment,
+          successMsg,
+        );
         if (res) {
-          onSuccess(
-            status === "approved"
-              ? t("request_approved_success")
-              : t("request_rejected_success"),
-          );
           fetchRequests();
         }
       } catch (error) {
@@ -102,9 +108,12 @@ export default function RoleRequestsPage() {
 
       try {
         setIsLoading(true);
-        const res = await DeleteRoleRequest(accessToken, id);
+        const res = await DeleteRoleRequest(
+          accessToken,
+          id,
+          t("request_deleted_success"),
+        );
         if (res) {
-          onSuccess(t("request_deleted_success"));
           fetchRequests();
         }
       } catch (error) {

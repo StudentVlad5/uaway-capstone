@@ -3,33 +3,46 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { onFetchError, onSuccess } from "@/lib/Messages/NotifyMessages";
-import { createRoleRequests } from "@/helper/api/viewRolesData.js";
-import { redirect, RedirectType, useRouter } from "next/navigation";
+import { Briefcase, ShieldCheck, CheckCircle2, ArrowLeft } from "lucide-react";
+import { onFetchError } from "@/lib/Messages/NotifyMessages";
+import { createRoleRequests } from "@/helper/api/viewRolesData";
+import { useRouter } from "@/navigation";
 import { checkToken } from "@/helper/api/checkTocken";
+import { Button } from "@/components/UI/Button/Button";
 
-const RoleRequestForm = ({ currentUserRole }: { currentUserRole: string }) => {
+interface RoleRequestFormProps {
+  currentUserRole: string;
+}
+
+const RoleRequestForm = ({ currentUserRole }: RoleRequestFormProps) => {
   const t = useTranslations("profile");
+  const router = useRouter();
+
+  const isAlreadySeller = currentUserRole === "seller";
+
   const [requestedRole, setRequestedRole] = useState<"seller" | "admin">(
-    "seller"
+    isAlreadySeller ? "admin" : "seller",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const router = useRouter();
+
+  if (currentUserRole === "admin") return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
+    const token = checkToken(router);
+    if (!token) return;
 
+    setIsSubmitting(true);
     try {
-      const token = checkToken(router);
-      const data = await createRoleRequests(token, requestedRole);
+      const data = await createRoleRequests(
+        token,
+        requestedRole,
+        t("requestSentSuccessfully"),
+      );
       if (data) {
-        router.push("/profile");
-        return;
+        setIsSuccess(true);
       }
-      setIsSuccess(true);
-      onSuccess(t("requestSentSuccessfully"));
     } catch (error) {
       if (error instanceof Error) {
         onFetchError(error.message);
@@ -41,13 +54,16 @@ const RoleRequestForm = ({ currentUserRole }: { currentUserRole: string }) => {
     }
   };
 
-  if (currentUserRole === "admin") return null; // Адміну не потрібно просити ролі
-
   return (
-    <div className="max-w-md mx-auto bg-white p-8 rounded-[32px] shadow-sm border border-gray-100">
-      <h2 className="text-2xl font-black text-slate-900 mb-6">
-        {t("upgradeAccount")}
-      </h2>
+    <div className="w-full max-w-2xl mx-auto bg-white p-4 sm:p-8 rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200/80 text-slate-800">
+      <div className="mb-6">
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+          {t("upgradeAccount")}
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          {t("upgrade_account_subtitle")}
+        </p>
+      </div>
 
       <AnimatePresence mode="wait">
         {!isSuccess ? (
@@ -55,80 +71,121 @@ const RoleRequestForm = ({ currentUserRole }: { currentUserRole: string }) => {
             key="form"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95 }}
+            exit={{ opacity: 0, scale: 0.96 }}
             onSubmit={handleSubmit}
             className="space-y-6"
           >
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
                 {t("selectDesiredRole")}
               </label>
-              <div className="grid grid-cols-2 gap-4">
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                {/* Seller / Specialist Role Card */}
                 <button
                   type="button"
+                  disabled={isAlreadySeller}
                   onClick={() => setRequestedRole("seller")}
-                  className={`py-4 px-6 rounded-2xl font-bold transition-all ${
-                    requestedRole === "seller"
-                      ? "bg-blue-600 text-white shadow-md shadow-blue-200"
-                      : "bg-gray-50 text-gray-500 hover:bg-gray-100"
+                  className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                    isAlreadySeller
+                      ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
+                      : requestedRole === "seller"
+                        ? "border-blue-600 bg-blue-50/70 text-blue-950 shadow-sm cursor-pointer"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                   }`}
                 >
-                  {t("roleSeller")}
+                  <Briefcase
+                    size={20}
+                    className={`mt-0.5 shrink-0 ${
+                      requestedRole === "seller" && !isAlreadySeller
+                        ? "text-blue-600"
+                        : "text-slate-400"
+                    }`}
+                  />
+                  <div>
+                    <div className="font-bold text-sm">{t("roleSeller")}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {isAlreadySeller
+                        ? t("role_already_active")
+                        : t("role_seller_short")}
+                    </div>
+                  </div>
                 </button>
+
+                {/* Admin Role Card */}
                 <button
                   type="button"
                   onClick={() => setRequestedRole("admin")}
-                  className={`py-4 px-6 rounded-2xl font-bold transition-all ${
+                  className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
                     requestedRole === "admin"
-                      ? "bg-blue-600 text-white shadow-md shadow-blue-200"
-                      : "bg-gray-50 text-gray-500 hover:bg-gray-100"
+                      ? "border-blue-600 bg-blue-50/70 text-blue-950 shadow-sm"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  {t("roleAdmin")}
+                  <ShieldCheck
+                    size={20}
+                    className={`mt-0.5 shrink-0 ${
+                      requestedRole === "admin"
+                        ? "text-blue-600"
+                        : "text-slate-400"
+                    }`}
+                  />
+                  <div>
+                    <div className="font-bold text-sm">{t("roleAdmin")}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {t("role_admin_short")}
+                    </div>
+                  </div>
                 </button>
               </div>
             </div>
 
-            <p className="text-sm text-gray-500 italic">
+            {/* Detailed Role Description Box */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm text-slate-600 leading-relaxed">
               {requestedRole === "seller"
                 ? t("sellerDescription")
                 : t("adminDescription")}
-            </p>
+            </div>
 
-            <button
+            {/* Submit Action */}
+            <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full bg-yellow-400 text-blue-900 font-black py-4 rounded-2xl hover:bg-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed transition-all transform hover:-translate-y-1"
+              className="w-full py-3.5 sm:py-4 rounded-xl text-base sm:text-lg font-extrabold shadow-blue-200 shadow-lg cursor-pointer"
             >
-              {isSubmitting ? t("sending") : t("submitRequest")}
-            </button>
+              {isSubmitting ? `${t("sending")}...` : t("submitRequest")}
+            </Button>
           </motion.form>
         ) : (
           <motion.div
             key="success"
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="text-center py-10"
+            className="text-center py-8 sm:py-10 space-y-5"
           >
-            <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
-              <svg
-                className="w-10 h-10"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="3"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9 sm:w-11 sm:h-11" />
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-2">
-              {t("thankYou")}
-            </h3>
-            <p className="text-gray-600">{t("requestUnderReview")}</p>
+
+            <div className="space-y-2 max-w-md mx-auto">
+              <h3 className="text-xl font-black text-slate-900">
+                {t("thankYou")}
+              </h3>
+              <p className="text-sm text-slate-600">
+                {t("requestUnderReview")}
+              </p>
+            </div>
+
+            <div className="pt-2">
+              <Button
+                type="button"
+                onClick={() => router.push("/profile/personal")}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold cursor-pointer"
+              >
+                <ArrowLeft size={16} />
+                <span>{t("back_to_profile")}</span>
+              </Button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

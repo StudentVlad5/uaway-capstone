@@ -5,6 +5,7 @@ import { ILocationPlace } from "@/helper/types/locationPlace";
 import { useLocale, useTranslations } from "next-intl";
 import { Lang } from "@/helper/types/common";
 import { motion, AnimatePresence } from "framer-motion";
+import { MapPin, X } from "lucide-react";
 import { LocationInputProps } from "@/helper/types/locationInput";
 
 export const LocationInput = ({
@@ -18,13 +19,23 @@ export const LocationInput = ({
   const locale = useLocale() as Lang;
 
   const [searchTerm, setSearchTerm] = useState(value?.address || "");
+  const [prevExternalAddress, setPrevExternalAddress] = useState(
+    value?.address || "",
+  );
   const [suggestions, setSuggestions] = useState<ILocationPlace[]>([]);
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // Закриваємо список при кліку поза компонентом
+  // Sync local input text when parent resets or restores draft without using setState inside useEffect
+  const externalAddress = value?.address || "";
+  if (externalAddress !== prevExternalAddress) {
+    setPrevExternalAddress(externalAddress);
+    setSearchTerm(externalAddress);
+  }
+
+  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -38,31 +49,56 @@ export const LocationInput = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Пошук з дебаунсом
+  // Debounced Nominatim geocoding search with AbortController
   useEffect(() => {
+    if (searchTerm.trim().length <= 2 || !isOpen) {
+      setSuggestions([]);
+      setIsGeocoding(false);
+      return;
+    }
+
+    const controller = new AbortController();
     const delayDebounceFn = setTimeout(async () => {
-      if (searchTerm.length > 2 && isOpen) {
-        setIsGeocoding(true);
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-              searchTerm
-            )}&limit=5&accept-language=en`
-          );
-          const data = await res.json();
-          setSuggestions(data);
-        } catch (e) {
-          console.error("Geocoding error:", e);
-        } finally {
+      setIsGeocoding(true);
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+            searchTerm.trim(),
+          )}&limit=5&accept-language=${locale || "en"}`,
+          { signal: controller.signal },
+        );
+        if (!res.ok) throw new Error("Failed to fetch locations");
+        const data: ILocationPlace[] = await res.json();
+        setSuggestions(Array.isArray(data) ? data : []);
+      } catch (e: unknown) {
+        if (e instanceof Error && e.name === "AbortError") return;
+        console.error("Geocoding error:", e);
+        setSuggestions([]);
+      } finally {
+        if (!controller.signal.aborted) {
           setIsGeocoding(false);
         }
-      } else {
-        setSuggestions([]);
       }
-    }, 500);
+    }, 450);
 
-    return () => clearTimeout(delayDebounceFn);
+    return () => {
+      clearTimeout(delayDebounceFn);
+      controller.abort();
+    };
   }, [searchTerm, locale, isOpen]);
+
+  const handleInputChange = (nextText: string) => {
+    setSearchTerm(nextText);
+    setPrevExternalAddress(nextText);
+    setIsOpen(true);
+
+    // Reset coordinates until the user selects a concrete item from suggestions
+    onChange({
+      address: nextText,
+      lat: 0,
+      lng: 0,
+    });
+  };
 
   const handleSelect = (item: ILocationPlace) => {
     const newValue = {
@@ -71,50 +107,85 @@ export const LocationInput = ({
       lng: parseFloat(item.lon),
     };
     setSearchTerm(item.display_name);
+    setPrevExternalAddress(item.display_name);
     setIsOpen(false);
     setSuggestions([]);
-    onChange(newValue); // Передаємо дані "батьку"
+    onChange(newValue);
+  };
+
+  const handleClear = () => {
+    setSearchTerm("");
+    setPrevExternalAddress("");
+    setSuggestions([]);
+    setIsOpen(false);
+    onChange({
+      address: "",
+      lat: 0,
+      lng: 0,
+    });
   };
 
   return (
     <div ref={wrapperRef} className="space-y-1 relative">
-      {label && <label className="text-sm font-bold block mb-1">{label}</label>}
+      {label && (
+        <label className="text-sm font-bold text-slate-800 block mb-1">
+          {label}
+        </label>
+      )}
 
       <div className="relative">
+        <MapPin
+          size={16}
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+        />
+
         <input
           type="text"
-          className={`w-full p-2 border rounded-lg text-sm pr-10 outline-none focus:ring-2 focus:ring-blue-500 transition-all ${
-            error ? "border-red-500" : "border-gray-300"
+          autoComplete="off"
+          className={`w-full bg-white pl-9 pr-16 py-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 transition-all ${
+            error ? "border-red-500" : "border-slate-300"
           }`}
           placeholder={placeholder || t("Enter a city (eg Amsterdam, NL)")}
           value={searchTerm}
-          onChange={(e) => {
-            setSearchTerm(e.target.value);
-            setIsOpen(true);
-          }}
+          onChange={(e) => handleInputChange(e.target.value)}
           onFocus={() => setIsOpen(true)}
         />
 
-        {isGeocoding && (
-          <div className="absolute right-3 top-2.5 animate-spin w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full" />
-        )}
+        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+          {isGeocoding && (
+            <div className="animate-spin w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full" />
+          )}
+
+          {searchTerm && !isGeocoding && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label="Clear location"
+              className="p-0.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
       </div>
 
       <AnimatePresence>
         {isOpen && suggestions.length > 0 && (
           <motion.ul
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="absolute z-[100] w-full bg-white border border-gray-200 rounded-lg shadow-2xl mt-1 max-h-60 overflow-y-auto"
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.15 }}
+            className="absolute z-[100] w-full bg-white border border-slate-200 rounded-xl shadow-2xl mt-1 max-h-60 overflow-y-auto divide-y divide-slate-100"
           >
             {suggestions.map((item, index) => (
               <li
-                key={index}
-                className="px-4 py-3 hover:bg-blue-50 cursor-pointer text-sm transition-colors border-b last:border-none flex flex-col"
+                key={item.place_id || index}
+                className="px-3.5 py-2.5 hover:bg-blue-50 cursor-pointer text-xs sm:text-sm transition-colors flex items-start gap-2.5"
                 onClick={() => handleSelect(item)}
               >
-                <span className="font-medium text-gray-700">
+                <MapPin size={15} className="text-blue-600 shrink-0 mt-0.5" />
+                <span className="font-medium text-slate-700 leading-snug">
                   {item.display_name}
                 </span>
               </li>

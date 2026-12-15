@@ -2,7 +2,12 @@ import Cookies from "js-cookie";
 import { BASE_URL } from "../CONST";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
 
-export const createRoleRequests = async (token, requestedRole) => {
+/* ===================== CREATE ROLE REQUEST ===================== */
+export const createRoleRequests = async (
+  token,
+  requestedRole,
+  successMessage = "Request sent successfully",
+) => {
   const accessToken = token || Cookies.get("accessToken");
 
   const res = await fetch(`${BASE_URL}/role-requests`, {
@@ -15,60 +20,96 @@ export const createRoleRequests = async (token, requestedRole) => {
     cache: "no-store",
   });
 
-  const data = await res.json();
-
   if (!res.ok) {
-    throw new Error(data.message || "Failed to send request");
+    if (res.status === 401) Cookies.remove("accessToken");
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to send role request");
   }
 
-  onSuccess("Successful");
+  const data = await res.json();
+  if (data && successMessage) {
+    onSuccess(successMessage);
+  }
   return data;
 };
 
+/* ===================== GET ALL ROLE REQUESTS ===================== */
 export const getAllRoleRequests = async (token) => {
+  const accessToken = token || Cookies.get("accessToken");
+
   const res = await fetch(`${BASE_URL}/role-requests`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
   });
 
   if (!res.ok) {
-    const errorData = await res.json();
-    throw new Error(errorData.message || "Failed to send request");
+    if (res.status === 401) Cookies.remove("accessToken");
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to fetch role requests");
   }
 
   return res.json();
 };
 
-export const editRoleRequests = async (token, id, status, comment) => {
+/* ===================== UPDATE ROLE REQUEST STATUS ===================== */
+export const editRoleRequests = async (
+  token,
+  id,
+  status,
+  comment = "",
+  successMessage = "Request updated successfully",
+) => {
+  const accessToken = token || Cookies.get("accessToken");
+
   const res = await fetch(`${BASE_URL}/role-requests/${id}`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify({ status, adminComment: comment }),
   });
 
   if (!res.ok) {
-    const errorData = await res.json();
-    throw new Error(errorData.message || "Failed to send request");
+    if (res.status === 401) Cookies.remove("accessToken");
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to update role request");
   }
 
-  return res.json();
+  const data = await res.json();
+  if (data && successMessage) {
+    onSuccess(successMessage);
+  }
+  return data;
 };
 
-export const DeleteRoleRequest = async (token, id) => {
+/* ===================== DELETE ROLE REQUEST ===================== */
+export const DeleteRoleRequest = async (
+  token,
+  id,
+  successMessage = "Request deleted successfully",
+) => {
+  const accessToken = token || Cookies.get("accessToken");
+
   const res = await fetch(`${BASE_URL}/role-requests/${id}`, {
     method: "DELETE",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${accessToken}`,
     },
   });
 
   if (!res.ok) {
-    const errorData = await res.json();
-    throw new Error(errorData.message || "Failed to send request");
+    if (res.status === 401) Cookies.remove("accessToken");
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to delete role request");
   }
 
-  return res.json();
+  const data = await res.json().catch(() => ({}));
+  if (successMessage) {
+    onSuccess(successMessage);
+  }
+  return data;
 };

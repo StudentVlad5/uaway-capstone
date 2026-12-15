@@ -1,4 +1,4 @@
-interface LocationValue {
+export interface LocationValue {
   address?: string;
   lat?: number;
   lng?: number;
