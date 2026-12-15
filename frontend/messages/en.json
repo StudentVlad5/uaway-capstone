@@ -12,6 +12,13 @@
     "subtitle": "Service for Ukrainians in Europe"
   },
   "profile": {
+    "group_account": "Personal Account",
+    "group_categories": "Categories",
+    "group_administration": "Administration",
+    "collapse_sidebar": "Collapse menu",
+    "expand_sidebar": "Expand menu",
+    "open_menu": "Menu",
+    "hide_menu": "Hide",
     "translations_status": "Translations",
     "translation_complete_filter": "Complete (5/5)",
     "translation_incomplete_filter": "Incomplete translations",
@@ -427,6 +434,13 @@
     "Error loading testimonials": "Error loading testimonials"
   },
   "admin": {
+    "search_requests_placeholder": "Search by user, email, or role...",
+    "enter_rejection_reason": "Enter reason for rejection:",
+    "request_approved_success": "Role upgrade request approved",
+    "request_rejected_success": "Role upgrade request rejected",
+    "request_deleted_success": "Request deleted successfully",
+    "error_update_request": "Failed to update request status",
+    "error_delete_request": "Failed to delete request",
     "Role Upgrade Requests": "Role Upgrade Requests",
     "User": "Користувач",
     "Requested Role": "Requested Role",
@@ -438,6 +452,16 @@
     "Delete Request": "Delete Request"
   },
   "manage_users": {
+    "draft_restored": "Restored an unsaved draft from browser local storage.",
+    "reset_draft": "Reset draft",
+    "close_without_saving": "Close without saving",
+    "user_saved_success": "User information updated successfully",
+    "user_deleted_success": "User deleted successfully",
+    "error_first_name_required": "Enter first name",
+    "error_last_name_required": "Enter last name",
+    "error_email_invalid": "Enter a valid email address",
+    "error_delete_user": "Failed to delete user",
+    "error_save_server": "Failed to save changes to the server",
     "Are you sure?": "Are you sure?",
     "Users Management": "Users Management",
     "Search users": "Search users",

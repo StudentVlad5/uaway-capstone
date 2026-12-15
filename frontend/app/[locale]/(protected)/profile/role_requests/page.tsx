@@ -1,8 +1,15 @@
 "use client";
-import { useState, useEffect } from "react";
+
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent } from "@/components/UI/Card/card";
-import { Button } from "@/components/UI/Button/Button";
+import { DataTable } from "@/components/UI/DataTable/DataTable";
+import {
+  DataTableColumn,
+  DataTableFilterConfig,
+} from "@/helper/types/dataTable";
+import { Check, X, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "@/navigation";
 import Cookies from "js-cookie";
 import { IRoleRequest } from "@/helper/types/roleRequest";
 import {
@@ -10,111 +17,260 @@ import {
   editRoleRequests,
   getAllRoleRequests,
 } from "@/helper/api/viewRolesData";
+import { refreshUserProfile } from "@/helper/api/viewProfileData";
+import { onFetchError, onSuccess } from "@/lib/Messages/NotifyMessages";
 
 export default function RoleRequestsPage() {
-  const [requests, setRequests] = useState([]);
-  const [isReNew, setIsReNew] = useState(false);
+  const [requests, setRequests] = useState<IRoleRequest[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   const t = useTranslations("admin");
-  const token = Cookies.get("accessToken");
+  const router = useRouter();
+
+  // Verify admin access and fetch all role upgrade requests
+  const fetchRequests = useCallback(async () => {
+    const accessToken = Cookies.get("accessToken");
+    if (!accessToken) {
+      router.push("/login");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      const [profile, data] = await Promise.all([
+        refreshUserProfile(accessToken),
+        getAllRoleRequests(accessToken),
+      ]);
+
+      if (profile?.role !== "admin") {
+        router.push("/profile");
+        return;
+      }
+
+      const loadedRequests = Array.isArray(data) ? data : data?.requests || [];
+      setRequests(loadedRequests);
+    } catch (error) {
+      console.error("Failed to fetch role requests:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [router]);
 
   useEffect(() => {
-    if (!token) return;
-    const fetchRequests = async () => {
-      try {
-        const data = await getAllRoleRequests(token);
-        if (data) setRequests(data);
-      } catch (error) {
-        console.log(error);
-      }
-    };
     fetchRequests();
-  }, [token, isReNew]);
+  }, [fetchRequests]);
 
-  const handleAction = async (id: string, status: "approved" | "rejected") => {
-    const comment = status === "rejected" ? prompt("Enter reason:") : "";
-    if (!token) return;
-    const res = await editRoleRequests(token, id, status, comment);
-    if (res) setIsReNew((prev) => !prev);
-  };
-  const handleDelete = async (id: string) => {
-    confirm(t("Are you sure you want to delete this request?"));
-    if (!token) return;
-    const res = await DeleteRoleRequest(token, id);
-    if (res) setIsReNew((prev) => !prev);
-  };
+  const handleAction = useCallback(
+    async (id: string, status: "approved" | "rejected") => {
+      const accessToken = Cookies.get("accessToken");
+      if (!accessToken) return;
+
+      let comment = "";
+      if (status === "rejected") {
+        const input = prompt(t("enter_rejection_reason"));
+        if (input === null) return; // Admin cancelled prompt
+        comment = input.trim();
+      }
+
+      try {
+        setIsLoading(true);
+        const res = await editRoleRequests(accessToken, id, status, comment);
+        if (res) {
+          onSuccess(
+            status === "approved"
+              ? t("request_approved_success")
+              : t("request_rejected_success"),
+          );
+          fetchRequests();
+        }
+      } catch (error) {
+        console.error("Failed to update role request:", error);
+        onFetchError(t("error_update_request"));
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [t, fetchRequests],
+  );
+
+  const handleDelete = useCallback(
+    async (id: string) => {
+      if (!confirm(t("Are you sure you want to delete this request?"))) return;
+
+      const accessToken = Cookies.get("accessToken");
+      if (!accessToken) return;
+
+      try {
+        setIsLoading(true);
+        const res = await DeleteRoleRequest(accessToken, id);
+        if (res) {
+          onSuccess(t("request_deleted_success"));
+          fetchRequests();
+        }
+      } catch (error) {
+        console.error("Failed to delete role request:", error);
+        onFetchError(t("error_delete_request"));
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [t, fetchRequests],
+  );
+
+  const columns: DataTableColumn<IRoleRequest>[] = useMemo(
+    () => [
+      {
+        key: "user",
+        header: t("User"),
+        sortValue: (req) =>
+          `${req.userId?.firstName || ""} ${req.userId?.lastName || ""}`.trim(),
+        searchValue: (req) =>
+          `${req.userId?.firstName || ""} ${req.userId?.lastName || ""} ${req.userId?.email || ""}`,
+        render: (req) => (
+          <div>
+            <div className="font-semibold text-slate-900">
+              {`${req.userId?.firstName || ""} ${req.userId?.lastName || ""}`.trim() ||
+                "-"}
+            </div>
+            {req.userId?.email && (
+              <div className="text-xs text-slate-500 break-all">
+                {req.userId.email}
+              </div>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: "requestedRole",
+        header: t("Requested Role"),
+        headerClassName: "text-center",
+        className: "text-center whitespace-nowrap",
+        sortValue: (req) => req.requestedRole || "",
+        searchValue: (req) => req.requestedRole || "",
+        render: (req) => (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold uppercase">
+            {req.requestedRole || "-"}
+          </span>
+        ),
+      },
+      {
+        key: "status",
+        header: t("Status"),
+        headerClassName: "text-center",
+        className: "text-center whitespace-nowrap",
+        sortValue: (req) => req.status || "",
+        render: (req) => {
+          const status = req.status || "pending";
+          const statusClass =
+            status === "approved"
+              ? "bg-emerald-50 text-emerald-700"
+              : status === "rejected"
+                ? "bg-red-50 text-red-700"
+                : "bg-amber-50 text-amber-800";
+
+          return (
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${statusClass}`}
+            >
+              {status}
+            </span>
+          );
+        },
+      },
+      {
+        key: "actions",
+        header: t("Actions"),
+        headerClassName: "text-center w-20",
+        className: "text-center align-middle w-20",
+        render: (req) => (
+          <div className="inline-flex items-center justify-center gap-1.5">
+            {req.status === "pending" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleAction(req._id, "approved")}
+                  disabled={isLoading}
+                  title={t("Approve")}
+                  aria-label={t("Approve")}
+                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white disabled:opacity-40 transition cursor-pointer"
+                >
+                  <Check size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAction(req._id, "rejected")}
+                  disabled={isLoading}
+                  title={t("Reject")}
+                  aria-label={t("Reject")}
+                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white disabled:opacity-40 transition cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleDelete(req._id)}
+                disabled={isLoading}
+                title={t("Delete Request")}
+                aria-label={t("Delete Request")}
+                className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-red-50 text-red-600 hover:bg-red-600 hover:text-white disabled:opacity-40 transition cursor-pointer"
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
+        ),
+      },
+    ],
+    [t, isLoading, handleAction, handleDelete],
+  );
+
+  // Dropdown filters inside DataTable filter bar
+  const tableFilters: DataTableFilterConfig<IRoleRequest>[] = useMemo(
+    () => [
+      {
+        key: "status",
+        label: t("Status"),
+        options: [
+          { value: "pending", label: "Pending" },
+          { value: "approved", label: "Approved" },
+          { value: "rejected", label: "Rejected" },
+        ],
+        predicate: (row, selected) => (row.status || "pending") === selected,
+      },
+      {
+        key: "requestedRole",
+        label: t("Requested Role"),
+        options: [
+          { value: "seller", label: "Seller" },
+          { value: "admin", label: "Admin" },
+        ],
+        predicate: (row, selected) => row.requestedRole === selected,
+      },
+    ],
+    [t],
+  );
 
   return (
-    <div className="p-10">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto w-full">
       <Card>
-        <CardContent className="space-y-4 pt-6">
-          <h1 className="text-2xl font-bold mb-4">
-            {t("Role Upgrade Requests")}
-          </h1>
-          <table className="w-full border-collapse bg-white">
-            <thead className="bg-gray-100 text-left">
-              <tr>
-                <th className="p-3 border">{t("User")}</th>
-                <th className="p-3 border">{t("Requested Role")}</th>
-                <th className="p-3 border">{t("Status")}</th>
-                <th className="p-3 border text-center">{t("Actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((req: IRoleRequest) => (
-                <tr key={req._id} className="hover:bg-gray-50">
-                  <td className="p-3 border">
-                    {req.userId?.firstName} {req.userId?.lastName} <br />
-                    <span className="text-xs text-gray-500">
-                      {req.userId?.email}
-                    </span>
-                  </td>
-                  <td className="p-3 border uppercase font-bold text-blue-600">
-                    {req.requestedRole}
-                  </td>
-                  <td className="p-3 border">
-                    <span
-                      className={`px-2 py-1 rounded text-xs ${
-                        req.status === "pending"
-                          ? "bg-yellow-100"
-                          : "bg-gray-100"
-                      }`}
-                    >
-                      {req.status}
-                    </span>
-                  </td>
-                  <td className="p-3 border align-middle">
-                    <div className="flex justify-center gap-2 h-full">
-                      {req.status === "pending" ? (
-                        <>
-                          <Button
-                            onClick={() => handleAction(req._id, "approved")}
-                            className="bg-green-600 h-8 text-xs"
-                          >
-                            {t("Approve")}
-                          </Button>
-                          <Button
-                            onClick={() => handleAction(req._id, "rejected")}
-                            variant="danger"
-                            className="h-8 text-xs"
-                          >
-                            {t("Reject")}
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          onClick={() => handleDelete(req._id)}
-                          variant="danger"
-                          className="h-8 text-xs"
-                        >
-                          {t("Delete Request")}
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <CardContent className="p-4 sm:p-6 space-y-5">
+          <div className="flex flex-wrap justify-between items-center gap-4">
+            <h1 className="text-2xl font-bold text-slate-900">
+              {t("Role Upgrade Requests")}: {requests.length}
+            </h1>
+          </div>
+
+          <DataTable
+            data={requests}
+            columns={columns}
+            rowKey={(row) => row._id || String(Math.random())}
+            isLoading={isLoading}
+            defaultPageSize={15}
+            filters={tableFilters}
+            searchPlaceholder={t("search_requests_placeholder")}
+          />
         </CardContent>
       </Card>
     </div>

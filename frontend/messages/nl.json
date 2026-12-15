@@ -12,6 +12,13 @@
     "subtitle": "Platform voor Oekraïners in Europa"
   },
   "profile": {
+    "group_account": "Persoonlijk account",
+    "group_categories": "Categorieën",
+    "group_administration": "Administratie",
+    "collapse_sidebar": "Menu inklappen",
+    "expand_sidebar": "Menu uitklappen",
+    "open_menu": "Menu",
+    "hide_menu": "Verbergen",
     "translations_status": "Vertalingen",
     "translation_complete_filter": "Volledig (5/5)",
     "translation_incomplete_filter": "Onvolledige vertalingen",
@@ -427,6 +434,13 @@
     "Error loading testimonials": "Fout bij het laden van getuigenissen"
   },
   "admin": {
+    "search_requests_placeholder": "Zoeken op gebruiker, e-mail of rol...",
+    "enter_rejection_reason": "Voer de reden voor afwijzing in:",
+    "request_approved_success": "Rolupgradeverzoek goedgekeurd",
+    "request_rejected_success": "Rolupgradeverzoek afgewezen",
+    "request_deleted_success": "Verzoek succesvol verwijderd",
+    "error_update_request": "Kan verzoekstatus niet bijwerken",
+    "error_delete_request": "Verwijderen van verzoek mislukt",
     "Role Upgrade Requests": "Aanvragen voor rolupgrades",
     "User": "Gebruiker",
     "Requested Role": "Gevraagde rol",
@@ -438,6 +452,16 @@
     "Delete Request": "Verzoek verwijderen"
   },
   "manage_users": {
+    "draft_restored": "Niet-opgeslagen concept hersteld vanuit de lokale browseropslag.",
+    "reset_draft": "Concept wissen",
+    "close_without_saving": "Sluiten zonder opslaan",
+    "user_saved_success": "Gebruikersgegevens succesvol bijgewerkt",
+    "user_deleted_success": "Gebruiker succesvol verwijderd",
+    "error_first_name_required": "Voer de voornaam in",
+    "error_last_name_required": "Voer de achternaam in",
+    "error_email_invalid": "Voer een geldig e-mailadres in",
+    "error_delete_user": "Verwijderen van gebruiker mislukt",
+    "error_save_server": "Fout bij het opslaan op de server",
     "Are you sure?": "Weet je het zeker?",
     "Users Management": "Gebruikersbeheer",
     "Search users": "Zoek gebruikers",

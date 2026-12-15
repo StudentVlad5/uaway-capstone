@@ -12,6 +12,13 @@
     "subtitle": "Plattform für Ukrainer in Europa"
   },
   "profile": {
+    "group_account": "Persönliches Konto",
+    "group_categories": "Kategorien",
+    "group_administration": "Verwaltung",
+    "collapse_sidebar": "Menü einklappen",
+    "expand_sidebar": "Menü ausklappen",
+    "open_menu": "Menü",
+    "hide_menu": "Ausblenden",
     "translations_status": "Übersetzungen",
     "translation_complete_filter": "Vollständig (5/5)",
     "translation_incomplete_filter": "Unvollständige Übersetzungen",
@@ -427,6 +434,13 @@
     "Error loading testimonials": "Fehler beim Laden der Testimonials"
   },
   "admin": {
+    "search_requests_placeholder": "Suche nach Benutzer, E-Mail oder Rolle...",
+    "enter_rejection_reason": "Grund für die Ablehnung eingeben:",
+    "request_approved_success": "Rollen-Upgrade-Anfrage genehmigt",
+    "request_rejected_success": "Rollen-Upgrade-Anfrage abgelehnt",
+    "request_deleted_success": "Anfrage erfolgreich gelöscht",
+    "error_update_request": "Anfragestatus konnte nicht aktualisiert werden",
+    "error_delete_request": "Anfrage konnte nicht gelöscht werden",
     "Role Upgrade Requests": "Anfragen zur Rollenaktualisierung",
     "User": "Benutzer",
     "Requested Role": "Angeforderte Rolle",
@@ -438,6 +452,16 @@
     "Delete Request": "Anfrage löschen"
   },
   "manage_users": {
+    "draft_restored": "Nicht gespeicherter Entwurf aus dem lokalen Browserspeicher wiederhergestellt.",
+    "reset_draft": "Entwurf zurücksetzen",
+    "close_without_saving": "Ohne Speichern schließen",
+    "user_saved_success": "Benutzerdaten erfolgreich aktualisiert",
+    "user_deleted_success": "Benutzer erfolgreich gelöscht",
+    "error_first_name_required": "Vornamen eingeben",
+    "error_last_name_required": "Nachnamen eingeben",
+    "error_email_invalid": "Gültige E-Mail-Adresse eingeben",
+    "error_delete_user": "Benutzer konnte nicht gelöscht werden",
+    "error_save_server": "Fehler beim Speichern auf dem Server",
     "Are you sure?": "Bist du sicher?",
     "Users Management": "Benutzerverwaltung",
     "Search users": "Benutzer suchen",

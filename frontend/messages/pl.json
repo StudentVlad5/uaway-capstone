@@ -12,6 +12,13 @@
     "subtitle": "Serwis dla Ukraińców w Europie"
   },
   "profile": {
+    "group_account": "Konto osobiste",
+    "group_categories": "Kategorie",
+    "group_administration": "Administracja",
+    "collapse_sidebar": "Zwiń menu",
+    "expand_sidebar": "Rozwiń menu",
+    "open_menu": "Menu",
+    "hide_menu": "Ukryj",
     "translations_status": "Tłumaczenia",
     "translation_complete_filter": "Kompletne (5/5)",
     "translation_incomplete_filter": "Niekompletne tłumaczenia",
@@ -427,6 +434,13 @@
     "Error loading testimonials": "Błąd podczas ładowania opinii"
   },
   "admin": {
+    "search_requests_placeholder": "Szukaj według użytkownika, e-maila lub roli...",
+    "enter_rejection_reason": "Podaj powód odrzucenia wniosku:",
+    "request_approved_success": "Wniosek o zmianę roli został zatwierdzony",
+    "request_rejected_success": "Wniosek o zmianę roli został odrzucony",
+    "request_deleted_success": "Wniosek został pomyślnie usunięty",
+    "error_update_request": "Nie udało się zaktualizować statusu wniosku",
+    "error_delete_request": "Nie udało się usunąć wniosku",
     "Role Upgrade Requests": "Prośby o ulepszenie roli",
     "User": "Użytkownik",
     "Requested Role": "Pożądana rola",
@@ -438,6 +452,16 @@
     "Delete Request": "Usuń prośbę"
   },
   "manage_users": {
+    "draft_restored": "Przywrócono niezapisaną wersję roboczą z pamięci lokalnej przeglądarki.",
+    "reset_draft": "Resetuj szkic",
+    "close_without_saving": "Zamknij bez zapisywania",
+    "user_saved_success": "Dane użytkownika zostały zaktualizowane",
+    "user_deleted_success": "Użytkownik został usunięty",
+    "error_first_name_required": "Podaj imię użytkownika",
+    "error_last_name_required": "Podaj nazwisko użytkownika",
+    "error_email_invalid": "Podaj poprawny adres e-mail",
+    "error_delete_user": "Nie udało się usunąć użytkownika",
+    "error_save_server": "Błąd zapisu danych na serwerze",
     "Are you sure?": "Czy jesteś pewien?",
     "Users Management": "Zarządzanie użytkownikami",
     "Search users": "Szukaj użytkowników",

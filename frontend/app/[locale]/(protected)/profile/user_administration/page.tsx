@@ -1,173 +1,305 @@
 "use client";
-import { useState, useEffect } from "react";
+
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent } from "@/components/UI/Card/card";
-import { Button } from "@/components/UI/Button/Button";
-import { Input } from "@/components/UI/Input/Input";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/UI/Dialog/dialog";
+import { DataTable } from "@/components/UI/DataTable/DataTable";
+import {
+  DataTableColumn,
+  DataTableFilterConfig,
+} from "@/helper/types/dataTable";
 import { UserForm } from "@/components/Administration/UserForm/UserForm";
 import Cookies from "js-cookie";
+import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "@/navigation";
 import { UserProfile } from "@/helper/types/userData";
 import { DeleteUserData, getAllUsers } from "@/helper/api/viewUsersData";
+import { refreshUserProfile } from "@/helper/api/viewProfileData";
 import { onFetchError, onSuccess } from "@/lib/Messages/NotifyMessages";
 
 export default function UsersAdministrationPage() {
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [totalUsers, setTotalUsers] = useState(0);
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [isFatch, setIsFatch] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const t = useTranslations("manage_users");
+  const router = useRouter();
   const token = Cookies.get("accessToken");
 
-  useEffect(() => {
-    if (!token) return;
-    const fetchUsers = async () => {
-      try {
-        const data = await getAllUsers(token, page, search);
-        setUsers(data.users);
-        setTotalPages(data.totalPages);
-      } catch (error) {
-        console.log(error);
-      } finally {
-        setIsFatch(false);
+  // Fetch admin profile & full list of users for DataTable
+  const fetchUsers = useCallback(async () => {
+    const accessToken = Cookies.get("accessToken");
+    if (!accessToken) {
+      router.push("/login");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      const [profile, firstPageData] = await Promise.all([
+        refreshUserProfile(accessToken),
+        getAllUsers(accessToken, 1, ""),
+      ]);
+
+      if (profile?.role !== "admin") {
+        router.push("/profile");
+        return;
       }
-    };
-    if ((!isModalOpen && (search === "" || search.length > 3)) || isFatch)
-      fetchUsers();
-  }, [page, search, token, isModalOpen, isFatch]);
+
+      let allUsers: UserProfile[] = firstPageData?.users || [];
+      const pagesCount = Number(firstPageData?.totalPages || 1);
+
+      // Load remaining pages if backend paginates getAllUsers
+      if (pagesCount > 1) {
+        const restPromises = Array.from({ length: pagesCount - 1 }, (_, i) =>
+          getAllUsers(accessToken, i + 2, ""),
+        );
+        const restResponses = await Promise.all(restPromises);
+        restResponses.forEach((res) => {
+          if (Array.isArray(res?.users)) {
+            allUsers = [...allUsers, ...res.users];
+          }
+        });
+      }
+
+      setUsers(allUsers);
+      setTotalUsers(firstPageData?.total ?? allUsers.length);
+    } catch (error) {
+      console.error("Failed to fetch users:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const openEdit = (user: UserProfile) => {
     setEditingUser(user);
     setModalOpen(true);
   };
 
-  const deleteUser = async (id: string) => {
-    if (!confirm(t("Are you sure?"))) return;
-
-    try {
-      await DeleteUserData(token, id);
-      setUsers((prevUsers) => prevUsers.filter((user) => user._id !== id));
-      onSuccess("User deleted");
-    } catch (error) {
-      console.error("Delete failed", error);
-      onFetchError(`Delete failed: ${error}`);
-    }
+  const handleCloseWithoutSaving = () => {
+    setModalOpen(false);
+    setEditingUser(null);
   };
 
+  const deleteUser = useCallback(
+    async (id?: string) => {
+      if (!id || !confirm(t("Are you sure?"))) return;
+      const accessToken = Cookies.get("accessToken");
+      if (!accessToken) return;
+
+      try {
+        await DeleteUserData(accessToken, id);
+        setUsers((prev) => prev.filter((u) => u._id !== id));
+        setTotalUsers((prev) => Math.max(0, prev - 1));
+        onSuccess(t("user_deleted_success"));
+      } catch (error) {
+        console.error("Delete failed:", error);
+        onFetchError(t("error_delete_user"));
+      }
+    },
+    [t],
+  );
+
+  const columns: DataTableColumn<UserProfile>[] = useMemo(
+    () => [
+      {
+        key: "fullName",
+        header: t("Full Name"),
+        sortValue: (u) =>
+          u.fullName || `${u.firstName || ""} ${u.lastName || ""}`.trim(),
+        searchValue: (u) =>
+          `${u.fullName || ""} ${u.firstName || ""} ${u.lastName || ""}`,
+        render: (u) => (
+          <div className="font-semibold text-slate-900">
+            {u.fullName ||
+              `${u.firstName || ""} ${u.lastName || ""}`.trim() ||
+              "—"}
+          </div>
+        ),
+      },
+      {
+        key: "email",
+        header: t("Email"),
+        sortValue: (u) => u.email || "",
+        searchValue: (u) => u.email || "",
+        render: (u) => (
+          <span className="text-xs sm:text-sm text-slate-600 break-all">
+            {u.email || "—"}
+          </span>
+        ),
+      },
+      {
+        key: "role",
+        header: t("Role"),
+        headerClassName: "text-center",
+        className: "text-center whitespace-nowrap",
+        sortValue: (u) => u.role || "",
+        render: (u) => {
+          const role = u.role || "user";
+          const badgeClass =
+            role === "admin"
+              ? "bg-purple-50 text-purple-700"
+              : role === "seller"
+                ? "bg-blue-50 text-blue-700"
+                : "bg-slate-100 text-slate-700";
+
+          return (
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${badgeClass}`}
+            >
+              {role}
+            </span>
+          );
+        },
+      },
+      {
+        key: "status",
+        header: t("Status"),
+        headerClassName: "text-center",
+        className: "text-center whitespace-nowrap",
+        sortValue: (u) => u.status || "",
+        render: (u) => {
+          const status = u.status || "active";
+          const statusClass =
+            status === "active"
+              ? "bg-emerald-50 text-emerald-700"
+              : status === "blocked"
+                ? "bg-red-50 text-red-700"
+                : "bg-amber-50 text-amber-800";
+
+          return (
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${statusClass}`}
+            >
+              {status}
+            </span>
+          );
+        },
+      },
+      {
+        key: "actions",
+        header: t("Actions"),
+        headerClassName: "text-center w-14",
+        className: "text-center align-middle w-14",
+        render: (user) => (
+          <div className="inline-flex flex-col items-center justify-center gap-1">
+            <button
+              type="button"
+              onClick={() => openEdit(user)}
+              disabled={isLoading}
+              title={t("Edit")}
+              aria-label={t("Edit")}
+              className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white disabled:opacity-40 transition cursor-pointer"
+            >
+              <Pencil size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteUser(user._id)}
+              disabled={isLoading}
+              title={t("Delete")}
+              aria-label={t("Delete")}
+              className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-red-50 text-red-600 hover:bg-red-600 hover:text-white disabled:opacity-40 transition cursor-pointer"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [t, isLoading, deleteUser],
+  );
+
+  // Dropdown filters inside DataTable filter bar
+  const tableFilters: DataTableFilterConfig<UserProfile>[] = useMemo(
+    () => [
+      {
+        key: "role",
+        label: t("Role"),
+        options: [
+          { value: "user", label: "User" },
+          { value: "seller", label: "Seller" },
+          { value: "admin", label: "Admin" },
+        ],
+        predicate: (row, selected) => (row.role || "user") === selected,
+      },
+      {
+        key: "status",
+        label: t("Status"),
+        options: [
+          { value: "active", label: "Active" },
+          { value: "inactive", label: "Inactive" },
+          { value: "blocked", label: "Blocked" },
+        ],
+        predicate: (row, selected) => (row.status || "active") === selected,
+      },
+    ],
+    [t],
+  );
+
   return (
-    <div className="p-10">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto w-full">
       <Card>
-        <CardContent className="space-y-4 pt-6">
-          <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-bold">{t("Users Management")}</h1>
-            <Input
-              label="search"
-              id="search"
-              placeholder={t("Search users") + "..."}
-              className="max-w-xs"
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
+        <CardContent className="p-4 sm:p-6 space-y-5">
+          <div className="flex flex-wrap justify-between items-center gap-4">
+            <h1 className="text-2xl font-bold text-slate-900">
+              {t("Users Management")}: {totalUsers}
+            </h1>
           </div>
 
-          <table className="w-full border-collapse">
-            <thead className="bg-gray-100">
-              <tr>
-                <th className="p-3 border text-left">{t("Full Name")}</th>
-                <th className="p-3 border text-left">{t("Email")}</th>
-                <th className="p-3 border text-left">{t("Role")}</th>
-                <th className="p-3 border text-left">{t("Status")}</th>
-                <th className="p-3 border text-center">{t("Actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user: UserProfile) => (
-                <tr key={user._id} className="hover:bg-gray-100">
-                  <td className="p-3 border font-medium">{user.fullName}</td>
-                  <td className="p-3 border">{user.email}</td>
-                  <td className="p-3 border text-xs uppercase font-bold text-gray-600">
-                    {user.role}
-                  </td>
-                  <td className="p-3 border text-xs uppercase font-bold text-gray-600">
-                    {user.status}
-                  </td>
-                  <td className="p-3 border text-center">
-                    <div className="flex justify-center gap-2">
-                      <Button
-                        onClick={() => openEdit(user)}
-                        variant="secondary"
-                        className="h-8 px-3 text-xs"
-                      >
-                        {t("Edit")}
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          if (user?._id) deleteUser(user?._id);
-                        }}
-                        variant="danger"
-                        className="h-8 px-3 text-xs bg-red-500"
-                      >
-                        {t("Delete")}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Блок пагінації */}
-          <div className="flex justify-between items-center mt-4">
-            <p className="text-sm text-gray-500">
-              {t("Page")} {page} {t("of")} {totalPages}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((prev) => prev - 1)}
-              >
-                {t("Previous")}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((prev) => prev + 1)}
-              >
-                {t("Next")}
-              </Button>
-            </div>
-          </div>
-          {/* Пагінація аналогічна до попереднього прикладу */}
+          <DataTable
+            data={users}
+            columns={columns}
+            rowKey={(row) => row._id || String(Math.random())}
+            isLoading={isLoading}
+            defaultPageSize={15}
+            filters={tableFilters}
+            searchPlaceholder={`${t("Search users")}...`}
+          />
         </CardContent>
       </Card>
 
-      <Dialog open={isModalOpen} onOpenChange={setModalOpen}>
-        <DialogContent>
-          <DialogHeader>
+      {/* Edit User Modal */}
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={setModalOpen}
+        closeOnOverlayClick={false}
+      >
+        <DialogContent className="w-[95vw] sm:w-full max-w-2xl max-h-[92dvh] p-3 sm:p-6 flex flex-col">
+          <DialogHeader
+            className="shrink-0"
+            onClose={handleCloseWithoutSaving}
+            closeTitle={t("close_without_saving")}
+          >
             <DialogTitle>{t("Edit User Information")}</DialogTitle>
           </DialogHeader>
-          {editingUser && (
-            <UserForm
-              initialData={editingUser}
-              token={token}
-              onSaved={() => {
-                setModalOpen(false);
-                setSearch("");
-              }}
-            />
-          )}
+          <div className="flex-1 overflow-y-auto pr-1 sm:pr-2">
+            {editingUser && (
+              <UserForm
+                key={editingUser._id || "edit-user"}
+                initialData={editingUser}
+                token={token}
+                onCancel={handleCloseWithoutSaving}
+                onSaved={() => {
+                  setModalOpen(false);
+                  setEditingUser(null);
+                  fetchUsers();
+                }}
+              />
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

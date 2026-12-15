@@ -12,6 +12,13 @@
     "subtitle": "Сервіс для українців у Європі"
   },
   "profile": {
+    "group_account": "Особистий кабінет",
+    "group_categories": "Категорії та довідники",
+    "group_administration": "Адміністрування",
+    "collapse_sidebar": "Згорнути меню",
+    "expand_sidebar": "Розгорнути меню",
+    "open_menu": "Меню",
+    "hide_menu": "Згорнути",
     "translations_status": "Переклади",
     "translation_complete_filter": "Заповнено (5/5)",
     "translation_incomplete_filter": "Неповні переклади",
@@ -427,6 +434,13 @@
     "Error loading testimonials": "Помилка завантаження відгуків"
   },
   "admin": {
+    "search_requests_placeholder": "Пошук за користувачем, email або роллю...",
+    "enter_rejection_reason": "Вкажіть причину відхилення запиту:",
+    "request_approved_success": "Запит на підвищення ролі схвалено",
+    "request_rejected_success": "Запит на підвищення ролі відхилено",
+    "request_deleted_success": "Запит успішно видалено",
+    "error_update_request": "Не вдалося оновити статус запиту",
+    "error_delete_request": "Не вдалося видалити запит",
     "Role Upgrade Requests": "Запити на підвищення ролі",
     "User": "User",
     "Requested Role": "Запитана роль",
@@ -438,6 +452,16 @@
     "Delete Request": "Видалити запит"
   },
   "manage_users": {
+    "draft_restored": "Відновлено незбережену чернетку з локального сховища браузера.",
+    "reset_draft": "Скинути чернетку",
+    "close_without_saving": "Закрити без збереження",
+    "user_saved_success": "Дані користувача успішно оновлено",
+    "user_deleted_success": "Користувача успішно видалено",
+    "error_first_name_required": "Вкажіть ім'я користувача",
+    "error_last_name_required": "Вкажіть прізвище користувача",
+    "error_email_invalid": "Введіть коректний email",
+    "error_delete_user": "Не вдалося видалити користувача",
+    "error_save_server": "Помилка збереження даних на сервері",
     "Are you sure?": "Ви впевнені?",
     "Users Management": "Керування користувачами",
     "Search users": "Пошук користувачів",

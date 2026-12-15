@@ -1,18 +1,18 @@
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
+import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import Navbar from "@/components/Header/Navbar";
+import { ReactNode } from "react";
 import { GoogleAnalytics } from "@next/third-parties/google";
+
+import Navbar from "@/components/Header/Navbar";
+import { Footer } from "@/components/Footer/Footer";
+import ProjectPopUp from "@/components/ProjectStatus/ProjectPopUp";
+import { SEO_URL } from "@/helper/CONST";
 import "@/app/globals.css";
 
-// 1. Import ReactNode for typing children
-import { ReactNode } from "react";
-import { Footer } from "@/components/Footer/Footer";
-import { SEO_URL } from "@/helper/CONST";
-import ProjectPopUp from "@/components/ProjectStatus/ProjectPopUp";
+const SUPPORTED_LOCALES = ["uk", "en", "nl", "de", "pl"] as const;
 
-// 2. Define the prop types
 type Props = {
   children: ReactNode;
   params: Promise<{ locale: string }>;
@@ -21,7 +21,7 @@ type Props = {
 export async function generateMetadata({
   params,
 }: {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
 
@@ -30,6 +30,7 @@ export async function generateMetadata({
     en: "Ukrainian Community in Europe | Marketplace",
     nl: "Oekraïense gemeenschap in Europa | Marktplaats",
     de: "Ukrainische Community in Europa | Marktplatz",
+    pl: "Ukraińska społeczność w Europie | Marketplace",
   };
 
   const descriptions: Record<string, string> = {
@@ -37,11 +38,15 @@ export async function generateMetadata({
     en: "News, specialists, events, services and marketplace for Ukrainians in Europe.",
     nl: "Nieuws, specialisten, evenementen en diensten voor Oekraïners in Europa.",
     de: "Nachrichten, Spezialisten, Events und Services für Ukrainer in Europa.",
+    pl: "Aktualności, specjaliści, wydarzenia, usługi i produkty dla Ukraińców w Europie.",
   };
 
+  const currentTitle = titles[locale] || titles.en;
+  const currentDescription = descriptions[locale] || descriptions.en;
+
   return {
-    title: titles[locale],
-    description: descriptions[locale],
+    title: currentTitle,
+    description: currentDescription,
     verification: {
       google: "-b9MuQhyHM6QRm4xk26EY_i-k20fpv4ZX7mKBTOpmSs",
     },
@@ -52,11 +57,12 @@ export async function generateMetadata({
         en: `${SEO_URL}en`,
         nl: `${SEO_URL}nl`,
         de: `${SEO_URL}de`,
+        pl: `${SEO_URL}pl`,
       },
     },
     openGraph: {
-      title: titles[locale],
-      description: descriptions[locale],
+      title: currentTitle,
+      description: currentDescription,
       url: `${SEO_URL}${locale}`,
       siteName: "Ukrainian Community",
       locale,
@@ -64,12 +70,19 @@ export async function generateMetadata({
     },
   };
 }
-// 3. Apply types to props
-export default async function LocaleLayout({ children, params }: Props) {
-  // 4. Access 'locale' directly. 'await' is not needed for params.
-  const { locale } = await params;
-  let messages;
 
+export default async function LocaleLayout({ children, params }: Props) {
+  const { locale } = await params;
+
+  if (
+    !SUPPORTED_LOCALES.includes(locale as (typeof SUPPORTED_LOCALES)[number])
+  ) {
+    notFound();
+  }
+
+  setRequestLocale(locale);
+
+  let messages;
   try {
     messages = await getMessages({ locale });
   } catch (error) {
@@ -79,15 +92,15 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   return (
     <html lang={locale}>
-      <body className="min-h-screen bg-gray-50 text-gray-900 flex justify-center flex-col">
+      <body className="min-h-screen bg-gray-50 text-gray-900 flex flex-col">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Navbar locale={locale} />
-          <main className="pt-20">{children}</main>
+          <main className="pt-20 flex-1">{children}</main>
           <Footer />
           <ProjectPopUp />
         </NextIntlClientProvider>
+        <GoogleAnalytics gaId="G-1L8X31Q6VX" />
       </body>
-      <GoogleAnalytics gaId="G-1L8X31Q6VX" />
     </html>
   );
 }

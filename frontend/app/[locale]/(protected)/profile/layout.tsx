@@ -7,7 +7,7 @@ export default function ProfileLayout({
 }) {
   return (
     <section className="p-4 md:p-10 mt-28 bg-gray-50 min-h-screen">
-      <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-6 items-start">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 flex flex-col md:flex-row gap-6 items-start">
         <Sidebar />
 
         <div className="flex-grow w-full transition-all duration-300">
