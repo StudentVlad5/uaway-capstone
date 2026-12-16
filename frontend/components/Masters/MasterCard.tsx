@@ -6,16 +6,33 @@ import defaultImage from "@/public/images/no-photo-available-icon.jpg";
 import { Link } from "@/navigation";
 import { ISpecialist } from "@/helper/types/specialist";
 import { useLocale, useTranslations } from "next-intl";
-import { Heart, Euro } from "lucide-react";
+import {
+  Star,
+  MapPin,
+  ShieldCheck,
+  ArrowUpRight,
+  Globe,
+  Images,
+  ListChecks,
+  Navigation,
+  Plus,
+  Check,
+} from "lucide-react";
 import Cookies from "js-cookie";
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 import { useFavorites } from "@/context/FavoritesContext";
+import {
+  calculateDistanceKm,
+  Coordinates,
+  useResolvedUserCoords,
+} from "@/lib/Utils/specialistMetrics";
 
 interface MasterCardProps {
   master: ISpecialist;
+  userCoords?: Coordinates | null;
 }
 
-export default function MasterCard({ master }: MasterCardProps) {
+export default function MasterCard({ master, userCoords }: MasterCardProps) {
   const { isFavorite, toggleFavorite } = useFavorites();
   const active = isFavorite(master._id);
 
@@ -23,8 +40,63 @@ export default function MasterCard({ master }: MasterCardProps) {
   const t = useTranslations("specialists");
   const token = Cookies.get("accessToken");
 
-  const handleHeartClick = (e: React.MouseEvent) => {
+  const { coords: resolvedUserCoords, source: coordsSource } =
+    useResolvedUserCoords(userCoords);
+
+  const localizedName =
+    master.name?.[locale as keyof typeof master.name] ||
+    master.name?.en ||
+    "Specialist";
+
+  const localizedSpecialty =
+    master.specialty?.[locale as keyof typeof master.specialty] ||
+    master.specialty?.en ||
+    "";
+
+  const localizedDescription =
+    master.description?.[locale as keyof typeof master.description] ||
+    master.description?.en ||
+    "";
+
+  const extendedMaster = master as ISpecialist & {
+    location?: { address?: string; lat?: number; lng?: number };
+    city?: string;
+    reviewsCount?: number;
+    reviews?: unknown[];
+    isVerified?: boolean;
+    verified?: boolean;
+    portfolio?: unknown[];
+    gallery?: unknown[];
+    services?: unknown[];
+  };
+
+  const rawLocation =
+    extendedMaster.location?.address || extendedMaster.city || "";
+  const shortCity = rawLocation ? rawLocation.split(",")[0].trim() : "";
+
+  const distanceKm = calculateDistanceKm(
+    resolvedUserCoords,
+    extendedMaster.location,
+  );
+
+  const ratingValue = Number(master.rating || 0);
+  const reviewsCount =
+    extendedMaster.reviewsCount ??
+    (Array.isArray(extendedMaster.reviews)
+      ? extendedMaster.reviews.length
+      : undefined);
+
+  const isVerified = Boolean(
+    extendedMaster.isVerified || extendedMaster.verified,
+  );
+
+  const portfolioCount =
+    extendedMaster.portfolio?.length || extendedMaster.gallery?.length || 0;
+  const servicesCount = extendedMaster.services?.length || 0;
+
+  const handleWatchlistClick = (e: React.MouseEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!token) {
       onFetchError(t("Please log in"));
       return;
@@ -35,92 +107,250 @@ export default function MasterCard({ master }: MasterCardProps) {
   return (
     <motion.article
       variants={{
-        hidden: { opacity: 0, y: 30 },
+        hidden: { opacity: 0, y: 24 },
         show: { opacity: 1, y: 0 },
       }}
-      whileHover={{ y: -8 }}
-      className="group relative bg-white rounded-3xl shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden border border-gray-100"
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.25, ease: "easeOut" }}
+      className="group relative h-full flex flex-col bg-white rounded-3xl border border-slate-200/90 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] hover:shadow-[0_18px_32px_-12px_rgba(37,99,235,0.14)] hover:border-blue-200 transition-all duration-300 overflow-hidden"
     >
-      <div className="relative h-64 w-full overflow-hidden">
-        {/* Кнопка Обране */}
-        <button
-          type="button"
-          title="favorite"
-          onClick={handleHeartClick}
-          className="absolute top-3 left-3 z-10 p-2 bg-white/90 rounded-full shadow-sm cursor-pointer"
+      {/* Top Media Section */}
+      <div className="relative h-56 w-full shrink-0 overflow-hidden bg-slate-100">
+        <Link
+          href={`/masters/${master._id}`}
+          className="block relative w-full h-full focus:outline-none"
+          aria-label={localizedName}
         >
-          <Heart
-            size={18}
-            className={`transition-colors ${active ? "fill-red-500 text-red-500" : "text-gray-400"}`}
+          <Image
+            src={master.imageUrl || defaultImage}
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            alt={localizedName}
+            fill
+            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           />
-        </button>
-        <Image
-          src={master.imageUrl || defaultImage}
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          alt={master.name[locale as keyof typeof master.name] || "Master"}
-          fill
-          priority
-          className="object-cover transition-transform duration-700 group-hover:scale-110 cursor-pointer"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-slate-950/15" />
+        </Link>
 
-        <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-md shadow-sm flex items-center gap-1 border border-gray-100">
-          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />{" "}
-          {/* Індикатор "Online" або активності */}
-          <span className="text-[11px] uppercase tracking-widest font-bold text-gray-400 mr-1">
-            {t("Rating")}
-          </span>
-          <span className="text-sm font-bold text-blue-600">
-            {master.rating || 0}
-          </span>
+        {/* Top Bar: Availability & Exchange-style Watchlist Pill */}
+        <div className="absolute top-3.5 inset-x-3.5 z-10 flex items-center justify-between gap-2 pointer-events-none">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/70 backdrop-blur-md border border-white/15 text-white text-[11px] font-semibold tracking-wide">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span>{t.has("available") ? t("available") : "Available"}</span>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.92 }}
+            onClick={handleWatchlistClick}
+            className={`pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg backdrop-blur-md border text-[11px] font-bold tracking-wide uppercase transition-all duration-200 shadow-sm cursor-pointer ${
+              active
+                ? "bg-emerald-600/95 border-emerald-400/60 text-white shadow-emerald-950/20"
+                : "bg-slate-950/65 hover:bg-slate-900/90 border-white/25 text-white/95 hover:border-white/50"
+            }`}
+          >
+            {active ? (
+              <>
+                <Check size={12} strokeWidth={3} />
+                <span>
+                  {t.has("watchlist_saved")
+                    ? t("watchlist_saved").replace(/^✓\s*/, "")
+                    : "Saved"}
+                </span>
+              </>
+            ) : (
+              <>
+                <Plus size={12} strokeWidth={2.75} />
+                <span>
+                  {t.has("watchlist_add")
+                    ? t("watchlist_add").replace(/^\+\s*/, "")
+                    : "Watchlist"}
+                </span>
+              </>
+            )}
+          </motion.button>
         </div>
 
-        <div className="absolute bottom-4 left-4 flex gap-2">
-          {master.languages?.map((lang) => (
-            <span
-              key={lang}
-              className="text-[10px] font-bold bg-blue-600/80 text-white px-2 py-1 rounded-md backdrop-blur-sm border border-white/20 uppercase"
-            >
-              {lang}
-            </span>
-          ))}
-        </div>
+        {/* Bottom Overlay: City & Dynamic Distance */}
+        {(shortCity || distanceKm !== null) && (
+          <div className="absolute bottom-3 left-3.5 right-3.5 z-10 flex items-center pointer-events-none">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 backdrop-blur-md border border-white/15 text-white text-xs font-medium max-w-full">
+              {shortCity && (
+                <>
+                  <MapPin size={12} className="text-sky-400 shrink-0" />
+                  <span className="truncate">{shortCity}</span>
+                </>
+              )}
+              {distanceKm !== null && (
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 shrink-0 tabular-nums ${
+                    shortCity ? "border-l border-white/20 pl-2" : ""
+                  }`}
+                >
+                  <Navigation size={10} className="shrink-0" />
+                  <span>
+                    {coordsSource === "user" && t.has("km_from_you")
+                      ? t("km_from_you", { distance: distanceKm })
+                      : `~${distanceKm} ${t.has("km_short") ? t("km_short") : "km"}`}
+                  </span>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="p-5">
-        <div className="mb-1">
-          <span className="text-[10px] uppercase tracking-wider font-bold text-red-600">
-            {master.specialty[locale as keyof typeof master.specialty]}
-          </span>
-          <h3 className="text-xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
-            {master.name[locale as keyof typeof master.name]}
-          </h3>
+      {/* Content Section */}
+      <div className="flex-1 flex flex-col p-5">
+        {/* 1. Category (Top full-width row) */}
+        <div className="min-h-[1.75rem] flex items-start">
+          {localizedSpecialty && (
+            <span className="inline-block px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold leading-snug">
+              {localizedSpecialty}
+            </span>
+          )}
         </div>
 
-        <p className="mt-3 text-sm text-gray-600 line-clamp-2 leading-relaxed h-10">
-          {master.description
-            ? master.description[locale as keyof typeof master.description]
-            : ""}
+        {/* 2. Star Rating (Right-aligned below category) */}
+        <div className="mt-2 flex items-center justify-end gap-1">
+          <div
+            className="flex items-center gap-0.5"
+            aria-label={`Rating ${ratingValue.toFixed(1)} out of 5`}
+          >
+            {[1, 2, 3, 4, 5].map((starIndex) => {
+              const isFull = ratingValue >= starIndex - 0.25;
+              const isHalf = !isFull && ratingValue >= starIndex - 0.75;
+
+              return (
+                <Star
+                  key={starIndex}
+                  size={13}
+                  className={
+                    isFull || isHalf
+                      ? "fill-amber-400 text-amber-400"
+                      : "fill-slate-100 text-slate-300"
+                  }
+                />
+              );
+            })}
+          </div>
+          <span className="text-xs font-extrabold text-slate-900 ml-0.5 tabular-nums">
+            {ratingValue > 0 ? ratingValue.toFixed(1) : "5.0"}
+          </span>
+          {typeof reviewsCount === "number" && (
+            <span className="text-[11px] text-slate-400 font-medium tabular-nums">
+              ({reviewsCount})
+            </span>
+          )}
+        </div>
+
+        {/* 3. Name / Company Title (Lowered between rating and languages) */}
+        <div className="mt-2 min-h-[3.25rem] flex items-start">
+          <Link
+            href={`/masters/${master._id}`}
+            title={localizedName}
+            className="group/title inline-flex items-start gap-1.5 w-full"
+          >
+            <h3 className="text-lg font-extrabold text-slate-900 group-hover/title:text-blue-600 transition-colors leading-snug line-clamp-2">
+              {localizedName}
+            </h3>
+            {isVerified && (
+              <ShieldCheck
+                size={18}
+                className="text-emerald-600 shrink-0 mt-1"
+                aria-label="Verified specialist"
+              />
+            )}
+          </Link>
+        </div>
+
+        {/* 4. Languages (Emerald-to-Teal gradient style matching distance accent) */}
+        {master.languages && master.languages.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span
+              className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs shadow-emerald-600/20 shrink-0"
+              title={
+                t.has("languages_label") ? t("languages_label") : "Languages"
+              }
+            >
+              <Globe size={13} />
+            </span>
+            {master.languages.map((lang) => (
+              <span
+                key={lang}
+                className="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-emerald-500/15 via-emerald-400/10 to-teal-500/15 text-emerald-800 border border-emerald-300/80 text-[11px] font-extrabold uppercase tracking-wider shadow-[0_1px_2px_rgba(16,185,129,0.08)]"
+              >
+                {lang}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* 5. Description (Fixed 2-line height for uniform grid alignment) */}
+        <p className="mt-3 text-xs sm:text-sm text-slate-500 line-clamp-2 leading-relaxed min-h-[2.5rem]">
+          {localizedDescription}
         </p>
 
-        <div className="mt-auto pt-4 border-t border-gray-50 flex items-center justify-between gap-3">
-          <div className="flex flex-col bg-blue-50/50 px-3 py-1.5 rounded-xl border border-blue-100/50 min-w-[90px]">
-            <span className="text-[9px] text-blue-400 uppercase font-bold tracking-tight leading-none mb-1">
+        {/* 6. Portfolio & Price List Teasers */}
+        {(portfolioCount > 0 || servicesCount > 0) && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {portfolioCount > 0 && (
+              <Link
+                href={`/masters/${master._id}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold transition-colors"
+              >
+                <Images size={12} />
+                <span>
+                  {t.has("portfolio_count")
+                    ? t("portfolio_count", { count: portfolioCount })
+                    : `${portfolioCount} works`}
+                </span>
+              </Link>
+            )}
+
+            {servicesCount > 0 && (
+              <Link
+                href={`/masters/${master._id}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold transition-colors"
+              >
+                <ListChecks size={12} />
+                <span>
+                  {t.has("services_count")
+                    ? t("services_count", { count: servicesCount })
+                    : `${servicesCount} services`}
+                </span>
+              </Link>
+            )}
+          </div>
+        )}
+
+        {/* Footer: Price & Action Button */}
+        <div className="mt-auto pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+          <div className="flex flex-col">
+            <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
               {t("Price per hour")}
             </span>
-            <div className="flex items-center gap-0.5">
-              <span className="text-xl font-black text-blue-700 leading-none">
-                {master.minOrder || 0}
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="text-xs font-semibold text-slate-500">
+                {t.has("from") ? t("from") : "from"}
               </span>
-              <Euro size={14} className="text-blue-700 stroke-[3px]" />
+              <span className="text-xl font-black text-slate-900 tabular-nums tracking-tight">
+                €{master.minOrder || 0}
+              </span>
+              <span className="text-xs font-medium text-slate-400">
+                / {t.has("hour_short") ? t("hour_short") : "hr"}
+              </span>
             </div>
           </div>
 
           <Link
             href={`/masters/${master._id}`}
-            className="flex-1 bg-red-500 hover:bg-red-600 text-white text-center py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95 shadow-md shadow-red-500/20 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 shadow-sm shadow-blue-600/20 hover:shadow-md hover:shadow-blue-600/30 cursor-pointer whitespace-nowrap"
           >
-            {t("more details")}
+            <span>{t("more details")}</span>
+            <ArrowUpRight
+              size={15}
+              className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            />
           </Link>
         </div>
       </div>

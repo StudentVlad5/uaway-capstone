@@ -234,6 +234,20 @@
     "Delete": "Delete"
   },
   "specialists": {
+    "km_from_you": "~{distance} km from you",
+    "watchlist_add": "+ Watchlist",
+    "watchlist_saved": "✓ Saved",
+    "languages_label": "Languages",
+    "available": "Available",
+    "from": "from",
+    "hour_short": "hr",
+    "km_short": "km",
+    "save_specialist": "Save specialist",
+    "remove_bookmark": "Remove from saved",
+    "portfolio_count": "{count} portfolio works",
+    "services_count": "{count} priced services",
+    "recently_viewed": "Recently viewed",
+    "sort_recommended": "Recommended",
     "Academic Background": "Academic background",
     "Price per hour": "Price per hour, from",
     "Please log in": "Please log in",
@@ -724,5 +738,11 @@
     "error_price_required": "Enter a valid price",
     "error_location_required": "Select an address from the list to determine coordinates",
     "error_save_server": "Failed to save product to the server"
+  },
+  "favorite": {
+    "added": "Added to watchlist",
+    "removed": "Removed from watchlist",
+    "error": "Failed to update watchlist",
+    "loginRequired": "Please log in to save specialists"
   }
 }

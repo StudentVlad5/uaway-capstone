@@ -234,6 +234,20 @@
     "Delete this specialist?": "Diesen Spezialisten löschen?"
   },
   "specialists": {
+    "km_from_you": "~{distance} km entfernt",
+    "watchlist_add": "+ Merken",
+    "watchlist_saved": "✓ Gemerkt",
+    "languages_label": "Sprachen",
+    "available": "Verfügbar",
+    "from": "ab",
+    "hour_short": "Std.",
+    "km_short": "km",
+    "save_specialist": "Spezialist speichern",
+    "remove_bookmark": "Aus Gespeicherten entfernen",
+    "portfolio_count": "{count} Arbeitsproben",
+    "services_count": "{count} Leistungen",
+    "recently_viewed": "Zuletzt angesehen",
+    "sort_recommended": "Empfohlen",
     "Academic Background": "Akademischer Hintergrund",
     "Price per hour": "Preis pro Stunde, ab",
     "Please log in": "Bitte melden Sie sich an",
@@ -724,5 +738,11 @@
     "error_price_required": "Bitte einen gültigen Preis eingeben",
     "error_location_required": "Bitte eine Adresse aus der Liste auswählen, um Koordinaten zu ermitteln",
     "error_save_server": "Fehler beim Speichern des Produkts auf dem Server"
+  },
+  "favorite": {
+    "added": "Zur Merkliste hinzugefügt",
+    "removed": "Von der Merkliste entfernt",
+    "error": "Merkliste konnte nicht aktualisiert werden",
+    "loginRequired": "Bitte melden Sie sich an, um Spezialisten zu speichern"
   }
 }

@@ -234,6 +234,20 @@
     "Delete": "Verwijderen"
   },
   "specialists": {
+    "km_from_you": "~{distance} km bij u vandaan",
+    "watchlist_add": "+ Bewaren",
+    "watchlist_saved": "✓ Bewaard",
+    "languages_label": "Talen",
+    "available": "Beschikbaar",
+    "from": "vanaf",
+    "hour_short": "uur",
+    "km_short": "km",
+    "save_specialist": "Specialist opslaan",
+    "remove_bookmark": "Verwijderen uit opgeslagen",
+    "portfolio_count": "{count} voorbeelden in portfolio",
+    "services_count": "{count} diensten in prijslijst",
+    "recently_viewed": "Onlangs bekeken",
+    "sort_recommended": "Aanbevolen",
     "Academic Background": "Academische achtergrond",
     "Price per hour": "Prijs per uur, vanaf",
     "Please log in": "Gelieve in te loggen",
@@ -724,5 +738,11 @@
     "error_price_required": "Voer een geldige prijs in",
     "error_location_required": "Selecteer een adres uit de lijst om coördinaten te bepalen",
     "error_save_server": "Fout bij het opslaan van het product op de server"
+  },
+  "favorite": {
+    "added": "Toegevoegd aan lijst",
+    "removed": "Verwijderd uit lijst",
+    "error": "Kan lijst niet bijwerken",
+    "loginRequired": "Log in om specialisten op te slaan"
   }
 }

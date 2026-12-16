@@ -32,6 +32,7 @@ import "swiper/css/pagination";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 import ServiceOrderModal from "../ServiceRequest/ServiceOrderModal";
 import { getSpecialistReviews } from "@/helper/api/serviceRequestApi";
+import { trackRecentSpecialist } from "@/lib/Utils/specialistMetrics";
 
 interface ReviewItem {
   id: string;
@@ -73,6 +74,12 @@ export default function SingleMasterClient({
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const slides = master?.portfolio?.map((src) => ({ src })) || [];
   const t = useTranslations("specialists");
+
+  useEffect(() => {
+    if (master?._id) {
+      trackRecentSpecialist(master._id);
+    }
+  }, [master?._id]);
 
   useEffect(() => {
     let active = true;

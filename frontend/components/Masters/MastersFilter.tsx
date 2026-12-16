@@ -7,13 +7,14 @@ import {
 import { ICategory } from "@/helper/types/category";
 import { Lang } from "@/helper/types/common";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { LocationInput } from "../UI/LocationAutocomplete/LocationInput";
 import { motion, AnimatePresence } from "framer-motion";
 import LanguageSelect from "../LanguageSelect/LanguageSelect";
 import { ChevronDown } from "lucide-react";
 import { IFilterState, MastersFilterProps } from "@/helper/types/filterSearch";
 import MultiSelect from "../UI/MultiSelect/MultiSelect";
+import { setFilterCoordinates } from "@/lib/Utils/specialistMetrics";
 
 const DEFAULT_STATE: IFilterState = {
   search: "",
@@ -32,33 +33,59 @@ export default function MastersFilter({
   const t = useTranslations("specialists");
   const locale = useLocale() as Lang;
 
-  // Локальний стан для всіх полів фільтра
   const [localFilters, setLocalFilters] =
+    useState<IFilterState>(initialFilters);
+  const [prevInitialFilters, setPrevInitialFilters] =
     useState<IFilterState>(initialFilters);
   const [categories, setCategories] = useState<ICategory[]>([]);
   const [isOpen, setIsOpen] = useState(true);
 
-  // Це для кнопки "Скинути все"
+  // Sync localFilters when initialFilters prop changes without calling setState in useEffect
+  if (JSON.stringify(prevInitialFilters) !== JSON.stringify(initialFilters)) {
+    setPrevInitialFilters(initialFilters);
+    setLocalFilters(initialFilters);
+  }
+
+  const syncFilterLocation = useCallback((loc: IFilterState["location"]) => {
+    if (loc?.lat && loc?.lng && loc.lat !== 0 && loc.lng !== 0) {
+      const shortLabel = loc.address ? loc.address.split(",")[0].trim() : "";
+      setFilterCoordinates({
+        lat: loc.lat,
+        lng: loc.lng,
+        label: shortLabel,
+      });
+    } else {
+      setFilterCoordinates(null);
+    }
+  }, []);
+
+  // Check if any filter differs from default state
   const isDirty = useMemo(() => {
-    const checkDirty = (current: IFilterState) => {
-      return (
-        current.search !== DEFAULT_STATE.search ||
-        current.categories.length !== 0 ||
-        current.location !== null ||
-        current.radius !== DEFAULT_STATE.radius ||
-        current.languages.length !== 0
-      );
-    };
-    return checkDirty(localFilters);
+    return (
+      localFilters.search !== DEFAULT_STATE.search ||
+      localFilters.categories.length !== 0 ||
+      localFilters.location !== null ||
+      localFilters.radius !== DEFAULT_STATE.radius ||
+      localFilters.languages.length !== 0
+    );
   }, [localFilters]);
 
-  // Це для анімації кнопки "Показати результати"
+  // Check if local changes differ from currently applied filters
   const isChangedFromApplied = useMemo(() => {
     return JSON.stringify(localFilters) !== JSON.stringify(initialFilters);
   }, [localFilters, initialFilters]);
+
+  // Sync applied filter coordinates with external storage (sessionStorage)
   useEffect(() => {
-    setLocalFilters(initialFilters);
-  }, [initialFilters]);
+    syncFilterLocation(initialFilters.location);
+  }, [initialFilters.location, syncFilterLocation]);
+
+  // Clear temporary filter coordinates when leaving the catalog page
+  useEffect(() => {
+    return () => {
+      setFilterCoordinates(null);
+    };
+  }, []);
 
   const categoryOptions = useMemo(
     () => categories.map((c) => ({ id: c._id, label: c.title[locale] })),
@@ -68,19 +95,17 @@ export default function MastersFilter({
   useEffect(() => {
     const fetchCategory = async () => {
       try {
-        let data = null;
-        if (type === "products") {
-          data = await getPublicProductsCategories();
-        } else {
-          data = await getPublickServiceCategories();
-        }
+        const data =
+          type === "products"
+            ? await getPublicProductsCategories()
+            : await getPublickServiceCategories();
         setCategories(data);
       } catch (error) {
         console.error("Failed to fetch data:", error);
       }
     };
     fetchCategory();
-  }, []);
+  }, [type]);
 
   return (
     <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-8 space-y-6">
@@ -94,7 +119,7 @@ export default function MastersFilter({
           >
             <div className="p-6 pt-0 space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                {/* 1. Пошук за ім'ям */}
+                {/* 1. Search by name */}
                 <div className="space-y-1">
                   <label className="text-sm font-bold text-gray-700">
                     {t("Search")}
@@ -112,7 +137,7 @@ export default function MastersFilter({
                   />
                 </div>
 
-                {/* 2. Мульти-селект категорій */}
+                {/* 2. Categories multi-select */}
                 <MultiSelect
                   label={t("Category")}
                   options={categoryOptions}
@@ -124,7 +149,7 @@ export default function MastersFilter({
                   }
                 />
 
-                {/* 4. Локація */}
+                {/* 3. Location autocomplete */}
                 <div className="space-y-1">
                   <LocationInput
                     label={t("Location")}
@@ -135,7 +160,7 @@ export default function MastersFilter({
                   />
                 </div>
 
-                {/* 5. Радіус */}
+                {/* 4. Radius */}
                 <div className="space-y-1 bg-gray-50 p-2 rounded-lg border border-gray-200">
                   <div className="flex justify-between items-center px-1">
                     <label className="text-xs font-bold text-gray-600">
@@ -162,7 +187,7 @@ export default function MastersFilter({
                   />
                 </div>
 
-                {/* 3. Мова */}
+                {/* 5. Languages */}
                 {type !== "products" && (
                   <LanguageSelect
                     selectedLanguages={localFilters.languages}
@@ -174,33 +199,34 @@ export default function MastersFilter({
               </div>
             </div>
           </motion.div>
-        )}{" "}
+        )}
       </AnimatePresence>
-      {/* Кнопки керування */}
+
+      {/* Action buttons */}
       <div
-        className={`flex gap-3 justify-end pt-2 ${isOpen && "border-t border-gray-50"}`}
+        className={`flex gap-3 justify-end pt-2 ${isOpen ? "border-t border-gray-50" : ""}`}
       >
         <button
           type="button"
           onClick={() => {
-            setLocalFilters(initialFilters);
+            setLocalFilters(DEFAULT_STATE);
+            setFilterCoordinates(null);
             onReset();
           }}
           disabled={!isDirty}
-          className={`px-5 py-2 text-sm font-semibold transition-colors
-    ${
-      isDirty
-        ? "text-red-500 hover:text-red-700"
-        : "text-gray-400 cursor-not-allowed"
-    }
-  `}
+          className={`px-5 py-2 text-sm font-semibold transition-colors ${
+            isDirty
+              ? "text-red-500 hover:text-red-700 cursor-pointer"
+              : "text-gray-400 cursor-not-allowed"
+          }`}
         >
           {t("Reset")}
         </button>
+
         <motion.button
           type="button"
           onClick={() => {
-            console.log("Sending to backend:", localFilters);
+            syncFilterLocation(localFilters.location);
             onApply(localFilters);
           }}
           animate={
@@ -211,19 +237,18 @@ export default function MastersFilter({
               ? { repeat: Infinity, duration: 1.5 }
               : { duration: 0 }
           }
-          className={`px-8 py-2 text-sm font-extrabold rounded-xl transition-all shadow-lg
-    ${
-      isChangedFromApplied
-        ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-200"
-        : "bg-gray-300 text-gray-500 cursor-not-allowed"
-    }
-  `}
+          className={`px-8 py-2 text-sm font-extrabold rounded-xl transition-all shadow-lg ${
+            isChangedFromApplied
+              ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-200 cursor-pointer"
+              : "bg-gray-300 text-gray-500 cursor-not-allowed"
+          }`}
           disabled={!isChangedFromApplied}
         >
           {t("apply filter")}
         </motion.button>
+
         <div
-          className="p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 transition-colors"
+          className="p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 rounded-xl transition-colors"
           onClick={() => setIsOpen(!isOpen)}
         >
           <motion.div
@@ -232,13 +257,6 @@ export default function MastersFilter({
           >
             <ChevronDown size={20} />
           </motion.div>
-
-          {/* Маленька підказка, якщо фільтр згорнутий, а зміни є */}
-          {/* {!isOpen && isDirty && (
-            <span className="text-xs bg-blue-100 text-blue-600 px-2 py-1 rounded-full">
-              {t("active_filters_hint")}
-            </span>
-          )} */}
         </div>
       </div>
     </div>

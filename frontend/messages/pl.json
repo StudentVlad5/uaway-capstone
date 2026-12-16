@@ -236,6 +236,20 @@
     "Delete": "Usuń"
   },
   "specialists": {
+    "km_from_you": "~{distance} km od Ciebie",
+    "watchlist_add": "+ Zapisz",
+    "watchlist_saved": "✓ Zapisano",
+    "languages_label": "Języki",
+    "available": "Dostępny",
+    "from": "od",
+    "hour_short": "godz.",
+    "km_short": "km",
+    "save_specialist": "Zapisz specjalistę",
+    "remove_bookmark": "Usuń z zapisanych",
+    "portfolio_count": "{count} prac w portfolio",
+    "services_count": "{count} usług w cenniku",
+    "recently_viewed": "Ostatnio przeglądane",
+    "sort_recommended": "Polecane",
     "Academic Background": "Tło akademickie",
     "Price per hour": "Cena za godzinę, od",
     "Please log in": "Proszę się zalogować",
@@ -726,5 +740,11 @@
     "error_price_required": "Podaj poprawną cenę",
     "error_location_required": "Wybierz adres z listy, aby określić współrzędne",
     "error_save_server": "Błąd zapisu produktu na serwerze"
+  },
+  "favorite": {
+    "added": "Dodano do listy",
+    "removed": "Usunięto z listy",
+    "error": "Nie udało się zaktualizować listy",
+    "loginRequired": "Zaloguj się, aby zapisywać specjalistów"
   }
 }

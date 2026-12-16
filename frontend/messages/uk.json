@@ -234,6 +234,20 @@
     "Delete": "Видалити"
   },
   "specialists": {
+    "km_from_you": "~{distance} км від вас",
+    "watchlist_add": "+ В обране",
+    "watchlist_saved": "✓ В обраному",
+    "languages_label": "Мови",
+    "available": "Доступний",
+    "from": "від",
+    "hour_short": "год",
+    "km_short": "км",
+    "save_specialist": "Зберегти фахівця",
+    "remove_bookmark": "Видалити зі збережених",
+    "portfolio_count": "{count} робіт у портфоліо",
+    "services_count": "{count} послуг у прайсі",
+    "recently_viewed": "Ви нещодавно переглядали",
+    "sort_recommended": "Рекомендовані",
     "Academic Background": "Академічна освіта",
     "Price per hour": "Вартість за годину, від",
     "Please log in": "Будь ласка, зареєструйтеся",
@@ -724,5 +738,11 @@
     "error_price_required": "Вкажіть коректну ціну",
     "error_location_required": "Оберіть адресу зі списку для визначення координат",
     "error_save_server": "Помилка збереження товару на сервері"
+  },
+  "favorite": {
+    "added": "Додано до списку",
+    "removed": "Видалено зі списку",
+    "error": "Не вдалося оновити список",
+    "loginRequired": "Увійдіть, щоб зберігати фахівців"
   }
 }
