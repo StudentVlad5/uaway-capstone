@@ -1,76 +1,141 @@
 "use client";
 
+import { motion } from "framer-motion";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PaginationProps } from "@/helper/types/pagination";
 import { useRouter, useSearchParams } from "next/navigation";
+
+const MAX_VISIBLE_PAGES = 7;
 
 export const Pagination = ({ totalPages, currentPage }: PaginationProps) => {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  if (totalPages <= 1) return null;
+  const safeTotalPages = Number(totalPages) || 0;
+  const safeCurrentPage = Math.min(
+    Math.max(Number(currentPage) || 1, 1),
+    safeTotalPages || 1,
+  );
 
-  const createPageURL = (pageNumber: number | string) => {
+  if (safeTotalPages <= 1) return null;
+
+  const hasHiddenPages = safeTotalPages > MAX_VISIBLE_PAGES;
+
+  const createPageURL = (pageNumber: number) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("page", pageNumber.toString());
+    params.set("page", String(pageNumber));
     return `?${params.toString()}`;
   };
 
   const handlePageChange = (page: number) => {
+    if (page === safeCurrentPage || page < 1 || page > safeTotalPages) return;
     router.push(createPageURL(page));
   };
 
-  // Логіка для відображення номерів сторінок (напр. 1, 2 ... 10)
-  const getVisiblePages = () => {
-    const pages = [];
-    if (totalPages <= 5) {
-      for (let i = 1; i <= totalPages; i++) pages.push(i);
-    } else {
-      if (currentPage <= 3) {
-        pages.push(1, 2, 3, "...", totalPages);
-      } else if (currentPage >= totalPages - 2) {
-        pages.push(1, "...", totalPages - 2, totalPages - 1, totalPages);
-      } else {
-        pages.push(1, "...", currentPage, "...", totalPages);
-      }
+  const getVisiblePages = (): (number | "...")[] => {
+    if (!hasHiddenPages) {
+      return Array.from({ length: safeTotalPages }, (_, i) => i + 1);
     }
-    return pages;
+    if (safeCurrentPage <= 3) {
+      return [1, 2, 3, 4, "...", safeTotalPages];
+    }
+    if (safeCurrentPage >= safeTotalPages - 2) {
+      return [
+        1,
+        "...",
+        safeTotalPages - 3,
+        safeTotalPages - 2,
+        safeTotalPages - 1,
+        safeTotalPages,
+      ];
+    }
+    return [
+      1,
+      "...",
+      safeCurrentPage - 1,
+      safeCurrentPage,
+      safeCurrentPage + 1,
+      "...",
+      safeTotalPages,
+    ];
   };
 
   return (
-    <div className="flex justify-center items-center mt-12 gap-2">
-      <button
-        type="button"
-        disabled={currentPage <= 1}
-        onClick={() => handlePageChange(currentPage - 1)}
-        className="px-3 py-2 border rounded-md disabled:opacity-50 hover:bg-gray-100 transition-colors"
-      >
-        ← Назад
-      </button>
+    <nav
+      aria-label="Pagination"
+      className="mt-12 flex justify-center items-center"
+    >
+      <div className="inline-flex items-center gap-1 p-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)]">
+        {hasHiddenPages && (
+          <motion.button
+            type="button"
+            whileTap={safeCurrentPage > 1 ? { scale: 0.92 } : undefined}
+            disabled={safeCurrentPage <= 1}
+            onClick={() => handlePageChange(safeCurrentPage - 1)}
+            aria-label="Previous page"
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+              safeCurrentPage <= 1
+                ? "text-slate-300 cursor-not-allowed"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+            }`}
+          >
+            <ChevronLeft size={18} />
+          </motion.button>
+        )}
 
-      {getVisiblePages().map((page, index) => (
-        <button
-          type="button"
-          key={index}
-          disabled={page === "..."}
-          onClick={() => typeof page === "number" && handlePageChange(page)}
-          className={`px-4 py-2 border rounded-md transition-colors ${
-            currentPage === page
-              ? "bg-blue-600 text-white border-blue-600"
-              : "hover:bg-gray-100 text-gray-700"
-          } ${page === "..." ? "border-transparent cursor-default" : ""}`}
-        >
-          {page}
-        </button>
-      ))}
+        <div className="flex items-center gap-1 px-0.5">
+          {getVisiblePages().map((page, index) => {
+            if (page === "...") {
+              return (
+                <span
+                  key={`ellipsis-${index}`}
+                  className="w-8 h-9 flex items-center justify-center text-xs font-bold text-slate-400 select-none"
+                >
+                  ...
+                </span>
+              );
+            }
 
-      <button
-        type="button"
-        disabled={currentPage >= totalPages}
-        onClick={() => handlePageChange(currentPage + 1)}
-        className="px-3 py-2 border rounded-md disabled:opacity-50 hover:bg-gray-100 transition-colors"
-      >
-        Вперед →
-      </button>
-    </div>
+            const isActive = safeCurrentPage === page;
+
+            return (
+              <motion.button
+                key={page}
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                onClick={() => handlePageChange(page)}
+                aria-current={isActive ? "page" : undefined}
+                className={`relative w-9 h-9 rounded-xl text-sm tabular-nums transition-all cursor-pointer ${
+                  isActive
+                    ? "bg-blue-600 text-white font-extrabold shadow-md shadow-blue-600/30 ring-2 ring-blue-200"
+                    : "text-slate-600 font-semibold hover:text-blue-600 hover:bg-blue-50/80"
+                }`}
+              >
+                {page}
+              </motion.button>
+            );
+          })}
+        </div>
+
+        {hasHiddenPages && (
+          <motion.button
+            type="button"
+            whileTap={
+              safeCurrentPage < safeTotalPages ? { scale: 0.92 } : undefined
+            }
+            disabled={safeCurrentPage >= safeTotalPages}
+            onClick={() => handlePageChange(safeCurrentPage + 1)}
+            aria-label="Next page"
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+              safeCurrentPage >= safeTotalPages
+                ? "text-slate-300 cursor-not-allowed"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+            }`}
+          >
+            <ChevronRight size={18} />
+          </motion.button>
+        )}
+      </div>
+    </nav>
   );
 };

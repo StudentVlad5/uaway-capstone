@@ -11,7 +11,13 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { LocationInput } from "../UI/LocationAutocomplete/LocationInput";
 import { motion, AnimatePresence } from "framer-motion";
 import LanguageSelect from "../LanguageSelect/LanguageSelect";
-import { ChevronDown } from "lucide-react";
+import {
+  ChevronDown,
+  Search,
+  SlidersHorizontal,
+  RotateCcw,
+  Check,
+} from "lucide-react";
 import { IFilterState, MastersFilterProps } from "@/helper/types/filterSearch";
 import MultiSelect from "../UI/MultiSelect/MultiSelect";
 import { setFilterCoordinates } from "@/lib/Utils/specialistMetrics";
@@ -59,28 +65,26 @@ export default function MastersFilter({
     }
   }, []);
 
-  // Check if any filter differs from default state
-  const isDirty = useMemo(() => {
-    return (
-      localFilters.search !== DEFAULT_STATE.search ||
-      localFilters.categories.length !== 0 ||
-      localFilters.location !== null ||
-      localFilters.radius !== DEFAULT_STATE.radius ||
-      localFilters.languages.length !== 0
-    );
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (localFilters.search.trim()) count += 1;
+    if (localFilters.categories.length > 0) count += 1;
+    if (localFilters.location !== null) count += 1;
+    if (localFilters.radius !== DEFAULT_STATE.radius) count += 1;
+    if (localFilters.languages.length > 0) count += 1;
+    return count;
   }, [localFilters]);
 
-  // Check if local changes differ from currently applied filters
+  const isDirty = activeFiltersCount > 0;
+
   const isChangedFromApplied = useMemo(() => {
     return JSON.stringify(localFilters) !== JSON.stringify(initialFilters);
   }, [localFilters, initialFilters]);
 
-  // Sync applied filter coordinates with external storage (sessionStorage)
   useEffect(() => {
     syncFilterLocation(initialFilters.location);
   }, [initialFilters.location, syncFilterLocation]);
 
-  // Clear temporary filter coordinates when leaving the catalog page
   useEffect(() => {
     return () => {
       setFilterCoordinates(null);
@@ -108,49 +112,93 @@ export default function MastersFilter({
   }, [type]);
 
   return (
-    <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-8 space-y-6">
-      <AnimatePresence>
+    <section className="relative z-20 bg-white rounded-3xl border border-slate-200/90 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] mb-8">
+      {/* Header Bar */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors cursor-pointer ${
+          isOpen ? "rounded-t-3xl" : "rounded-3xl"
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+            <SlidersHorizontal size={16} />
+          </span>
+          <span className="text-sm font-extrabold text-slate-900 tracking-tight">
+            {t.has("filters_title") ? t("filters_title") : t("Search")}
+          </span>
+          {activeFiltersCount > 0 && (
+            <span className="inline-flex items-center justify-center min-w-[1.375rem] h-[1.375rem] px-1.5 rounded-full bg-blue-600 text-white text-[11px] font-bold tabular-nums">
+              {activeFiltersCount}
+            </span>
+          )}
+        </div>
+
+        <motion.div
+          animate={{ rotate: isOpen ? 180 : 0 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          className="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"
+        >
+          <ChevronDown size={18} />
+        </motion.div>
+      </button>
+
+      {/* Collapsible Filter Controls */}
+      <AnimatePresence initial={false}>
         {isOpen && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: "easeInOut" }}
+            initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+            animate={{
+              height: "auto",
+              opacity: 1,
+              transitionEnd: { overflow: "visible" },
+            }}
+            exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+            transition={{ duration: 0.28, ease: "easeInOut" }}
           >
-            <div className="p-6 pt-0 space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <div className="px-5 sm:px-6 pb-6 pt-2 border-t border-slate-100">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end mt-3">
                 {/* 1. Search by name */}
-                <div className="space-y-1">
-                  <label className="text-sm font-bold text-gray-700">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
                     {t("Search")}
                   </label>
-                  <input
-                    placeholder={t("master_name") + "..."}
-                    className="w-full p-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500"
-                    value={localFilters.search}
-                    onChange={(e) =>
-                      setLocalFilters({
-                        ...localFilters,
-                        search: e.target.value,
-                      })
+                  <div className="relative">
+                    <Search
+                      size={15}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                    />
+                    <input
+                      placeholder={t("master_name") + "..."}
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                      value={localFilters.search}
+                      onChange={(e) =>
+                        setLocalFilters({
+                          ...localFilters,
+                          search: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                {/* 2. Categories multi-select */}
+                <div className="space-y-1.5">
+                  <MultiSelect
+                    label={t("Category")}
+                    options={categoryOptions}
+                    selectedIds={localFilters.categories}
+                    placeholder={t("all category")}
+                    showSearch={true}
+                    onChange={(ids) =>
+                      setLocalFilters({ ...localFilters, categories: ids })
                     }
                   />
                 </div>
 
-                {/* 2. Categories multi-select */}
-                <MultiSelect
-                  label={t("Category")}
-                  options={categoryOptions}
-                  selectedIds={localFilters.categories}
-                  placeholder={t("all category")}
-                  showSearch={true}
-                  onChange={(ids) =>
-                    setLocalFilters({ ...localFilters, categories: ids })
-                  }
-                />
-
                 {/* 3. Location autocomplete */}
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <LocationInput
                     label={t("Location")}
                     value={localFilters.location || undefined}
@@ -160,13 +208,13 @@ export default function MastersFilter({
                   />
                 </div>
 
-                {/* 4. Radius */}
-                <div className="space-y-1 bg-gray-50 p-2 rounded-lg border border-gray-200">
-                  <div className="flex justify-between items-center px-1">
-                    <label className="text-xs font-bold text-gray-600">
+                {/* 4. Radius slider */}
+                <div className="space-y-2 bg-slate-50/80 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+                  <div className="flex justify-between items-center">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
                       {t("Radius")}
                     </label>
-                    <span className="text-xs font-bold text-blue-600">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-extrabold tabular-nums">
                       {localFilters.radius} {t("km")}
                     </span>
                   </div>
@@ -176,7 +224,7 @@ export default function MastersFilter({
                     min="5"
                     max="200"
                     step="5"
-                    className="w-full h-1.5 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                    className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
                     value={localFilters.radius}
                     onChange={(e) =>
                       setLocalFilters({
@@ -189,76 +237,74 @@ export default function MastersFilter({
 
                 {/* 5. Languages */}
                 {type !== "products" && (
-                  <LanguageSelect
-                    selectedLanguages={localFilters.languages}
-                    onChange={(langs) =>
-                      setLocalFilters({ ...localFilters, languages: langs })
-                    }
-                  />
+                  <div className="md:col-span-2 lg:col-span-4 pt-1">
+                    <LanguageSelect
+                      selectedLanguages={localFilters.languages}
+                      onChange={(langs) =>
+                        setLocalFilters({ ...localFilters, languages: langs })
+                      }
+                    />
+                  </div>
                 )}
+              </div>
+
+              {/* Action Footer */}
+              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  {isChangedFromApplied && (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-blue-600">
+                      <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                      {t.has("unsaved_changes")
+                        ? t("unsaved_changes")
+                        : t("apply filter")}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalFilters(DEFAULT_STATE);
+                      setFilterCoordinates(null);
+                      onReset();
+                    }}
+                    disabled={!isDirty}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
+                      isDirty
+                        ? "border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/70 cursor-pointer"
+                        : "border-transparent text-slate-300 cursor-not-allowed"
+                    }`}
+                  >
+                    <RotateCcw size={14} />
+                    <span>{t("Reset")}</span>
+                  </button>
+
+                  <motion.button
+                    type="button"
+                    whileTap={
+                      isChangedFromApplied ? { scale: 0.96 } : undefined
+                    }
+                    onClick={() => {
+                      syncFilterLocation(localFilters.location);
+                      onApply(localFilters);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
+                      isChangedFromApplied
+                        ? "bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20 hover:shadow-md hover:shadow-blue-600/30 cursor-pointer"
+                        : "bg-slate-100 text-slate-400 cursor-not-allowed"
+                    }`}
+                    disabled={!isChangedFromApplied}
+                  >
+                    <Check size={15} />
+                    <span>{t("apply filter")}</span>
+                  </motion.button>
+                </div>
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Action buttons */}
-      <div
-        className={`flex gap-3 justify-end pt-2 ${isOpen ? "border-t border-gray-50" : ""}`}
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setLocalFilters(DEFAULT_STATE);
-            setFilterCoordinates(null);
-            onReset();
-          }}
-          disabled={!isDirty}
-          className={`px-5 py-2 text-sm font-semibold transition-colors ${
-            isDirty
-              ? "text-red-500 hover:text-red-700 cursor-pointer"
-              : "text-gray-400 cursor-not-allowed"
-          }`}
-        >
-          {t("Reset")}
-        </button>
-
-        <motion.button
-          type="button"
-          onClick={() => {
-            syncFilterLocation(localFilters.location);
-            onApply(localFilters);
-          }}
-          animate={
-            isChangedFromApplied ? { scale: [1, 1.05, 1] } : { scale: 1 }
-          }
-          transition={
-            isChangedFromApplied
-              ? { repeat: Infinity, duration: 1.5 }
-              : { duration: 0 }
-          }
-          className={`px-8 py-2 text-sm font-extrabold rounded-xl transition-all shadow-lg ${
-            isChangedFromApplied
-              ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-200 cursor-pointer"
-              : "bg-gray-300 text-gray-500 cursor-not-allowed"
-          }`}
-          disabled={!isChangedFromApplied}
-        >
-          {t("apply filter")}
-        </motion.button>
-
-        <div
-          className="p-4 flex justify-between items-center cursor-pointer hover:bg-gray-50 rounded-xl transition-colors"
-          onClick={() => setIsOpen(!isOpen)}
-        >
-          <motion.div
-            animate={{ rotate: isOpen ? 180 : 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <ChevronDown size={20} />
-          </motion.div>
-        </div>
-      </div>
-    </div>
+    </section>
   );
 }
