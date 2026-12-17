@@ -128,7 +128,7 @@ const ActiveEvents = ({
 
               {/* КНОПКА ТЕПЕР ПРИТИСНУТА ДО НИЗУ */}
               <Link
-                href={`${event._id}`}
+                href={`/events/${event._id}`}
                 className="mt-auto flex not-prose w-full py-3 bg-nl-blue text-white rounded-xl font-medium hover:bg-black transition-colors justify-center items-center"
               >
                 {t("More details")}

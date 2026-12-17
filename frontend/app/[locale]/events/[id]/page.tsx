@@ -48,7 +48,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
             ? "nl_NL"
             : locale === "de"
               ? "de_DE"
-              : "en_US",
+              : locale === "pl"
+                ? "pl_PL"
+                : "en_US",
       type: "article",
     },
     alternates: {
@@ -58,6 +60,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
         en: `${SEO_URL}en/events/${id}`,
         nl: `${SEO_URL}nl/events/${id}`,
         de: `${SEO_URL}de/events/${id}`,
+        pl: `${SEO_URL}pl/events/${id}`,
       },
     },
   };

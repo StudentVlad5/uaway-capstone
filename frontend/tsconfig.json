@@ -33,7 +33,7 @@
     "**/*.mts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "components/Header/LanguageSwitcher.jsx",
+    "components/Header/LanguageSwitcher.tsx",
     "helper/api/checkTocken.js"
   ],
   "exclude": ["node_modules"]

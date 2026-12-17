@@ -36,7 +36,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
             ? "nl_NL"
             : locale === "de"
               ? "de_DE"
-              : "uk_UA",
+              : locale === "de"
+                ? "de_PL"
+                : "uk_UA",
       images: [
         {
           url: firstEventImage,
@@ -54,6 +56,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
         en: `${SEO_URL}en/events`,
         nl: `${SEO_URL}nl/events`,
         de: `${SEO_URL}de/events`,
+        pl: `${SEO_URL}pl/events`,
       },
     },
   };
@@ -68,7 +71,8 @@ export default async function EventsPage(props: Props) {
     | "uk"
     | "en"
     | "nl"
-    | "de";
+    | "de"
+    | "pl";
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
