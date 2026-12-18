@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { format } from "date-fns";
@@ -23,6 +23,11 @@ import { Link } from "@/navigation";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 import { getPublicActiveEventsById } from "@/helper/api/getPublicData";
 
+const emptySubscribe = () => () => {};
+const getClientTimeZone = () =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone;
+const getServerTimeZone = () => null;
+
 const SingleEventClient = ({
   initialEvent,
   id,
@@ -31,17 +36,20 @@ const SingleEventClient = ({
   id: string;
 }) => {
   const [event, setEvent] = useState<IActiveEvent>(initialEvent);
-  const [userTimeZone] = useState(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-  );
+
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const locale = useLocale() as "uk" | "en" | "de" | "nl" | "pl";
   const t = useTranslations("events");
 
+  const userTimeZone = useSyncExternalStore(
+    emptySubscribe,
+    getClientTimeZone,
+    getServerTimeZone,
+  );
+
   const eventTimeZone = "Europe/Amsterdam";
 
-  // Amsterdam time vs user local time
   const amsterdamDateTimeStr = `${format(new Date(event.date), "yyyy-MM-dd")}T${event.time}:00`;
   const eventDateUTC = fromZonedTime(amsterdamDateTimeStr, eventTimeZone);
   const amsterdamTimeDisplay = formatInTimeZone(
@@ -49,12 +57,11 @@ const SingleEventClient = ({
     eventTimeZone,
     "HH:mm",
   );
-  const userLocalTime = formatInTimeZone(
-    eventDateUTC,
-    userTimeZone || eventTimeZone,
-    "HH:mm",
-  );
-  const isDifferentTime = amsterdamTimeDisplay !== userLocalTime;
+  const userLocalTime = userTimeZone
+    ? formatInTimeZone(eventDateUTC, userTimeZone, "HH:mm")
+    : amsterdamTimeDisplay;
+  const isDifferentTime =
+    Boolean(userTimeZone) && amsterdamTimeDisplay !== userLocalTime;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });

@@ -16,7 +16,7 @@ router.get(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  getActiveEventById
+  getActiveEventById,
 );
 
 router.post("/", verifyToken, requireRole(["seller", "admin"]), addActiveEvent);
@@ -25,14 +25,14 @@ router.put(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  updateActiveEventById
+  updateActiveEventById,
 );
 
 router.delete(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  deleteActiveEventById
+  deleteActiveEventById,
 );
 
 export default router;

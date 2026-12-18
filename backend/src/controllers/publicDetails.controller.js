@@ -1,5 +1,10 @@
 import Specialist from "../models/specialist.model.js";
 import Testimonial from "../models/testimonial.model.js";
+import { EventSchedule } from "../models/eventSchedule.js";
+import {
+  mergeRealAndVirtualEvents,
+  parseVirtualEventId,
+} from "../helper/scheduleHelpers.js";
 
 export const getPublicSpecialists = async (req, res) => {
   try {
@@ -302,25 +307,45 @@ export const gePublicServices = async (req, res) => {
 
 // ACTIVE EVENTS
 export const gePublicActiveEvents = async (req, res) => {
-  const { page = 1, limit = 10, search = "", filter = "all" } = req.query;
-  const skip = (page - 1) * limit;
+  const {
+    page = 1,
+    limit = 10,
+    search = "",
+    filter = "all",
+    from,
+    to,
+  } = req.query;
+  const pageNum = Math.max(1, Number(page) || 1);
+  const limitNum = Math.max(1, Number(limit) || 10);
+  const skip = (pageNum - 1) * limitNum;
   const now = new Date();
 
   try {
+    // Вікно генерації віртуальних подій: сьогодні -> +12 місяців (можна перекрити через from/to)
+    const defaultStart = new Date(now);
+    defaultStart.setUTCHours(0, 0, 0, 0);
+    const defaultEnd = new Date(defaultStart);
+    defaultEnd.setUTCFullYear(defaultEnd.getUTCFullYear() + 1);
+
+    const rangeStart = from ? new Date(from) : defaultStart;
+    const rangeEnd = to ? new Date(to) : defaultEnd;
+
     let matchQuery = {};
 
-    // 1. Фільтрація за статусом та часом
     if (filter === "active") {
       matchQuery.status = "active";
-      matchQuery.date = { $gte: now };
+      matchQuery.date = { $gte: rangeStart, $lte: rangeEnd };
     } else if (filter === "archived") {
       matchQuery.$or = [{ status: "archived" }, { date: { $lt: now } }];
     }
 
-    const pipeline = [
+    const searchRegex = search ? new RegExp(search, "i") : null;
+
+    // 1. Реальні матеріалізовані події з MongoDB
+    const realEvents = await ActiveEvents.aggregate([
       {
         $lookup: {
-          from: "events", // назва колекції в БД
+          from: "events",
           localField: "eventId",
           foreignField: "_id",
           as: "parentEvent",
@@ -330,7 +355,6 @@ export const gePublicActiveEvents = async (req, res) => {
       {
         $match: {
           ...matchQuery,
-          // 2. Пошук по всіх мовах одночасно (Title та Description)
           $or: [
             { "parentEvent.title.uk": { $regex: search, $options: "i" } },
             { "parentEvent.title.en": { $regex: search, $options: "i" } },
@@ -344,42 +368,108 @@ export const gePublicActiveEvents = async (req, res) => {
         },
       },
       {
-        // 3. Передаємо повні об'єкти перекладів та масиви зображень
         $project: {
           _id: 1,
+          eventId: 1,
+          scheduleId: 1,
+          dateKey: 1,
           date: 1,
           time: 1,
           price: 1,
+          location: 1,
           status: 1,
-          "parentEvent.title": 1, // Передасть { uk, en, de, nl }
-          "parentEvent.description": 1, // Передасть { uk, en, de, nl }
-          "parentEvent.images": 1, // Передає масив рядків
+          "parentEvent.title": 1,
+          "parentEvent.description": 1,
+          "parentEvent.images": 1,
           "parentEvent.category": 1,
           "parentEvent.duration": 1,
         },
       },
-      { $sort: { date: 1 } },
-      { $skip: Number(skip) },
-      { $limit: Number(limit) },
-    ];
-
-    const data = await ActiveEvents.aggregate(pipeline);
-
-    const totalCountResult = await ActiveEvents.aggregate([
-      ...pipeline.slice(0, 3),
-      { $count: "count" },
     ]);
 
-    const total = totalCountResult[0]?.count || 0;
+    let merged = realEvents;
+
+    // 2. Зливаємо віртуальні дати з EventSchedule для "active" та "all"
+    if (filter !== "archived") {
+      const schedules = await EventSchedule.find({
+        isActive: true,
+        startDate: { $lte: rangeEnd },
+        $or: [{ endDate: null }, { endDate: { $gte: rangeStart } }],
+      })
+        .populate("eventId")
+        .lean();
+
+      const matchingSchedules = schedules
+        .filter((s) => {
+          if (!s.eventId) return false;
+          if (!searchRegex) return true;
+          const ev = s.eventId;
+          return [
+            ev.title?.uk,
+            ev.title?.en,
+            ev.title?.de,
+            ev.title?.nl,
+            ev.description?.uk,
+            ev.description?.en,
+            ev.description?.de,
+            ev.description?.nl,
+          ].some((text) => searchRegex.test(text || ""));
+        })
+        .map((s) => ({
+          ...s,
+          parentEvent: s.eventId,
+          eventId: s.eventId._id,
+        }));
+
+      merged = mergeRealAndVirtualEvents(
+        realEvents,
+        matchingSchedules,
+        rangeStart,
+        rangeEnd,
+      );
+
+      // Зберігаємо потрібні поля parentEvent для віртуальних подій
+      const scheduleMap = new Map(
+        matchingSchedules.map((s) => [
+          String(s._id),
+          {
+            title: s.parentEvent.title,
+            description: s.parentEvent.description,
+            images: s.parentEvent.images,
+            category: s.parentEvent.category,
+            duration: s.parentEvent.duration,
+          },
+        ]),
+      );
+
+      merged = merged.map((item) =>
+        item.isVirtual
+          ? {
+              ...item,
+              parentEvent: scheduleMap.get(String(item.scheduleId)) || null,
+            }
+          : item,
+      );
+    }
+
+    // 3. Сортуємо за датою та часом
+    merged.sort((a, b) => {
+      const diff = new Date(a.date).getTime() - new Date(b.date).getTime();
+      if (diff !== 0) return diff;
+      return String(a.time || "").localeCompare(String(b.time || ""));
+    });
+
+    const total = merged.length;
+    const data = merged.slice(skip, skip + limitNum);
 
     res.json({
       success: true,
       data,
       pagination: {
         total,
-        page: Number(page),
-        limit: Number(limit),
-        totalPages: Math.ceil(total / limit),
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(total / limitNum),
       },
     });
   } catch (error) {
@@ -396,7 +486,73 @@ export const getPublicActiveEventById = async (req, res) => {
   const { id } = req.params;
 
   try {
-    // Перевірка чи є ID валідним ObjectId перед запитом
+    // 1. Обробка віртуального ID: virtual_<scheduleId>_<YYYY-MM-DD>
+    const virtualParts = parseVirtualEventId(id);
+    if (virtualParts) {
+      const { scheduleId, dateKey } = virtualParts;
+
+      if (!mongoose.Types.ObjectId.isValid(scheduleId)) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid schedule ID" });
+      }
+
+      // Якщо цю дату вже матеріалізовано в БД — повертаємо реальний документ
+      const existing = await ActiveEvents.findOne({ scheduleId, dateKey })
+        .populate("eventId")
+        .lean();
+
+      if (existing) {
+        return res.json({
+          success: true,
+          data: {
+            ...existing,
+            vacancies: (existing.seats || 0) - (existing.booking || 0),
+            parentEvent: existing.eventId,
+          },
+        });
+      }
+
+      const schedule = await EventSchedule.findById(scheduleId)
+        .populate("eventId")
+        .populate("specialist", "name specialty imageUrl rating description")
+        .lean();
+
+      if (!schedule || !schedule.isActive) {
+        return res
+          .status(404)
+          .json({ success: false, message: "Event not found" });
+      }
+
+      if ((schedule.excludedDates || []).includes(dateKey)) {
+        return res
+          .status(404)
+          .json({ success: false, message: "Event date is cancelled" });
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          _id: id,
+          isVirtual: true,
+          scheduleId: schedule._id,
+          dateKey,
+          date: new Date(`${dateKey}T00:00:00.000Z`),
+          time: schedule.time,
+          price: schedule.price,
+          seats: schedule.seats,
+          booking: 0,
+          vacancies: schedule.seats,
+          location: schedule.location,
+          type: schedule.type,
+          status: "active",
+          parentEvent: schedule.eventId || null,
+          specialist: schedule.specialist || null,
+        },
+      });
+    }
+
+    // 2. Звичайний MongoDB ObjectId
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res
         .status(400)

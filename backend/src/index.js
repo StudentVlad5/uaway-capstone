@@ -22,6 +22,7 @@ import siteMapRouter from "./routes/sitemap.routes.js";
 import verificationRouter from "./routes/verification.routes.js";
 import serviceRequestRoutes from "./routes/serviceRequest.routes.js";
 import statsRouter from "./routes/stats.routes.js";
+import eventScheduleRoutes from "./routes/eventSchedule.routes.js";
 
 import "./helper/cron.js";
 
@@ -58,6 +59,7 @@ app.use("/api/users", usersRouter);
 
 app.use("/api/events", eventsRouter);
 app.use("/api/active-events", activeEventsRouter);
+app.use("/api/event-schedules", eventScheduleRoutes);
 app.use("/api/orders", ordersRouter);
 app.use("/api/testimonials", testimonialsRouter);
 app.use("/api/role-requests", roleRequestRouter);

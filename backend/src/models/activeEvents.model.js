@@ -4,9 +4,8 @@ const { Schema, model } = mongoose;
 const ActiveEventsSchema = new Schema(
   {
     eventId: { type: Schema.Types.ObjectId, ref: "Event", required: true },
-    // Зберігаємо як ISO Date (UTC)
     date: { type: Date, required: [true, "Event date is required"] },
-    time: { type: String, required: true }, // Наприклад "18:30"
+    time: { type: String, required: true }, // "18:30"
     price: { type: Number, required: true, min: 0 },
     seats: { type: Number, required: true, min: 1 },
     booking: {
@@ -40,13 +39,36 @@ const ActiveEventsSchema = new Schema(
       enum: ["online", "location"],
       default: "online",
     },
+    scheduleId: {
+      type: Schema.Types.ObjectId,
+      ref: "EventSchedule",
+      default: null,
+      index: true,
+    },
+    // Normalized local date key ("YYYY-MM-DD") used to match virtual schedule instances
+    dateKey: {
+      type: String,
+      default: null,
+      trim: true,
+    },
   },
-  { timestamps: true, versionKey: false }
+  { timestamps: true, versionKey: false },
 );
 
-// Middleware: автоматично переводимо в архів, якщо дата минула
-ActiveEventsSchema.pre("find", function () {
-  // Цей код спрацьовує при кожному пошуку (опціонально)
-});
+// Prevent duplicate materialized instances for the same schedule and date.
+// partialFilterExpression ensures standalone events (scheduleId: null) are ignored.
+ActiveEventsSchema.index(
+  { scheduleId: 1, dateKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      scheduleId: { $type: "objectId" },
+      dateKey: { $type: "string" },
+    },
+  },
+);
+
+// Speed up active/archived queries and future empty-instance cleanup jobs
+ActiveEventsSchema.index({ date: 1, booking: 1 });
 
 export const ActiveEvents = model("ActiveEvent", ActiveEventsSchema);
