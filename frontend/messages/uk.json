@@ -420,6 +420,9 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "search_placeholder": "Пошук курсу або події...",
+    "all_categories": "Усі спеціальності",
+    "reset_filters": "Скинути фільтри",
     "Your local time": "Ваш місцевий час",
     "metadata_title": "Події та Воркшопи в Європі",
     "metadata_description": "Розклад культурних та освітніх подій для українців у Європі. Бронюйте квитки онлайн.",

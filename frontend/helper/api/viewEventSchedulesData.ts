@@ -23,6 +23,7 @@ export interface IEventSchedule {
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;
+  languages?: string[];
 }
 
 export interface EventSchedulePayload {

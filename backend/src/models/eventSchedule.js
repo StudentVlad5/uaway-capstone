@@ -60,6 +60,10 @@ const eventScheduleSchema = new mongoose.Schema(
       city: { type: String, default: "" },
       address: { type: String, default: "" },
     },
+    languages: {
+      type: [String],
+      default: ["en"],
+    },
     excludedDates: {
       type: [String],
       default: [],

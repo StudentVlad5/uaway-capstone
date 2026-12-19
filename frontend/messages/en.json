@@ -420,6 +420,9 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "search_placeholder": "Search course or event...",
+    "all_categories": "All specialties",
+    "reset_filters": "Reset filters",
     "Your local time": "Your local time",
     "metadata_title": "Events & Workshops in Europe",
     "metadata_description": "Schedule of cultural and educational events for Ukrainians in Europe. Book your tickets online.",

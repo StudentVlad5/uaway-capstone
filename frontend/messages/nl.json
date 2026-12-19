@@ -420,6 +420,9 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "search_placeholder": "Zoek cursus of evenement...",
+    "all_categories": "Alle specialiteiten",
+    "reset_filters": "Filters resetten",
     "Your local time": "Uw lokale tijd",
     "metadata_title": "Evenementen & Workshops in Europa",
     "metadata_description": "Programma van culturele en educatieve evenementen voor Oekraïners in Europa. Boek uw tickets online.",

@@ -12,16 +12,16 @@ const router = express.Router();
 
 router.get(
   "/",
-  verifyToken,
-  requireRole(["seller", "admin"]),
-  getAllCategories
+  // verifyToken,
+  // requireRole(["seller", "admin"]),
+  getAllCategories,
 );
 
 router.get(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  getCategoriesById
+  getCategoriesById,
 );
 
 router.post("/", verifyToken, requireRole(["seller", "admin"]), addCategory);
@@ -30,14 +30,14 @@ router.put(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  updateCategoryById
+  updateCategoryById,
 );
 
 router.delete(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  deleteCategoryById
+  deleteCategoryById,
 );
 
 export default router;

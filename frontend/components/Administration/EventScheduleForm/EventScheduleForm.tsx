@@ -15,6 +15,7 @@ import {
 type DayCode = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
 
 const DAY_CODES: DayCode[] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+const BASE_EVENT_LANGUAGES = ["uk", "en", "nl", "de", "pl"] as const;
 
 /**
  * Extract weekday codes from an existing RRULE string (e.g. "FREQ=WEEKLY;BYDAY=MO,WE,FR").
@@ -83,6 +84,10 @@ export function EventScheduleForm({
   );
   const [city, setCity] = useState(schedule?.location?.city || "");
   const [address, setAddress] = useState(schedule?.location?.address || "");
+  const [languages, setLanguages] = useState<string[]>(
+    schedule?.languages?.length ? schedule.languages : ["en"],
+  );
+  const [customLang, setCustomLang] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,6 +107,24 @@ export function EventScheduleForm({
         (a, b) => DAY_CODES.indexOf(a) - DAY_CODES.indexOf(b),
       );
     });
+  };
+
+  const toggleLanguage = (code: string) => {
+    setLanguages((prev) => {
+      const next = prev.includes(code)
+        ? prev.filter((item) => item !== code)
+        : [...prev, code];
+      return next.length > 0 ? next : ["en"];
+    });
+  };
+
+  const addCustomLanguage = () => {
+    const normalized = customLang.trim().toLowerCase();
+    if (!normalized) return;
+    if (!languages.includes(normalized)) {
+      setLanguages((prev) => [...prev, normalized]);
+    }
+    setCustomLang("");
   };
 
   const getEventLabel = (ev: IEvent) => {
@@ -140,6 +163,7 @@ export function EventScheduleForm({
       price: Number(price),
       seats: Number(seats),
       type,
+      languages,
       location: {
         city: type === "online" ? "Online" : city.trim(),
         address: type === "online" ? "" : address.trim(),
@@ -416,6 +440,58 @@ export function EventScheduleForm({
             />
           </div>
         )}
+      </div>
+
+      {/* Event Languages */}
+      <div className="space-y-2">
+        <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+          Languages
+        </label>
+
+        <div className="flex flex-wrap gap-2">
+          {Array.from(new Set([...BASE_EVENT_LANGUAGES, ...languages])).map(
+            (code) => {
+              const selected = languages.includes(code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => toggleLanguage(code)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase border transition cursor-pointer ${
+                    selected
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-400"
+                  }`}
+                >
+                  {code}
+                </button>
+              );
+            },
+          )}
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={customLang}
+            onChange={(e) => setCustomLang(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCustomLanguage();
+              }
+            }}
+            placeholder="Custom language (e.g. fr, es)"
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 outline-none focus:border-blue-500"
+          />
+          <button
+            type="button"
+            onClick={addCustomLanguage}
+            className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+          >
+            + Add
+          </button>
+        </div>
       </div>
 
       {/* Actions */}

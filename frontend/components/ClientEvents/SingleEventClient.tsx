@@ -15,6 +15,7 @@ import {
   Globe,
   Images,
   AlertCircle,
+  Languages,
 } from "lucide-react";
 
 import { IActiveEvent } from "@/helper/types/activeEvent";
@@ -106,6 +107,7 @@ const SingleEventClient = ({
     date,
     type,
     location,
+    languages,
   } = event;
 
   const isSoldOut = vacancies <= 0;
@@ -114,6 +116,14 @@ const SingleEventClient = ({
   const eventDescription =
     parentEvent.description[locale] || parentEvent.description.en;
   const images = parentEvent.images || [];
+  const eventLanguages =
+    Array.isArray(languages) && languages.length > 0
+      ? languages
+          .filter(
+            (l): l is string => typeof l === "string" && l.trim().length > 0,
+          )
+          .map((l) => l.trim().toUpperCase())
+      : ["EN"];
 
   return (
     <section className="min-h-screen bg-slate-50/70">
@@ -176,6 +186,10 @@ const SingleEventClient = ({
                   />
                   <span>
                     {isSoldOut ? t("No seats") : `${vacancies} ${t("tickets")}`}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200/80 text-[11px] font-bold uppercase tracking-wider">
+                    <Languages size={12} className="shrink-0" />
+                    <span>{eventLanguages.join(", ")}</span>
                   </span>
                 </span>
               </div>
@@ -381,7 +395,29 @@ const SingleEventClient = ({
                     </p>
                   </div>
                 </div>
-
+                {/* Event Language */}
+                <div className="flex items-start gap-3.5">
+                  <span className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center shrink-0">
+                    <Languages size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      {t.has("languages_label")
+                        ? t("languages_label")
+                        : "Language"}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {eventLanguages.map((lang) => (
+                        <span
+                          key={lang}
+                          className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[11px] font-extrabold uppercase tracking-wider"
+                        >
+                          {lang}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
                 {/* Free Places */}
                 <div className="flex items-start gap-3.5">
                   <span

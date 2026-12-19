@@ -45,6 +45,10 @@ const ActiveEventsSchema = new Schema(
       default: null,
       index: true,
     },
+    languages: {
+      type: [String],
+      default: ["en"],
+    },
     // Normalized local date key ("YYYY-MM-DD") used to match virtual schedule instances
     dateKey: {
       type: String,

@@ -1,13 +1,14 @@
-// Інтерфейс для перекладних рядків (на основі вашої translatableStringSchema)
+// Interface for translatable strings (matches translatableStringSchema)
 export interface ITranslatableString {
   uk: string;
   nl: string;
   de: string;
   en: string;
+  pl: string;
   [key: string]: string;
 }
 
-// Основний інтерфейс івенту
+// Main active event interface
 export interface IActiveEvent {
   _id: string;
   eventId: string;
@@ -23,6 +24,7 @@ export interface IActiveEvent {
     address?: string;
   };
   vacancies: number;
+  languages?: string[];
   specialist?: {
     imageUrl: string;
     name: ITranslatableString;
@@ -36,7 +38,10 @@ export interface IActiveEvent {
     description: ITranslatableString;
     images: string[];
     duration: string;
-    category: ITranslatableString;
+    category:
+      | string
+      | { _id?: string; title?: ITranslatableString }
+      | ITranslatableString;
     article_event: string;
   };
 }

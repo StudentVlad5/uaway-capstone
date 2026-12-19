@@ -6,6 +6,7 @@ import {
   parseVirtualEventId,
   toDateKey,
 } from "../helper/scheduleHelpers.js";
+import { normalizeLanguages } from "../helper/normalizeLanguages.js";
 
 /**
  * GET /active-events
@@ -220,7 +221,11 @@ export const getActiveEventById = async (req, res) => {
  */
 export const addActiveEvent = async (req, res) => {
   try {
-    const payload = { ...req.body };
+    const payload = {
+      ...req.body,
+      languages: normalizeLanguages(req.body.languages),
+    };
+
     if (payload.scheduleId && payload.date && !payload.dateKey) {
       payload.dateKey = toDateKey(payload.date);
     }
@@ -239,8 +244,14 @@ export const addActiveEvent = async (req, res) => {
 export const updateActiveEventById = async (req, res) => {
   try {
     const { id } = req.params;
+    const payload = { ...req.body };
 
-    const updated = await ActiveEvents.findByIdAndUpdate(id, req.body, {
+    // Only overwrite languages if the field was actually sent in the request
+    if (payload.languages !== undefined) {
+      payload.languages = normalizeLanguages(payload.languages);
+    }
+
+    const updated = await ActiveEvents.findByIdAndUpdate(id, payload, {
       new: true,
       runValidators: true,
     });

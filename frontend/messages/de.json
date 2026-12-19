@@ -420,6 +420,9 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "search_placeholder": "Kurs oder Veranstaltung suchen...",
+    "all_categories": "Alle Fachbereiche",
+    "reset_filters": "Filter zurücksetzen",
     "Your local time": "Ihre Ortszeit",
     "metadata_title": "Veranstaltungen & Workshops in Europa",
     "metadata_description": "Zeitplan für kulturelle und pädagogische Veranstaltungen für Ukrainer in Europa. Tickets online buchen.",

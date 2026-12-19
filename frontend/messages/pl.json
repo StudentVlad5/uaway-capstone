@@ -422,6 +422,9 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "search_placeholder": "Szukaj kursu lub wydarzenia...",
+    "all_categories": "Wszystkie specjalizacje",
+    "reset_filters": "Resetuj filtry",
     "Your local time": "Twój czas lokalny",
     "metadata_title": "Wydarzenia i warsztaty w Europie",
     "metadata_description": "Harmonogram wydarzeń kulturalnych i edukacyjnych dla Ukraińców w Europie. Rezerwuj bilety online.",

@@ -23,7 +23,9 @@ interface ActiveEventFormState {
   };
   status: "active" | "archived";
   type: "location" | "online";
+  languages: string[];
 }
+const BASE_EVENT_LANGUAGES = ["uk", "en", "nl", "de", "pl"] as const;
 
 export const ActiveEventForm = ({
   baseEvents,
@@ -61,6 +63,9 @@ export const ActiveEventForm = ({
       },
       status: activeEvent?.status || "active",
       type: activeEvent?.type || "online",
+      languages: activeEvent?.languages?.length
+        ? activeEvent.languages
+        : ["en"],
     };
 
     if (typeof window !== "undefined") {
@@ -84,6 +89,30 @@ export const ActiveEventForm = ({
 
     return baseForm;
   });
+  const [languages, setLanguages] = useState<string[]>(
+    activeEvent?.languages?.length ? activeEvent.languages : ["en"],
+  );
+  const [customLang, setCustomLang] = useState("");
+
+  const toggleLanguage = (code: string) => {
+    setForm((prev) => {
+      const next = prev.languages.includes(code)
+        ? prev.languages.filter((item) => item !== code)
+        : [...prev.languages, code];
+      return { ...prev, languages: next.length > 0 ? next : ["en"] };
+    });
+  };
+
+  const addCustomLanguage = () => {
+    const normalized = customLang.trim().toLowerCase();
+    if (!normalized) return;
+    setForm((prev) =>
+      prev.languages.includes(normalized)
+        ? prev
+        : { ...prev, languages: [...prev.languages, normalized] },
+    );
+    setCustomLang("");
+  };
 
   // Detect if draft was restored on mount
   useEffect(() => {
@@ -154,7 +183,12 @@ export const ActiveEventForm = ({
 
     setIsLoading(true);
     try {
-      await saveActiveEvent(token, activeEvent?._id, form, t("saved_success"));
+      await saveActiveEvent(
+        token,
+        activeEvent?._id,
+        { ...form, languages },
+        t("saved_success"),
+      );
       clearDraft();
       onSaved();
     } catch (err) {
@@ -375,6 +409,56 @@ export const ActiveEventForm = ({
           {errors.global}
         </p>
       )}
+      <div className="space-y-2">
+        <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+          Languages
+        </label>
+
+        <div className="flex flex-wrap gap-2">
+          {Array.from(new Set([...BASE_EVENT_LANGUAGES, ...languages])).map(
+            (code) => {
+              const selected = languages.includes(code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => toggleLanguage(code)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase border transition cursor-pointer ${
+                    selected
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-400"
+                  }`}
+                >
+                  {code}
+                </button>
+              );
+            },
+          )}
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={customLang}
+            onChange={(e) => setCustomLang(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCustomLanguage();
+              }
+            }}
+            placeholder="Custom language (e.g. fr, es)"
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 outline-none focus:border-blue-500"
+          />
+          <button
+            type="button"
+            onClick={addCustomLanguage}
+            className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+          >
+            + Add
+          </button>
+        </div>
+      </div>
 
       {/* Action Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
