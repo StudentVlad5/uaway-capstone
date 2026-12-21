@@ -5,6 +5,7 @@ import {
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
+import { ArrowUpRight } from "lucide-react";
 import { MarketplaceCard } from "./MarketplaceCard";
 import { MarketplaceCardSkeleton } from "./MarketplaceCardSkeleton";
 import { Link } from "@/navigation";
@@ -33,7 +34,6 @@ export const MarketplaceSection: React.FC = () => {
           getPublicServicesWithLimits(10),
         ]);
 
-        /* PRODUCTS */
         if (Array.isArray(resProducts?.data)) {
           const mappedProducts: IMarketItem[] = resProducts.data.map(
             (p: ProductApi) => ({
@@ -48,7 +48,6 @@ export const MarketplaceSection: React.FC = () => {
           setProducts(mappedProducts);
         }
 
-        /* SERVICES */
         if (Array.isArray(resServices?.data)) {
           const mappedServices: IMarketItem[] = resServices.data.map(
             (s: ServiceApi) => ({
@@ -77,38 +76,39 @@ export const MarketplaceSection: React.FC = () => {
   const currentItems = activeTab === "products" ? products : services;
 
   return (
-    <section id="market" className="py-16 md:py-24 bg-white">
-      <div className="container mx-auto px-4">
-        <h2 className="text-3xl md:text-4xl font-bold text-center mb-6">
-          {t("Market: Made by Ukrainians")}
-        </h2>
+    <section id="market" className="py-16 md:py-20 bg-slate-50/70">
+      <div className="container mx-auto px-4 max-w-7xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 mb-10">
+          <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
+            {t("Market: Made by Ukrainians")}
+          </h2>
 
-        {/* Tabs */}
-        <div className="flex justify-center mb-10 border-b">
-          {(["products", "services"] as const).map((tab) => (
-            <button
-              type="button"
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`py-3 px-6 font-semibold cursor-pointer transition-colors ${
-                activeTab === tab
-                  ? "border-b-2 border-blue-600 text-blue-600"
-                  : "text-gray-500 hover:text-gray-800"
-              }`}
-            >
-              {tab === "products" ? t("products") : t("service")}
-            </button>
-          ))}
+          {/* Pill Tab Switcher (matching ActiveEvents day/week/month) */}
+          <div className="inline-flex w-fit p-1 bg-slate-200/70 rounded-xl">
+            {(["products", "services"] as const).map((tab) => (
+              <button
+                type="button"
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`px-5 py-2 text-sm font-bold rounded-lg transition-all cursor-pointer ${
+                  activeTab === tab
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab === "products" ? t("products") : t("service")}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Grid */}
         <motion.div
           key={`${activeTab}-${isLoading}`}
           layout
           variants={container}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6"
+          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5"
         >
           {isLoading
             ? Array.from({ length: 10 }).map((_, i) => (
@@ -123,13 +123,15 @@ export const MarketplaceSection: React.FC = () => {
               ))}
         </motion.div>
 
-        {/* CTA */}
-        <div className="text-center mt-12">
+        <div className="text-center mt-10">
           <Link
             href={activeTab === "products" ? "/products" : "/masters"}
-            className="bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 transition"
+            className="inline-flex items-center justify-center gap-2 bg-blue-600 text-white font-bold text-sm py-3.5 px-8 rounded-xl hover:bg-blue-700 shadow-sm shadow-blue-600/20 hover:shadow-md hover:shadow-blue-600/30 transition-all duration-200 active:scale-[0.98]"
           >
-            {activeTab === "products" ? t("all_goods") : t("all_services")}
+            <span>
+              {activeTab === "products" ? t("all_goods") : t("all_services")}
+            </span>
+            <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>

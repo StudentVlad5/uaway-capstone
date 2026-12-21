@@ -97,7 +97,9 @@ export default function SingleMasterClient({
   }, [master._id]);
 
   const ratingValue = Number(master.rating || 0).toFixed(1);
-  const reviewsCount = master.reviewsCount ?? reviews.length;
+  const totalRatingsCount = master.reviewsCount ?? reviews.length;
+  const writtenReviewsCount = reviews.length;
+  const hasRatingsWithoutText = totalRatingsCount > writtenReviewsCount;
   const completedOrders = master.performanceMetrics?.completedOrders ?? 0;
   const isAvailable =
     (master.availability?.status || "available") === "available";
@@ -239,7 +241,7 @@ export default function SingleMasterClient({
                     {ratingValue}
                   </span>
                   <span className="text-sm text-slate-500 font-semibold">
-                    ({reviewsCount})
+                    ({totalRatingsCount})
                   </span>
                 </div>
 
@@ -382,17 +384,25 @@ export default function SingleMasterClient({
 
             {/* CLIENT REVIEWS SECTION */}
             <div className="mt-12 pt-8 border-t border-slate-200 space-y-6">
-              <div className="flex items-center justify-between">
-                <h4 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-3">
-                  <MessageSquareQuote size={28} className="text-ua-blue" />
-                  <span>Reviews ({reviewsCount})</span>
-                </h4>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-3">
+                    <MessageSquareQuote size={28} className="text-ua-blue" />
+                    <span>Reviews ({writtenReviewsCount})</span>
+                  </h4>
+                  {hasRatingsWithoutText && (
+                    <p className="text-xs font-semibold text-slate-500 mt-1">
+                      Based on {totalRatingsCount} total ratings ·{" "}
+                      {writtenReviewsCount} with written feedback
+                    </p>
+                  )}
+                </div>
+
                 <div className="flex items-center gap-1.5 text-amber-500 font-black text-xl">
                   <Star size={22} className="fill-amber-500" />
                   <span>{ratingValue} / 5.0</span>
                 </div>
               </div>
-
               {reviews.length === 0 ? (
                 <div className="bg-slate-50 rounded-3xl p-6 text-slate-500 text-sm font-medium border border-slate-100">
                   No written reviews yet. Be the first to order a service and
