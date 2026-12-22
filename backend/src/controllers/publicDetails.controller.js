@@ -5,6 +5,12 @@ import {
   mergeRealAndVirtualEvents,
   parseVirtualEventId,
 } from "../helper/scheduleHelpers.js";
+import {
+  calculateBayesianScore,
+  calculatePriceScore,
+  calculateCompositeScore,
+  getGlobalMeanRating,
+} from "../helper/rankingService.js";
 
 export const getPublicSpecialists = async (req, res) => {
   try {
@@ -17,6 +23,7 @@ export const getPublicSpecialists = async (req, res) => {
       radius = 50,
       search,
       languages,
+      sort = "recommended", // "recommended" | "rating" | "cheapest"
     } = req.query;
 
     const query = { isActive: true };
@@ -61,20 +68,68 @@ export const getPublicSpecialists = async (req, res) => {
       };
     }
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
-    const specialists = await Specialist.find(query)
-      .sort({ rating: -1 })
-      .skip(skip)
-      .limit(parseInt(limit));
+    const pageNum = Math.max(1, parseInt(page) || 1);
+    const limitNum = Math.max(1, parseInt(limit) || 10);
+    const skip = (pageNum - 1) * limitNum;
 
-    const total = await Specialist.countDocuments(query);
+    const [specialistsRaw, total, globalMean] = await Promise.all([
+      Specialist.find(query).lean(),
+      Specialist.countDocuments(query),
+      getGlobalMeanRating(Specialist),
+    ]);
+
+    // Знаходимо діапазон цін для нормалізації (ігноруючи 0 / не вказано)
+    const prices = specialistsRaw
+      .map((sp) => Number(sp.minOrder) || 0)
+      .filter((p) => p > 0);
+    const minPrice = prices.length ? Math.min(...prices) : 0;
+    const maxPrice = prices.length ? Math.max(...prices) : 0;
+
+    // Розраховуємо метрики для кожного спеціаліста
+    const enriched = specialistsRaw.map((sp) => {
+      const bayesianScore = calculateBayesianScore(
+        sp.rating,
+        sp.reviewsCount,
+        globalMean,
+      );
+      const priceScore = calculatePriceScore(sp.minOrder, minPrice, maxPrice);
+      const rankingScore = calculateCompositeScore({
+        bayesianScore,
+        priceScore,
+      });
+
+      return {
+        ...sp,
+        bayesianScore,
+        priceScore,
+        rankingScore,
+      };
+    });
+
+    // Сортування за обраним режимом
+    enriched.sort((a, b) => {
+      if (sort === "rating") {
+        return b.bayesianScore - a.bayesianScore;
+      }
+      if (sort === "cheapest") {
+        const priceA = Number(a.minOrder) > 0 ? Number(a.minOrder) : Infinity;
+        const priceB = Number(b.minOrder) > 0 ? Number(b.minOrder) : Infinity;
+        if (priceA !== priceB) return priceA - priceB;
+        return b.bayesianScore - a.bayesianScore;
+      }
+      // default: "recommended" (ціна + якість)
+      return b.rankingScore - a.rankingScore;
+    });
+
+    const data = enriched.slice(skip, skip + limitNum);
 
     res.json({
-      data: specialists,
+      data,
+      meta: { sort, globalMean, minPrice, maxPrice },
       pagination: {
         total,
-        page: parseInt(page),
-        totalPages: Math.ceil(total / limit),
+        page: pageNum,
+        totalPages: Math.ceil(total / limitNum),
       },
     });
   } catch (error) {
@@ -438,13 +493,29 @@ export const gePublicActiveEvents = async (req, res) => {
 
       merged = merged.map((item) => {
         if (item.isVirtual) {
+          const parent = scheduleMap.get(String(item.scheduleId)) || null;
           return {
             ...item,
-            parentEvent: scheduleMap.get(String(item.scheduleId)) || null,
+            language: item.language || parent?.language,
+            languages:
+              Array.isArray(item.languages) && item.languages.length > 0
+                ? item.languages
+                : Array.isArray(parent?.languages) &&
+                    parent.languages.length > 0
+                  ? parent.languages
+                  : ["en"],
+            parentEvent: parent,
           };
         }
         return {
           ...item,
+          languages:
+            Array.isArray(item.languages) && item.languages.length > 0
+              ? item.languages
+              : Array.isArray(item.parentEvent?.languages) &&
+                  item.parentEvent.languages.length > 0
+                ? item.parentEvent.languages
+                : ["en"],
           parentEvent: item.parentEvent
             ? {
                 ...item.parentEvent,

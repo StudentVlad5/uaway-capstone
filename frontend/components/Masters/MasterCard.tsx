@@ -63,6 +63,9 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
     city?: string;
     reviewsCount?: number;
     reviews?: unknown[];
+    bayesianScore?: number;
+    priceScore?: number;
+    rankingScore?: number;
     isVerified?: boolean;
     verified?: boolean;
     portfolio?: unknown[];
@@ -79,7 +82,14 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
     extendedMaster.location,
   );
 
-  const ratingValue = Number(master.rating || 0);
+  const ratingValue = Number(
+    extendedMaster.bayesianScore ?? master.rating ?? 0,
+  );
+  const rankingPercent =
+    typeof extendedMaster.rankingScore === "number"
+      ? Math.round(extendedMaster.rankingScore * 100)
+      : null;
+
   const reviewsCount =
     extendedMaster.reviewsCount ??
     (Array.isArray(extendedMaster.reviews)
@@ -210,37 +220,50 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
           )}
         </div>
 
-        {/* 2. Star Rating (Right-aligned below category) */}
-        <div className="mt-2 flex items-center justify-end gap-1">
-          <div
-            className="flex items-center gap-0.5"
-            aria-label={`Rating ${ratingValue.toFixed(1)} out of 5`}
-          >
-            {[1, 2, 3, 4, 5].map((starIndex) => {
-              const isFull = ratingValue >= starIndex - 0.25;
-              const isHalf = !isFull && ratingValue >= starIndex - 0.75;
-
-              return (
-                <Star
-                  key={starIndex}
-                  size={13}
-                  className={
-                    isFull || isHalf
-                      ? "fill-amber-400 text-amber-400"
-                      : "fill-slate-100 text-slate-300"
-                  }
-                />
-              );
-            })}
-          </div>
-          <span className="text-xs font-extrabold text-slate-900 ml-0.5 tabular-nums">
-            {ratingValue > 0 ? ratingValue.toFixed(1) : "5.0"}
-          </span>
-          {typeof reviewsCount === "number" && (
-            <span className="text-[11px] text-slate-400 font-medium tabular-nums">
-              ({reviewsCount})
+        {/* 2. Star Rating & Ranking Score (Right-aligned below category) */}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {rankingPercent !== null ? (
+            <span
+              className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold tabular-nums"
+              title="Composite score: Bayesian rating + price"
+            >
+              Score {rankingPercent}%
             </span>
+          ) : (
+            <span />
           )}
+
+          <div className="flex items-center gap-1">
+            <div
+              className="flex items-center gap-0.5"
+              aria-label={`Rating ${ratingValue.toFixed(1)} out of 5`}
+            >
+              {[1, 2, 3, 4, 5].map((starIndex) => {
+                const isFull = ratingValue >= starIndex - 0.25;
+                const isHalf = !isFull && ratingValue >= starIndex - 0.75;
+
+                return (
+                  <Star
+                    key={starIndex}
+                    size={13}
+                    className={
+                      isFull || isHalf
+                        ? "fill-amber-400 text-amber-400"
+                        : "fill-slate-100 text-slate-300"
+                    }
+                  />
+                );
+              })}
+            </div>
+            <span className="text-xs font-extrabold text-slate-900 ml-0.5 tabular-nums">
+              {ratingValue > 0 ? ratingValue.toFixed(1) : "—"}
+            </span>
+            {typeof reviewsCount === "number" && (
+              <span className="text-[11px] text-slate-400 font-medium tabular-nums">
+                ({reviewsCount})
+              </span>
+            )}
+          </div>
         </div>
 
         {/* 3. Name / Company Title (Lowered between rating and languages) */}

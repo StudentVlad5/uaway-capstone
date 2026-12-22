@@ -4,7 +4,7 @@ import {
   createEventSchedule,
   updateEventSchedule,
   deleteEventSchedule,
-} from "../controllers/eventScheduleController.js";
+} from "../controllers/eventSchedule.controller.js";
 import { requireRole, verifyToken } from "../middlewares/auth.middleware.js";
 
 const router = Router();

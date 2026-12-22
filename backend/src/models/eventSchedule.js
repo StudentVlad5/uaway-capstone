@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { normalizeLanguages } from "../helper/normalizeLanguages.js";
 
 const eventScheduleSchema = new mongoose.Schema(
   {
@@ -63,6 +64,7 @@ const eventScheduleSchema = new mongoose.Schema(
     languages: {
       type: [String],
       default: ["en"],
+      set: normalizeLanguages,
     },
     excludedDates: {
       type: [String],

@@ -8,6 +8,10 @@ import { SearchX, RotateCcw } from "lucide-react";
 import MastersFilter from "@/components/Masters/MastersFilter";
 import MastersGrid from "@/components/Masters/MastersGrid";
 import { MasterCardSkeleton } from "@/components/Masters/MasterCardSkeleton";
+import {
+  SpecialistSortTabs,
+  SpecialistSortOption,
+} from "@/components/Masters/SortTabs";
 import { Pagination } from "@/components/Pagination/Pagination";
 import { getPublicSpecialists } from "@/helper/api/getPublicData";
 import { ISpecialist } from "@/helper/types/specialist";
@@ -34,6 +38,21 @@ export default function MastersList() {
     pagination: { totalPages: 0, currentPage: 1 },
   });
 
+  // Read active sort from URL, default to "recommended"
+  const rawSort = searchParams.get("sort");
+  const currentSort: SpecialistSortOption =
+    rawSort === "rating" || rawSort === "cheapest" ? rawSort : "recommended";
+
+  const handleSortChange = useCallback(
+    (newSort: SpecialistSortOption) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("sort", newSort);
+      params.set("page", "1");
+      router.push(`?${params.toString()}`);
+    },
+    [router, searchParams],
+  );
+
   const handleApply = useCallback(
     (filters: IFilterState) => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(filters));
@@ -56,10 +75,11 @@ export default function MastersList() {
           params.set("radius", filters.radius.toString());
         }
       }
+      params.set("sort", currentSort);
       params.set("page", "1");
       router.push(`?${params.toString()}`);
     },
-    [router],
+    [router, currentSort],
   );
 
   useEffect(() => {
@@ -95,7 +115,10 @@ export default function MastersList() {
     const fetchMasters = async () => {
       try {
         setIsLoading(true);
-        const params = Object.fromEntries(searchParams.entries());
+        const params = {
+          ...Object.fromEntries(searchParams.entries()),
+          sort: currentSort,
+        };
         const response = await getPublicSpecialists(params);
         setData(response);
       } catch (e) {
@@ -106,7 +129,7 @@ export default function MastersList() {
       }
     };
     fetchMasters();
-  }, [searchParams, t]);
+  }, [searchParams, currentSort, t]);
 
   const handleReset = () => {
     localStorage.removeItem(STORAGE_KEY);
@@ -124,13 +147,20 @@ export default function MastersList() {
             }}
           />
 
-          <div className="mb-8">
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
-              {t("Our specialists")}
-            </h1>
-            <p className="mt-2 text-sm sm:text-base text-slate-500 max-w-2xl">
-              {t("Choose a proven master in your field")}
-            </p>
+          <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
+                {t("Our specialists")}
+              </h1>
+              <p className="mt-2 text-sm sm:text-base text-slate-500 max-w-2xl">
+                {t("Choose a proven master in your field")}
+              </p>
+            </div>
+
+            <SpecialistSortTabs
+              value={currentSort}
+              onChange={handleSortChange}
+            />
           </div>
 
           <MastersFilter

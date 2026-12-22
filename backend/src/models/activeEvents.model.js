@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { normalizeLanguages } from "../helper/normalizeLanguages.js";
 const { Schema, model } = mongoose;
 
 const ActiveEventsSchema = new Schema(
@@ -48,6 +49,7 @@ const ActiveEventsSchema = new Schema(
     languages: {
       type: [String],
       default: ["en"],
+      set: normalizeLanguages,
     },
     // Normalized local date key ("YYYY-MM-DD") used to match virtual schedule instances
     dateKey: {
