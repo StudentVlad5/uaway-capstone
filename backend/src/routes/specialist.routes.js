@@ -5,6 +5,7 @@ import {
   getSpecialistById,
   updateSpecialist,
   deleteSpecialist,
+  moderateSpecialist,
 } from "../controllers/specialist.controller.js";
 import { verifyToken, requireRole } from "../middlewares/auth.middleware.js";
 import { uploadSpecialistImages } from "../middlewares/uploadMiddleware.js";
@@ -16,7 +17,7 @@ router.post(
   verifyToken,
   requireRole(["admin", "seller"]),
   uploadSpecialistImages,
-  createSpecialist
+  createSpecialist,
 );
 
 router.get("/", verifyToken, requireRole(["admin", "seller"]), getSpecialists);
@@ -25,7 +26,7 @@ router.get(
   verifyToken,
   requireRole(["admin", "seller"]),
   isSpecialistOwner,
-  getSpecialistById
+  getSpecialistById,
 );
 router.put(
   "/:id",
@@ -33,14 +34,21 @@ router.put(
   requireRole(["admin", "seller"]),
   isSpecialistOwner,
   uploadSpecialistImages,
-  updateSpecialist
+  updateSpecialist,
 );
 router.delete(
   "/:id",
   verifyToken,
   requireRole(["admin", "seller"]),
   isSpecialistOwner,
-  deleteSpecialist
+  deleteSpecialist,
+);
+
+router.patch(
+  "/:id/moderation",
+  verifyToken,
+  requireRole(["admin"]),
+  moderateSpecialist,
 );
 
 export default router;

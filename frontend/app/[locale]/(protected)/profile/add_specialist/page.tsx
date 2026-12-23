@@ -12,7 +12,18 @@ import { Button } from "@/components/UI/Button/Button";
 import { DataTable } from "@/components/UI/DataTable/DataTable";
 import Image from "next/image";
 import Cookies from "js-cookie";
-import { Building2, UserCheck, Plus, Pencil, Trash2 } from "lucide-react";
+import {
+  Building2,
+  UserCheck,
+  Plus,
+  Pencil,
+  Trash2,
+  ShieldAlert,
+  CheckCircle2,
+  Clock,
+  PauseCircle,
+  Ban,
+} from "lucide-react";
 import {
   DataTableColumn,
   DataTableFilterConfig,
@@ -22,6 +33,7 @@ import { ISpecialist } from "@/helper/types/specialist";
 import {
   getSpecialists,
   deleteSpecialist,
+  moderateSpecialist,
 } from "@/helper/api/viewSpecialistData";
 import { SpecialistForm } from "@/components/Administration/SpecialistForm/SpecialistForm";
 import { useRouter } from "@/navigation";
@@ -31,17 +43,53 @@ import type { Lang } from "@/helper/types/common";
 import { ICategory } from "@/helper/types/category";
 import { getServiceCategories } from "@/helper/api/viewServiceCategoriesData";
 
+type ModerationStatus = "pending" | "approved" | "suspended" | "blacklisted";
+
+interface ModerationMeta {
+  checkedBy?: "blacklist" | "ai" | "admin" | "none";
+  aiFlags?: string[];
+  aiReason?: string;
+  checkedAt?: string | null;
+}
+
+type ModeratedSpecialist = ISpecialist & {
+  moderationStatus?: ModerationStatus;
+  moderationMeta?: ModerationMeta;
+  blacklistReason?: string;
+};
+
+const MODERATION_BADGE_STYLES: Record<ModerationStatus, string> = {
+  approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  pending: "bg-amber-50 text-amber-700 border-amber-200",
+  suspended: "bg-orange-50 text-orange-700 border-orange-200",
+  blacklisted: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
 export default function SpecialistsDashboardPage() {
-  const [items, setItems] = useState<ISpecialist[]>([]);
+  const [items, setItems] = useState<ModeratedSpecialist[]>([]);
   const [category, setCategory] = useState<ICategory[]>([]);
   const [isModalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<ISpecialist | null>(null);
+  const [editing, setEditing] = useState<ModeratedSpecialist | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [, setError] = useState("");
+  const [userRole, setUserRole] = useState<string>("");
+
+  // Moderation modal state (admin only)
+  const [moderating, setModerating] = useState<ModeratedSpecialist | null>(
+    null,
+  );
+  const [moderationReason, setModerationReason] = useState("");
+  const [isModerating, setIsModerating] = useState(false);
+  const [moderationFeedback, setModerationFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
   const router = useRouter();
   const token = Cookies.get("accessToken");
   const t = useTranslations("add_specialist");
   const locale = useLocale() as Lang;
+  const isAdmin = userRole === "admin";
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -49,6 +97,7 @@ export default function SpecialistsDashboardPage() {
       if (!token) return;
       try {
         const data = await refreshUserProfile(token);
+        setUserRole(data.role);
         if (data.role !== "seller" && data.role !== "admin") {
           router.push("/profile");
         }
@@ -91,9 +140,47 @@ export default function SpecialistsDashboardPage() {
     setModalOpen(true);
   };
 
-  const openEdit = (item: ISpecialist) => {
+  const openEdit = (item: ModeratedSpecialist) => {
     setEditing(item);
     setModalOpen(true);
+  };
+
+  const openModeration = (item: ModeratedSpecialist) => {
+    setModerating(item);
+    setModerationReason(
+      item.moderationMeta?.aiReason || item.blacklistReason || "",
+    );
+    setModerationFeedback(null);
+  };
+
+  const handleModerate = async (nextStatus: ModerationStatus) => {
+    if (!moderating) return;
+    try {
+      setIsModerating(true);
+      setModerationFeedback(null);
+
+      await moderateSpecialist(
+        Cookies.get("accessToken"),
+        moderating._id,
+        nextStatus,
+        moderationReason,
+        `Статус змінено на "${nextStatus}"`,
+      );
+
+      setModerationFeedback({
+        type: "ok",
+        text: `Статус змінено на "${nextStatus}"`,
+      });
+      await fetchData();
+      setModerating(null);
+    } catch (e: unknown) {
+      setModerationFeedback({
+        type: "err",
+        text: e instanceof Error ? e.message : "Помилка збереження",
+      });
+    } finally {
+      setIsModerating(false);
+    }
   };
 
   const remove = useCallback(
@@ -128,7 +215,7 @@ export default function SpecialistsDashboardPage() {
     [category, locale],
   );
 
-  const columns: DataTableColumn<ISpecialist>[] = useMemo(
+  const columns: DataTableColumn<ModeratedSpecialist>[] = useMemo(
     () => [
       {
         key: "image",
@@ -254,6 +341,40 @@ export default function SpecialistsDashboardPage() {
           </span>
         ),
       },
+      ...(isAdmin
+        ? [
+            {
+              key: "moderation",
+              header: "Moderation",
+              sortValue: (s: ModeratedSpecialist) =>
+                s.moderationStatus || "pending",
+              render: (s: ModeratedSpecialist) => {
+                const status: ModerationStatus =
+                  s.moderationStatus || "pending";
+                const reason =
+                  s.moderationMeta?.aiReason || s.blacklistReason || "";
+
+                return (
+                  <div className="space-y-1 max-w-[180px]">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wide ${MODERATION_BADGE_STYLES[status]}`}
+                    >
+                      {status}
+                    </span>
+                    {reason && (
+                      <p
+                        className="text-[11px] text-slate-500 line-clamp-2 leading-snug"
+                        title={reason}
+                      >
+                        {reason}
+                      </p>
+                    )}
+                  </div>
+                );
+              },
+            },
+          ]
+        : []),
       {
         key: "actions",
         header: t("Actions"),
@@ -261,6 +382,18 @@ export default function SpecialistsDashboardPage() {
         className: "text-center align-middle w-14",
         render: (s) => (
           <div className="inline-flex flex-col items-center justify-center gap-1">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openModeration(s)}
+                disabled={isLoading}
+                title="Moderation"
+                aria-label="Moderation"
+                className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white disabled:opacity-40 transition cursor-pointer"
+              >
+                <ShieldAlert size={14} />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openEdit(s)}
@@ -285,10 +418,10 @@ export default function SpecialistsDashboardPage() {
         ),
       },
     ],
-    [t, locale, getCategoryTitle, isLoading, remove],
+    [t, locale, getCategoryTitle, isLoading, remove, isAdmin],
   );
 
-  const tableFilters: DataTableFilterConfig<ISpecialist>[] = useMemo(
+  const tableFilters: DataTableFilterConfig<ModeratedSpecialist>[] = useMemo(
     () => [
       {
         key: "category",
@@ -321,8 +454,24 @@ export default function SpecialistsDashboardPage() {
         predicate: (row, selected) =>
           selected === "active" ? Boolean(row.isActive) : !row.isActive,
       },
+      ...(isAdmin
+        ? [
+            {
+              key: "moderationStatus",
+              label: "Moderation",
+              options: [
+                { value: "pending", label: "Pending" },
+                { value: "approved", label: "Approved" },
+                { value: "suspended", label: "Suspended" },
+                { value: "blacklisted", label: "Blacklisted" },
+              ],
+              predicate: (row: ModeratedSpecialist, selected: string) =>
+                (row.moderationStatus || "pending") === selected,
+            },
+          ]
+        : []),
     ],
-    [category, locale, t],
+    [category, locale, t, isAdmin],
   );
 
   return (
@@ -361,7 +510,7 @@ export default function SpecialistsDashboardPage() {
         </CardContent>
       </Card>
 
-      {/* MODAL */}
+      {/* CREATE / EDIT MODAL */}
       <Dialog
         open={isModalOpen}
         onOpenChange={setModalOpen}
@@ -389,6 +538,158 @@ export default function SpecialistsDashboardPage() {
               fetchData();
             }}
           />
+        </DialogContent>
+      </Dialog>
+
+      {/* MODERATION MODAL (Admin only) */}
+      <Dialog
+        open={Boolean(moderating)}
+        onOpenChange={(open) => {
+          if (!open) setModerating(null);
+        }}
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader
+            onClose={() => setModerating(null)}
+            closeTitle={t("Close without saving")}
+          >
+            <DialogTitle>
+              Moderation:{" "}
+              {moderating?.name?.[locale] ?? moderating?.name?.uk ?? ""}
+            </DialogTitle>
+          </DialogHeader>
+
+          {moderating && (
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                  <ShieldAlert size={16} className="text-blue-600" />
+                  <span>Поточний статус</span>
+                </div>
+
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-bold border uppercase tracking-wide ${
+                    MODERATION_BADGE_STYLES[
+                      moderating.moderationStatus || "pending"
+                    ]
+                  }`}
+                >
+                  {moderating.moderationStatus || "pending"}
+                </span>
+              </div>
+
+              <div className="text-xs text-slate-600 space-y-1.5 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                <p>
+                  <span className="font-bold text-slate-800">Перевірив:</span>{" "}
+                  <span className="font-mono">
+                    {moderating.moderationMeta?.checkedBy || "none"}
+                  </span>
+                </p>
+
+                {moderating.moderationMeta?.aiFlags &&
+                  moderating.moderationMeta.aiFlags.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="font-bold text-slate-800">
+                        Прапорці:
+                      </span>
+                      {moderating.moderationMeta.aiFlags.map((flag) => (
+                        <span
+                          key={flag}
+                          className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-mono text-[11px] font-bold"
+                        >
+                          {flag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                {(moderating.moderationMeta?.aiReason ||
+                  moderating.blacklistReason) && (
+                  <p className="pt-1">
+                    <span className="font-bold text-slate-800">Причина:</span>{" "}
+                    {moderating.moderationMeta?.aiReason ||
+                      moderating.blacklistReason}
+                  </p>
+                )}
+
+                {moderating.moderationMeta?.checkedAt && (
+                  <p className="text-slate-400 pt-1">
+                    Оновлено:{" "}
+                    {new Date(
+                      moderating.moderationMeta.checkedAt,
+                    ).toLocaleString()}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
+                  Коментар / причина рішення
+                </label>
+                <textarea
+                  rows={3}
+                  value={moderationReason}
+                  onChange={(e) => setModerationReason(e.target.value)}
+                  placeholder="Вкажи причину відхилення або примітку для команди..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={isModerating}
+                  onClick={() => handleModerate("approved")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Approve</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isModerating}
+                  onClick={() => handleModerate("pending")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <Clock size={14} />
+                  <span>Pending</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isModerating}
+                  onClick={() => handleModerate("suspended")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <PauseCircle size={14} />
+                  <span>Suspend</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isModerating}
+                  onClick={() => handleModerate("blacklisted")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  <Ban size={14} />
+                  <span>Blacklist</span>
+                </button>
+              </div>
+
+              {moderationFeedback && (
+                <p
+                  className={`text-xs font-bold ${
+                    moderationFeedback.type === "ok"
+                      ? "text-emerald-700"
+                      : "text-rose-600"
+                  }`}
+                >
+                  {moderationFeedback.text}
+                </p>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

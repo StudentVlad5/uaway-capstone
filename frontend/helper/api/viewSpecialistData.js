@@ -107,3 +107,35 @@ export async function deleteSpecialist(
   if (data) onSuccess(successMessage);
   return data;
 }
+
+/* ===================== MODERATE ===================== */
+export async function moderateSpecialist(
+  token,
+  id,
+  status,
+  reason = "",
+  successMessage = "Specialist moderated successfully",
+) {
+  const accessToken = token || Cookies.get("accessToken");
+
+  const res = await fetch(`${BASE_URL}/specialists/${id}/moderation`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      status,
+      reason: reason.trim(),
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData?.message || "Failed to moderate specialist");
+  }
+
+  const data = await res.json();
+  if (data) onSuccess(successMessage);
+  return data;
+}

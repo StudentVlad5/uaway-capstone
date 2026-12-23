@@ -26,7 +26,10 @@ export const getPublicSpecialists = async (req, res) => {
       sort = "recommended", // "recommended" | "rating" | "cheapest"
     } = req.query;
 
-    const query = { isActive: true };
+    const query = {
+      isActive: true,
+      moderationStatus: "approved",
+    };
 
     // 1. Пошук за категоріями та мовами
     if (categories) {
@@ -225,11 +228,28 @@ export const getPublicProductsWithLimits = async (req, res) => {
 
 export const getPublicSpecialistById = async (req, res) => {
   try {
-    const specialist = await Specialist.findById(req.params.id);
+    const [specialist, globalMean] = await Promise.all([
+      Specialist.findById(req.params.id).lean(),
+      getGlobalMeanRating(Specialist),
+    ]);
+
     if (!specialist) {
       return res.status(404).json({ message: "Not found" });
     }
-    res.json(specialist);
+
+    const bayesianScore = calculateBayesianScore(
+      specialist.rating,
+      specialist.reviewsCount,
+      globalMean,
+    );
+    if (!specialist || specialist.moderationStatus !== "approved") {
+      return res.status(404).json({ message: "Not found" });
+    }
+    res.json({
+      ...specialist,
+      bayesianScore,
+      meta: { globalMean },
+    });
   } catch (error) {
     res.status(400).json({ message: error.message });
   }

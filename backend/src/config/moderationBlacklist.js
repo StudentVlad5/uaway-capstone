@@ -1,0 +1,76 @@
+// src/config/moderationBlacklist.js
+
+export const BANNED_CATEGORIES = {
+  spam_scam: [
+    "casino",
+    "казино",
+    "ставка",
+    "ставки на спорт",
+    "крипто сигнал",
+    "crypto signal",
+    "free money",
+    "легкі гроші",
+    "швидкий заробіток",
+    "заробіток в інтернеті",
+    "investment scam",
+    "binary option",
+    "бінарні опціони",
+    "pyramid",
+    "піраміда",
+    "mlm",
+    "airdrop",
+    "whatsapp group",
+    "telegram channel",
+    "t.me/+",
+  ],
+  illegal_adult: [
+    "porn",
+    "порно",
+    "escort",
+    "ескорт",
+    "prostitut",
+    "проститут",
+    "інтим послуги",
+    "интим услуги",
+    "viagra",
+    "віагра",
+    "наркотик",
+    "наркотики",
+    "cocaine",
+    "кокаїн",
+    "marijuana sale",
+    "зброя",
+    "оружие",
+    "фальшиві документи",
+    "підробка документів",
+    "fake passport",
+    "fake id",
+    "neppe id",
+  ],
+  profanity: [
+    // базові корені для швидкого відсіювання (uk/ru/en/nl)
+    "блядь",
+    "сука",
+    "хуй",
+    "пизд",
+    "єбать",
+    "ебать",
+    "fuck",
+    "shit",
+    "bitch",
+    "cunt",
+    "kanker",
+    "tyfus",
+    "tering",
+  ],
+};
+
+// Плоский список regex-патернів для швидкої перевірки
+export const BANNED_PATTERNS = Object.entries(BANNED_CATEGORIES).flatMap(
+  ([category, words]) =>
+    words.map((word) => ({
+      category,
+      word,
+      regex: new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"),
+    })),
+);

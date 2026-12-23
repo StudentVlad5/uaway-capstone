@@ -122,6 +122,16 @@ const SpecialistSchema = new Schema(
     },
     blacklistReason: { type: String, trim: true },
     blacklistedAt: { type: Date },
+    moderationMeta: {
+      checkedBy: {
+        type: String,
+        enum: ["blacklist", "ai", "admin", "none"],
+        default: "none",
+      },
+      aiFlags: [{ type: String }], // ["spam_scam", "illegal_adult", "profanity", "off_topic", "nsfw_image"]
+      aiReason: { type: String, trim: true },
+      checkedAt: { type: Date, default: null },
+    },
 
     // Personal blacklist of clients, from whom this specialist/company will not accept orders
     blockedUsers: [

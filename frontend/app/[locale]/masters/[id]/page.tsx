@@ -63,6 +63,9 @@ export default async function SingleMasterPage(props: Props) {
 
   const lang = locale as keyof typeof master.name;
 
+  const effectiveRating = Number(master.bayesianScore ?? master.rating ?? 0);
+  const reviewsCount = Number(master.reviewsCount ?? 0);
+
   // JSON-LD для Google (ProfessionalService / Person)
   const jsonLd = {
     "@context": "https://schema.org",
@@ -78,6 +81,17 @@ export default async function SingleMasterPage(props: Props) {
     priceRange: master.minOrder ? `From €${master.minOrder}` : "On request",
     url: `${SEO_URL}${locale}/masters/${id}`,
     knowsLanguage: master.languages,
+    ...(reviewsCount > 0 && effectiveRating > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(effectiveRating.toFixed(1)),
+            reviewCount: reviewsCount,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
   };
 
   const breadcrumbLd = {

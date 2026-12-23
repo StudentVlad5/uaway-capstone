@@ -1,6 +1,7 @@
 import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.js";
 import Specialist from "../models/specialist.model.js";
 import parseIfString from "../helper/parseIfString.js";
+import { checkBlacklist } from "../helper/moderationUtils.js";
 
 const JSON_FIELDS = [
   "name",
@@ -20,6 +21,8 @@ const PROTECTED_FIELDS = [
   "performanceMetrics",
   "specialistCode",
   "author",
+  "moderationStatus",
+  "moderationMeta",
 ];
 
 /** CREATE */
@@ -50,9 +53,21 @@ export const createSpecialist = async (req, res) => {
 
   try {
     PROTECTED_FIELDS.forEach((field) => delete req.body[field]);
+
+    const moderationCheck = checkBlacklist(req.body);
+    const moderationStatus = moderationCheck.approved ? "approved" : "pending";
+    const moderationMeta = {
+      checkedBy: "blacklist",
+      aiFlags: moderationCheck.flags,
+      aiReason: moderationCheck.reason,
+      checkedAt: new Date(),
+    };
+
     const specialist = await Specialist.create({
       ...req.body,
       author: req.user.id,
+      moderationStatus,
+      moderationMeta,
     });
 
     res.status(201).json(specialist);
@@ -94,9 +109,24 @@ export const updateSpecialist = async (req, res) => {
       updateData.portfolio = req.files.portfolio.map((f) => f.path);
     }
 
-    PROTECTED_FIELDS.forEach((field) => delete req.body[field]);
+    // Чистимо захищені поля саме з updateData, а не з req.body
+    PROTECTED_FIELDS.forEach((field) => delete updateData[field]);
+
     // Use Object.assign + .save() so pre("save") hooks (GeoJSON sync, validation) execute
     Object.assign(specialist, updateData);
+
+    // Перевіряємо вже оновлений стан документа по чорному списку
+    const moderationCheck = checkBlacklist(specialist);
+    specialist.moderationStatus = moderationCheck.approved
+      ? "approved"
+      : "pending";
+    specialist.moderationMeta = {
+      checkedBy: "blacklist",
+      aiFlags: moderationCheck.flags,
+      aiReason: moderationCheck.reason,
+      checkedAt: new Date(),
+    };
+
     const updated = await specialist.save();
 
     res.json(updated);
@@ -154,6 +184,61 @@ export const deleteSpecialist = async (req, res) => {
 
     res.json({
       message: "Specialist and all associated images deleted successfully",
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const ALLOWED_MODERATION_STATUSES = [
+  "pending",
+  "approved",
+  "suspended",
+  "blacklisted",
+];
+
+export const moderateSpecialist = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, reason = "" } = req.body;
+
+    if (!ALLOWED_MODERATION_STATUSES.includes(status)) {
+      return res.status(400).json({
+        message: `Invalid status. Allowed: ${ALLOWED_MODERATION_STATUSES.join(", ")}`,
+      });
+    }
+
+    const update = {
+      moderationStatus: status,
+      moderationMeta: {
+        checkedBy: "admin",
+        aiFlags: [],
+        aiReason: reason.trim(),
+        checkedAt: new Date(),
+      },
+    };
+
+    if (status === "blacklisted") {
+      update.blacklistReason = reason.trim();
+      update.blacklistedAt = new Date();
+    } else if (status === "approved") {
+      update.blacklistReason = "";
+      update.blacklistedAt = null;
+    }
+
+    const specialist = await Specialist.findByIdAndUpdate(
+      id,
+      { $set: update },
+      { new: true },
+    ).lean();
+
+    if (!specialist) {
+      return res.status(404).json({ message: "Specialist not found" });
+    }
+
+    res.json({
+      message: `Moderation status updated to "${status}"`,
+      data: specialist,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

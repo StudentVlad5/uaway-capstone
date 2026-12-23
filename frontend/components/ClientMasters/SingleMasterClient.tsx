@@ -48,6 +48,9 @@ type ExtendedSpecialist = ISpecialist & {
   specialistCode?: string;
   entityType?: "individual" | "company";
   reviewsCount?: number;
+  bayesianScore?: number;
+  priceScore?: number;
+  rankingScore?: number;
   availability?: {
     status?: "available" | "busy" | "vacation" | "offline";
   };
@@ -60,7 +63,6 @@ type ExtendedSpecialist = ISpecialist & {
     teamSize?: number;
   };
 };
-
 export default function SingleMasterClient({
   initialMaster,
 }: {
@@ -96,7 +98,13 @@ export default function SingleMasterClient({
     };
   }, [master._id]);
 
-  const ratingValue = Number(master.rating || 0).toFixed(1);
+  const effectiveRating = Number(master.bayesianScore ?? master.rating ?? 0);
+  const ratingValue = effectiveRating > 0 ? effectiveRating.toFixed(1) : "—";
+  const rankingPercent =
+    typeof master.rankingScore === "number"
+      ? Math.round(master.rankingScore * 100)
+      : null;
+
   const totalRatingsCount = master.reviewsCount ?? reviews.length;
   const writtenReviewsCount = reviews.length;
   const hasRatingsWithoutText = totalRatingsCount > writtenReviewsCount;
@@ -237,13 +245,22 @@ export default function SingleMasterClient({
               <div className="flex flex-wrap items-center gap-4 mt-5">
                 <div className="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 px-4 py-2 rounded-2xl">
                   <Star size={20} className="text-amber-500 fill-amber-500" />
-                  <span className="text-lg font-black text-slate-900">
+                  <span className="text-lg font-black text-slate-900 tabular-nums">
                     {ratingValue}
                   </span>
-                  <span className="text-sm text-slate-500 font-semibold">
+                  <span className="text-sm text-slate-500 font-semibold tabular-nums">
                     ({totalRatingsCount})
                   </span>
                 </div>
+
+                {rankingPercent !== null && (
+                  <div
+                    className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 tabular-nums"
+                    title="Composite score: Bayesian rating + price"
+                  >
+                    <span>Score {rankingPercent}%</span>
+                  </div>
+                )}
 
                 <div className="inline-flex items-center gap-2 bg-slate-50 border border-slate-200 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700">
                   <ClipboardCheck size={18} className="text-ua-blue" />
@@ -398,9 +415,11 @@ export default function SingleMasterClient({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5 text-amber-500 font-black text-xl">
+                <div className="flex items-center gap-1.5 text-amber-500 font-black text-xl tabular-nums">
                   <Star size={22} className="fill-amber-500" />
-                  <span>{ratingValue} / 5.0</span>
+                  <span>
+                    {effectiveRating > 0 ? `${ratingValue} / 5.0` : "—"}
+                  </span>
                 </div>
               </div>
               {reviews.length === 0 ? (
