@@ -2,6 +2,7 @@ import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.js";
 import Specialist from "../models/specialist.model.js";
 import parseIfString from "../helper/parseIfString.js";
 import { checkBlacklist } from "../helper/moderationUtils.js";
+import { sendModerationStatusEmail } from "../helper/moderationMailService.js";
 
 const JSON_FIELDS = [
   "name",
@@ -208,18 +209,28 @@ export const moderateSpecialist = async (req, res) => {
       });
     }
 
+    const existing = await Specialist.findById(id)
+      .select("moderationStatus")
+      .lean();
+
+    if (!existing) {
+      return res.status(404).json({ message: "Specialist not found" });
+    }
+
+    const trimmedReason = reason.trim();
+
     const update = {
       moderationStatus: status,
       moderationMeta: {
         checkedBy: "admin",
         aiFlags: [],
-        aiReason: reason.trim(),
+        aiReason: trimmedReason,
         checkedAt: new Date(),
       },
     };
 
     if (status === "blacklisted") {
-      update.blacklistReason = reason.trim();
+      update.blacklistReason = trimmedReason;
       update.blacklistedAt = new Date();
     } else if (status === "approved") {
       update.blacklistReason = "";
@@ -230,10 +241,29 @@ export const moderateSpecialist = async (req, res) => {
       id,
       { $set: update },
       { new: true },
-    ).lean();
+    )
+      .populate("author", "email")
+      .lean();
 
-    if (!specialist) {
-      return res.status(404).json({ message: "Specialist not found" });
+    if (existing.moderationStatus !== status) {
+      const recipientEmail =
+        specialist.contacts?.email || specialist.author?.email;
+      const specialistName =
+        specialist.name?.uk ||
+        specialist.name?.en ||
+        specialist.name?.nl ||
+        "Спеціалісте";
+
+      if (recipientEmail) {
+        sendModerationStatusEmail({
+          to: recipientEmail,
+          specialistName,
+          status,
+          reason: trimmedReason,
+        }).catch((err) => {
+          console.error("[Mail] Admin moderation notify error:", err.message);
+        });
+      }
     }
 
     res.json({

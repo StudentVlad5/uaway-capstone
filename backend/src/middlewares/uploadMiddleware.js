@@ -124,13 +124,17 @@ export const deleteFromCloudinary = async (url) => {
   if (!url) return;
 
   try {
-    // приклад URL:
-    // https://res.cloudinary.com/xxx/image/upload/v123/events/abc.webp
-    const parts = url.split("/");
-    const fileWithExt = parts.pop(); // abc.webp
-    const folder = parts.pop(); // events
-    const publicId = `${folder}/${fileWithExt.split(".")[0]}`;
+    const uploadMarker = "/upload/";
+    const uploadIndex = url.indexOf(uploadMarker);
+    if (uploadIndex === -1) return;
 
+    let pathAfterUpload = url.slice(uploadIndex + uploadMarker.length);
+
+    pathAfterUpload = pathAfterUpload.split("?")[0];
+    pathAfterUpload = pathAfterUpload.replace(/^v\d+\//, "");
+    const publicId = pathAfterUpload.replace(/\.[^/.]+$/, "");
+
+    if (!publicId) return;
     await cloudinary.v2.uploader.destroy(publicId);
   } catch (err) {
     console.error("Cloudinary delete error:", err.message);

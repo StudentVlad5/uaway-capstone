@@ -23,6 +23,7 @@ import verificationRouter from "./routes/verification.routes.js";
 import serviceRequestRoutes from "./routes/serviceRequest.routes.js";
 import statsRouter from "./routes/stats.routes.js";
 import eventScheduleRoutes from "./routes/eventSchedule.routes.js";
+import { startModerationWorker } from "./workers/moderationWorker.js"; // ✅
 
 import "./helper/cron.js";
 
@@ -102,12 +103,13 @@ app.use(async (req, res, next) => {
   }
 });
 
-// 2. Для локальної розробки (коли ми НЕ на Vercel)
+// 2. Для локальної розробки
 if (process.env.VERCEL !== "1") {
   const PORT = process.env.PORT || 4000;
   // Ми запускаємо `connectDB` один раз при старті
   connectDB()
     .then(() => {
+      startModerationWorker();
       app.listen(PORT, "0.0.0.0", () => {
         console.log(
           `✅ DB connected. 🚀 Server running on http://localhost:${PORT}`,
