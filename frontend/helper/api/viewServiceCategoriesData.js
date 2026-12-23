@@ -1,61 +1,77 @@
-import Cookies from "js-cookie";
-import { BASE_URL } from "../CONST";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
+import api from "./axios";
+
+/**
+ * Builds auth header config if a token is explicitly provided.
+ * Falls back to the cookie token via the axios request interceptor.
+ */
+const getAuthConfig = (token, extraHeaders = {}) => {
+  const headers = { ...extraHeaders };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return Object.keys(headers).length ? { headers } : {};
+};
+
+/**
+ * Extracts a readable error message from an Axios error response.
+ */
+const extractErrorMessage = (error, fallbackMessage) => {
+  const status = error?.response?.status;
+  const serverMessage =
+    error?.response?.data?.message || error?.response?.data?.error;
+
+  if (serverMessage) return serverMessage;
+  return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+};
 
 /* ===================== GET ALL ===================== */
-export async function getServiceCategories(token) {
-  const accessToken = token || Cookies.get("accessToken");
-
-  const res = await fetch(`${BASE_URL}/service-categories`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    throw new Error("Failed to fetch service categories");
+export async function getServiceCategories(
+  token,
+  errorMessage = "Failed to fetch service categories",
+) {
+  try {
+    const { data } = await api.get(
+      "/service-categories",
+      getAuthConfig(token, { "Cache-Control": "no-store" }),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  return res.json();
 }
 
 /* ===================== CREATE / UPDATE ===================== */
 export async function saveServiceCategory(
   token,
-  data,
+  payload,
   successMessage = "Saved successfully",
+  errorMessage,
 ) {
-  const isUpdate = data._id || data.id;
+  const categoryId = payload?._id || payload?.id;
+  const isUpdate = Boolean(categoryId);
   const url = isUpdate
-    ? `${BASE_URL}/service-categories/${isUpdate}`
-    : `${BASE_URL}/service-categories`;
-  const method = isUpdate ? "PUT" : "POST";
+    ? `/service-categories/${encodeURIComponent(categoryId)}`
+    : "/service-categories";
+  const fallbackError =
+    errorMessage ||
+    (isUpdate
+      ? "Failed to update service category"
+      : "Failed to create service category");
 
-  const res = await fetch(url, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-  });
+  try {
+    const config = getAuthConfig(token);
+    const { data } = isUpdate
+      ? await api.put(url, payload, config)
+      : await api.post(url, payload, config);
 
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(
-      errorData.message ||
-        `Failed to ${isUpdate ? "update" : "create"} service category`,
-    );
+    if (data && successMessage) {
+      onSuccess(successMessage);
+    }
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, fallbackError));
   }
-
-  const responseData = await res.json();
-  if (responseData) {
-    onSuccess(successMessage);
-  }
-  return responseData;
 }
 
 /* ===================== DELETE ===================== */
@@ -63,20 +79,18 @@ export async function deleteServiceCategory(
   token,
   id,
   successMessage = "Deleted successfully",
+  errorMessage = "Failed to delete service category",
 ) {
-  const res = await fetch(`${BASE_URL}/service-categories/${id}`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    throw new Error("Failed to delete service category");
+  try {
+    const { data } = await api.delete(
+      `/service-categories/${encodeURIComponent(id)}`,
+      getAuthConfig(token),
+    );
+    if (successMessage) {
+      onSuccess(successMessage);
+    }
+    return data ?? {};
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const responseData = await res.json().catch(() => ({}));
-  onSuccess(successMessage);
-  return responseData;
 }

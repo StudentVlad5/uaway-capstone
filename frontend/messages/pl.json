@@ -155,6 +155,7 @@
     "noResults": "Nie znaleziono specjalistów."
   },
   "add_specialist": {
+    "clearLocation": "Wyczyść lokalizację",
     "draft_restored": "Przywrócono niezapisaną wersję roboczą z pamięci lokalnej przeglądarki.",
     "reset_draft": "Resetuj szkic",
     "executor_profile_type": "Typ profilu wykonawcy",
@@ -236,6 +237,13 @@
     "Delete": "Usuń"
   },
   "specialists": {
+    "clear_recent": "Wyczyść",
+    "remove_recent": "Usuń z listy",
+    "specialist_default": "Specjalista",
+    "score_label": "Wynik {score}%",
+    "score_tooltip": "Ocena łączna: ocena + cena",
+    "rating_aria": "Ocena {rating} na 5",
+    "verified_specialist": "Zweryfikowany specjalista",
     "km_from_you": "~{distance} km od Ciebie",
     "watchlist_add": "+ Zapisz",
     "watchlist_saved": "✓ Zapisano",
@@ -800,5 +808,114 @@
     "err_no_days": "Wybierz co najmniej jeden dzień tygodnia.",
     "err_no_city": "Podaj miasto dla wydarzenia offline.",
     "err_save_failed": "Nie udało się zapisać harmonogramu."
+  },
+  "eventsNotifications": {
+    "fetchError": "Nie udało się pobrać wydarzeń.",
+    "deleteSuccess": "Wydarzenie zostało pomyślnie usunięte.",
+    "deleteError": "Nie udało się usunąć wydarzenia.",
+    "saveSuccess": "Wydarzenie zostało pomyślnie zapisane.",
+    "saveError": "Nie udało się zapisać wydarzenia."
+  },
+  "authNotifications": {
+    "sessionExpired": "Sesja wygasła. Odśwież stronę."
+  },
+  "publicApiErrors": {
+    "fetchSpecialists": "Nie udało się pobrać specjalistów.",
+    "fetchSpecialist": "Nie udało się pobrać danych specjalisty.",
+    "fetchProducts": "Nie udało się pobrać produktów.",
+    "fetchProduct": "Nie udało się pobrać produktu.",
+    "fetchServices": "Nie udało się pobrać usług.",
+    "fetchActiveEvents": "Nie udało się pobrać aktywnych wydarzeń.",
+    "fetchActiveEvent": "Nie udało się pobrać wydarzenia.",
+    "createOrder": "Nie udało się utworzyć zamówienia.",
+    "fetchTestimonials": "Nie udało się pobrać opinii.",
+    "fetchServiceCategories": "Nie udało się pobrać kategorii usług.",
+    "fetchProductCategories": "Nie udało się pobrać kategorii produktów."
+  },
+  "favoritesNotifications": {
+    "toggleError": "Nie udało się zaktualizować listy ulubionych.",
+    "fetchError": "Nie udało się pobrać ulubionych specjalistów.",
+    "fetchIdsError": "Nie udało się pobrać ID ulubionych specjalistów."
+  },
+  "eventSchedulesNotifications": {
+    "fetchError": "Nie udało się pobrać harmonogramów wydarzeń.",
+    "createError": "Nie udało się utworzyć harmonogramu wydarzenia.",
+    "updateError": "Nie udało się zaktualizować harmonogramu wydarzenia.",
+    "deleteError": "Nie udało się usunąć harmonogramu wydarzenia."
+  },
+  "categoriesNotifications": {
+    "fetchError": "Nie udało się pobrać kategorii.",
+    "createError": "Nie udało się utworzyć kategorii.",
+    "updateError": "Nie udało się zaktualizować kategorii.",
+    "saveSuccess": "Kategoria została pomyślnie zapisana.",
+    "deleteSuccess": "Kategoria została pomyślnie usunięta.",
+    "deleteError": "Nie udało się usunąć kategorii."
+  },
+  "newsNotifications": {
+    "fetchError": "Nie udało się pobrać wiadomości.",
+    "createError": "Nie udało się utworzyć wiadomości.",
+    "updateError": "Nie udało się zaktualizować wiadomości.",
+    "saveSuccess": "Wiadomość została pomyślnie zapisana.",
+    "deleteSuccess": "Wiadomość została pomyślnie usunięta.",
+    "deleteError": "Nie udało się usunąć wiadomości."
+  },
+  "ordersNotifications": {
+    "fetchError": "Nie udało się pobrać zamówień."
+  },
+  "productCategoriesNotifications": {
+    "fetchError": "Nie udało się pobrać kategorii produktów.",
+    "createError": "Nie udało się utworzyć kategorii produktu.",
+    "updateError": "Nie udało się zaktualizować kategorii produktu.",
+    "saveSuccess": "Kategoria produktu została pomyślnie zapisana.",
+    "deleteSuccess": "Kategoria produktu została pomyślnie usunięta.",
+    "deleteError": "Nie udało się usunąć kategorii produktu."
+  },
+  "productsNotifications": {
+    "fetchError": "Nie udało się pobrać produktów.",
+    "createError": "Nie udało się utworzyć produktu.",
+    "updateError": "Nie udało się zaktualizować produktu.",
+    "saveSuccess": "Produkt został pomyślnie zapisany.",
+    "deleteSuccess": "Produkt został pomyślnie usunięty.",
+    "deleteError": "Nie udało się usunąć produktu."
+  },
+  "profileNotifications": {
+    "fetchError": "Nie udało się załadować profilu.",
+    "updateError": "Nie udało się zapisać profilu.",
+    "avatarUploadError": "Nie udało się przesłać zdjęcia."
+  },
+  "roleRequestsNotifications": {
+    "createSuccess": "Prośba została pomyślnie wysłana.",
+    "createError": "Nie udało się wysłać prośby o zmianę roli.",
+    "fetchError": "Nie udało się pobrać próśb o zmianę roli.",
+    "updateSuccess": "Prośba została pomyślnie zaktualizowana.",
+    "updateError": "Nie udało się zaktualizować prośby o zmianę roli.",
+    "deleteSuccess": "Prośba została pomyślnie usunięta.",
+    "deleteError": "Nie udało się usunąć prośby o zmianę roli."
+  },
+  "serviceCategoriesNotifications": {
+    "fetchError": "Nie udało się pobrać kategorii usług.",
+    "createError": "Nie udało się utworzyć kategorii usługi.",
+    "updateError": "Nie udało się zaktualizować kategorii usługi.",
+    "saveSuccess": "Kategoria usługi została pomyślnie zapisana.",
+    "deleteSuccess": "Kategoria usługi została pomyślnie usunięta.",
+    "deleteError": "Nie udało się usunąć kategorii usługi."
+  },
+  "specialistsNotifications": {
+    "fetchError": "Nie udało się pobrać specjalistów.",
+    "createSuccess": "Specjalista został pomyślnie utworzony.",
+    "createError": "Nie udało się utworzyć specjalisty.",
+    "updateSuccess": "Dane specjalisty zostały pomyślnie zaktualizowane.",
+    "updateError": "Nie udało się zaktualizować danych specjalisty.",
+    "hideSuccess": "Status specjalisty został zmieniony.",
+    "hideError": "Nie udało się ukryć specjalisty.",
+    "deleteSuccess": "Specjalista został pomyślnie usunięty.",
+    "deleteError": "Nie udało się usunąć specjalisty.",
+    "moderateSuccess": "Moderacja specjalisty zakończona pomyślnie.",
+    "moderateError": "Nie udało się przeprowadzić moderacji specjalisty."
+  },
+  "usersNotifications": {
+    "fetchError": "Nie udało się pobrać użytkowników.",
+    "saveError": "Nie udało się zapisać danych użytkownika.",
+    "deleteError": "Nie udało się usunąć użytkownika."
   }
 }

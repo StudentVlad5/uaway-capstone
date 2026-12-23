@@ -153,6 +153,7 @@
     "noResults": "No masters found."
   },
   "add_specialist": {
+    "clearLocation": "Clear location",
     "draft_restored": "Restored an unsaved draft from browser local storage.",
     "reset_draft": "Reset draft",
     "executor_profile_type": "Provider profile type",
@@ -234,6 +235,13 @@
     "Delete": "Delete"
   },
   "specialists": {
+    "clear_recent": "Clear",
+    "remove_recent": "Remove from list",
+    "specialist_default": "Specialist",
+    "score_label": "Score {score}%",
+    "score_tooltip": "Composite score: Bayesian rating + price",
+    "rating_aria": "Rating {rating} out of 5",
+    "verified_specialist": "Verified specialist",
     "km_from_you": "~{distance} km from you",
     "watchlist_add": "+ Watchlist",
     "watchlist_saved": "✓ Saved",
@@ -798,5 +806,114 @@
     "err_no_days": "Select at least one day of the week.",
     "err_no_city": "Please specify a city for offline events.",
     "err_save_failed": "Failed to save event schedule."
+  },
+  "eventsNotifications": {
+    "fetchError": "Failed to fetch events.",
+    "deleteSuccess": "Event deleted successfully.",
+    "deleteError": "Failed to delete event.",
+    "saveSuccess": "Event saved successfully.",
+    "saveError": "Failed to save event."
+  },
+  "authNotifications": {
+    "sessionExpired": "Session expired. Please refresh the page."
+  },
+  "publicApiErrors": {
+    "fetchSpecialists": "Failed to fetch specialists.",
+    "fetchSpecialist": "Failed to fetch specialist.",
+    "fetchProducts": "Failed to fetch products.",
+    "fetchProduct": "Failed to fetch product.",
+    "fetchServices": "Failed to fetch services.",
+    "fetchActiveEvents": "Failed to fetch active events.",
+    "fetchActiveEvent": "Failed to fetch active event.",
+    "createOrder": "Failed to create order.",
+    "fetchTestimonials": "Failed to fetch testimonials.",
+    "fetchServiceCategories": "Failed to fetch service categories.",
+    "fetchProductCategories": "Failed to fetch product categories."
+  },
+  "favoritesNotifications": {
+    "toggleError": "Failed to update favorites.",
+    "fetchError": "Failed to fetch favorite specialists.",
+    "fetchIdsError": "Failed to fetch favorite specialist IDs."
+  },
+  "eventSchedulesNotifications": {
+    "fetchError": "Failed to fetch event schedules.",
+    "createError": "Failed to create event schedule.",
+    "updateError": "Failed to update event schedule.",
+    "deleteError": "Failed to delete event schedule."
+  },
+  "categoriesNotifications": {
+    "fetchError": "Failed to fetch categories.",
+    "createError": "Failed to create category.",
+    "updateError": "Failed to update category.",
+    "saveSuccess": "Category saved successfully.",
+    "deleteSuccess": "Category deleted successfully.",
+    "deleteError": "Failed to delete category."
+  },
+  "newsNotifications": {
+    "fetchError": "Failed to fetch news.",
+    "createError": "Failed to create news.",
+    "updateError": "Failed to update news.",
+    "saveSuccess": "News saved successfully.",
+    "deleteSuccess": "News deleted successfully.",
+    "deleteError": "Failed to delete news."
+  },
+  "ordersNotifications": {
+    "fetchError": "Failed to fetch orders."
+  },
+  "productCategoriesNotifications": {
+    "fetchError": "Failed to fetch product categories.",
+    "createError": "Failed to create product category.",
+    "updateError": "Failed to update product category.",
+    "saveSuccess": "Product category saved successfully.",
+    "deleteSuccess": "Product category deleted successfully.",
+    "deleteError": "Failed to delete product category."
+  },
+  "productsNotifications": {
+    "fetchError": "Failed to fetch products.",
+    "createError": "Failed to create product.",
+    "updateError": "Failed to update product.",
+    "saveSuccess": "Product saved successfully.",
+    "deleteSuccess": "Product deleted successfully.",
+    "deleteError": "Failed to delete product."
+  },
+  "profileNotifications": {
+    "fetchError": "Failed to load profile.",
+    "updateError": "Failed to save profile.",
+    "avatarUploadError": "Failed to upload avatar."
+  },
+  "roleRequestsNotifications": {
+    "createSuccess": "Request sent successfully.",
+    "createError": "Failed to send role request.",
+    "fetchError": "Failed to fetch role requests.",
+    "updateSuccess": "Request updated successfully.",
+    "updateError": "Failed to update role request.",
+    "deleteSuccess": "Request deleted successfully.",
+    "deleteError": "Failed to delete role request."
+  },
+  "serviceCategoriesNotifications": {
+    "fetchError": "Failed to fetch service categories.",
+    "createError": "Failed to create service category.",
+    "updateError": "Failed to update service category.",
+    "saveSuccess": "Service category saved successfully.",
+    "deleteSuccess": "Service category deleted successfully.",
+    "deleteError": "Failed to delete service category."
+  },
+  "specialistsNotifications": {
+    "fetchError": "Failed to fetch specialists.",
+    "createSuccess": "Specialist created successfully.",
+    "createError": "Failed to create specialist.",
+    "updateSuccess": "Specialist updated successfully.",
+    "updateError": "Failed to update specialist.",
+    "hideSuccess": "Specialist status changed.",
+    "hideError": "Failed to hide specialist.",
+    "deleteSuccess": "Specialist deleted successfully.",
+    "deleteError": "Failed to delete specialist.",
+    "moderateSuccess": "Specialist moderated successfully.",
+    "moderateError": "Failed to moderate specialist."
+  },
+  "usersNotifications": {
+    "fetchError": "Failed to fetch users.",
+    "saveError": "Failed to save user.",
+    "deleteError": "Failed to delete user."
   }
 }

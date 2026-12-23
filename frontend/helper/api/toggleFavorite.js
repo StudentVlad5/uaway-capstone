@@ -1,38 +1,73 @@
-import { BASE_URL } from "../CONST";
+import api from "./axios";
 
-export async function toggleFavoriteSpecialist(token, id) {
-  const res = await fetch(`${BASE_URL}/users/favorites/toggle`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ specialistId: id }),
-  });
-  if (!res.ok) throw new Error("Failed to fetch favorite");
-  return res.json();
+/**
+ * Builds auth header config if a token is explicitly provided.
+ * Falls back to the cookie token via the axios request interceptor.
+ */
+const getAuthConfig = (token) =>
+  token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+
+/**
+ * Extracts a readable error message from an Axios error response.
+ */
+const extractErrorMessage = (error, fallbackMessage) => {
+  const status = error?.response?.status;
+  const serverMessage =
+    error?.response?.data?.message || error?.response?.data?.error;
+
+  if (serverMessage) return serverMessage;
+  return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+};
+
+/**
+ * Toggles a specialist in the current user's favorites list.
+ */
+export async function toggleFavoriteSpecialist(
+  token,
+  id,
+  errorMessage = "Failed to update favorites",
+) {
+  try {
+    const { data } = await api.post(
+      "/users/favorites/toggle",
+      { specialistId: id },
+      getAuthConfig(token),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }
 
-export async function getAllFavoriteSpecialists(token) {
-  const res = await fetch(`${BASE_URL}/users/favorites`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-  });
-  if (!res.ok) throw new Error("Failed to fetch favorite");
-  return res.json();
+/**
+ * Fetches all favorite specialists for the current user.
+ */
+export async function getAllFavoriteSpecialists(
+  token,
+  errorMessage = "Failed to fetch favorite specialists",
+) {
+  try {
+    const { data } = await api.get("/users/favorites", getAuthConfig(token));
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }
 
-export async function getAllFavoriteSpecialistsIds(token) {
-  const res = await fetch(`${BASE_URL}/users/favorites-ids`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-  });
-  if (!res.ok) throw new Error("Failed to fetch favorite");
-  return res.json();
+/**
+ * Fetches IDs of all favorite specialists for the current user.
+ */
+export async function getAllFavoriteSpecialistsIds(
+  token,
+  errorMessage = "Failed to fetch favorite specialist IDs",
+) {
+  try {
+    const { data } = await api.get(
+      "/users/favorites-ids",
+      getAuthConfig(token),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }

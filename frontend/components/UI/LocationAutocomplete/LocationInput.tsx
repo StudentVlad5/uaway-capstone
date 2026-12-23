@@ -1,5 +1,6 @@
 "use client";
 
+import axios from "axios";
 import { useState, useEffect, useRef } from "react";
 import { ILocationPlace } from "@/helper/types/locationPlace";
 import { useLocale, useTranslations } from "next-intl";
@@ -61,17 +62,23 @@ export const LocationInput = ({
     const delayDebounceFn = setTimeout(async () => {
       setIsGeocoding(true);
       try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-            searchTerm.trim(),
-          )}&limit=5&accept-language=${locale || "en"}`,
-          { signal: controller.signal },
+        // Use plain axios (not the internal `api` instance) to avoid sending auth headers to a third-party domain
+        const { data } = await axios.get<ILocationPlace[]>(
+          "https://nominatim.openstreetmap.org/search",
+          {
+            params: {
+              format: "json",
+              q: searchTerm.trim(),
+              limit: 5,
+              "accept-language": locale || "en",
+            },
+            signal: controller.signal,
+            timeout: 8000,
+          },
         );
-        if (!res.ok) throw new Error("Failed to fetch locations");
-        const data: ILocationPlace[] = await res.json();
         setSuggestions(Array.isArray(data) ? data : []);
       } catch (e: unknown) {
-        if (e instanceof Error && e.name === "AbortError") return;
+        if (axios.isCancel(e)) return;
         console.error("Geocoding error:", e);
         setSuggestions([]);
       } finally {
@@ -160,7 +167,7 @@ export const LocationInput = ({
             <button
               type="button"
               onClick={handleClear}
-              aria-label="Clear location"
+              aria-label={t("clearLocation")}
               className="p-0.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X size={15} />

@@ -1,4 +1,5 @@
-import { BASE_URL } from "../CONST";
+import axios from "axios";
+import api from "./axios";
 
 export interface IEventScheduleLocation {
   city: string;
@@ -42,17 +43,33 @@ export interface EventSchedulePayload {
   isActive?: boolean;
 }
 
-async function handleScheduleResponse<T>(
-  res: Response,
+/**
+ * Builds auth header config if a token is explicitly provided.
+ * Falls back to the cookie token via the axios request interceptor.
+ */
+const getAuthConfig = (token?: string) =>
+  token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+
+/**
+ * Extracts a readable error message from an Axios error response.
+ */
+const extractErrorMessage = (
+  error: unknown,
   fallbackMessage: string,
-): Promise<T> {
-  if (!res.ok) {
-    const errData = await res.json().catch(() => null);
-    const serverMessage = errData?.message || errData?.error;
-    throw new Error(serverMessage || `${fallbackMessage} (HTTP ${res.status})`);
+): string => {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const serverMessage =
+      error.response?.data?.message || error.response?.data?.error;
+
+    if (typeof serverMessage === "string" && serverMessage.trim()) {
+      return serverMessage;
+    }
+    return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
   }
-  return res.json() as Promise<T>;
-}
+
+  return error instanceof Error ? error.message : fallbackMessage;
+};
 
 /**
  * Fetch all event schedules (optionally filtered by eventId or isActive).
@@ -60,23 +77,24 @@ async function handleScheduleResponse<T>(
 export async function getEventSchedules(
   token: string,
   params: { eventId?: string; isActive?: boolean } = {},
+  errorMessage = "Failed to fetch event schedules",
 ): Promise<{ data: IEventSchedule[]; total: number }> {
-  const query = new URLSearchParams();
-  if (params.eventId) query.append("eventId", params.eventId);
-  if (params.isActive !== undefined) {
-    query.append("isActive", String(params.isActive));
+  try {
+    const cleanParams: Record<string, string | boolean> = {};
+    if (params.eventId) cleanParams.eventId = params.eventId;
+    if (params.isActive !== undefined) cleanParams.isActive = params.isActive;
+
+    const { data } = await api.get<{ data: IEventSchedule[]; total: number }>(
+      "/event-schedules",
+      {
+        ...getAuthConfig(token),
+        params: cleanParams,
+      },
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const queryString = query.toString();
-  const url = `${BASE_URL}/event-schedules${queryString ? `?${queryString}` : ""}`;
-
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  return handleScheduleResponse(res, "Failed to fetch event schedules");
 }
 
 /**
@@ -85,17 +103,18 @@ export async function getEventSchedules(
 export async function createEventSchedule(
   token: string,
   payload: EventSchedulePayload,
+  errorMessage = "Failed to create event schedule",
 ): Promise<{ data: IEventSchedule }> {
-  const res = await fetch(`${BASE_URL}/event-schedules`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  return handleScheduleResponse(res, "Failed to create event schedule");
+  try {
+    const { data } = await api.post<{ data: IEventSchedule }>(
+      "/event-schedules",
+      payload,
+      getAuthConfig(token),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }
 
 /**
@@ -105,20 +124,18 @@ export async function updateEventSchedule(
   token: string,
   id: string,
   payload: Partial<EventSchedulePayload>,
+  errorMessage = "Failed to update event schedule",
 ): Promise<{ data: IEventSchedule }> {
-  const res = await fetch(
-    `${BASE_URL}/event-schedules/${encodeURIComponent(id)}`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    },
-  );
-
-  return handleScheduleResponse(res, "Failed to update event schedule");
+  try {
+    const { data } = await api.patch<{ data: IEventSchedule }>(
+      `/event-schedules/${encodeURIComponent(id)}`,
+      payload,
+      getAuthConfig(token),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }
 
 /**
@@ -128,16 +145,15 @@ export async function updateEventSchedule(
 export async function deleteEventSchedule(
   token: string,
   id: string,
+  errorMessage = "Failed to delete event schedule",
 ): Promise<{ message: string; data: IEventSchedule }> {
-  const res = await fetch(
-    `${BASE_URL}/event-schedules/${encodeURIComponent(id)}`,
-    {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
-
-  return handleScheduleResponse(res, "Failed to delete event schedule");
+  try {
+    const { data } = await api.delete<{
+      message: string;
+      data: IEventSchedule;
+    }>(`/event-schedules/${encodeURIComponent(id)}`, getAuthConfig(token));
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }

@@ -1,23 +1,44 @@
-import Cookies from "js-cookie";
-import { BASE_URL } from "../CONST";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
+import api from "./axios";
+
+/**
+ * Builds auth header config if a token is explicitly provided.
+ * Falls back to the cookie token via the axios request interceptor.
+ */
+const getAuthConfig = (token, extraHeaders = {}) => {
+  const headers = { ...extraHeaders };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return Object.keys(headers).length ? { headers } : {};
+};
+
+/**
+ * Extracts a readable error message from an Axios error response.
+ */
+const extractErrorMessage = (error, fallbackMessage) => {
+  const status = error?.response?.status;
+  const serverMessage =
+    error?.response?.data?.message || error?.response?.data?.error;
+
+  if (serverMessage) return serverMessage;
+  return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+};
 
 /* ===================== GET ALL ===================== */
-export async function getSpecialists(token) {
-  const accessToken = token || Cookies.get("accessToken");
-
-  const res = await fetch(`${BASE_URL}/specialists`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch specialists");
+export async function getSpecialists(
+  token,
+  errorMessage = "Failed to fetch specialists",
+) {
+  try {
+    const { data } = await api.get(
+      "/specialists",
+      getAuthConfig(token, { "Cache-Control": "no-store" }),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  return res.json();
 }
 
 /* ===================== CREATE ===================== */
@@ -25,21 +46,20 @@ export async function createSpecialist(
   token,
   formData,
   successMessage = "Specialist created successfully",
+  errorMessage = "Failed to create specialist",
 ) {
-  const res = await fetch(`${BASE_URL}/specialists`, {
-    method: "POST",
-    headers: {
-      // NOTE: Do not set Content-Type manually when sending FormData
-      Authorization: `Bearer ${token}`,
-    },
-    body: formData,
-  });
-
-  if (!res.ok) throw new Error("Failed to create specialist");
-
-  const data = await res.json();
-  if (data) onSuccess(successMessage);
-  return data;
+  try {
+    // Let axios set multipart/form-data boundary automatically for FormData
+    const { data } = await api.post(
+      "/specialists",
+      formData,
+      getAuthConfig(token),
+    );
+    if (data && successMessage) onSuccess(successMessage);
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }
 
 /* ===================== UPDATE ===================== */
@@ -48,20 +68,20 @@ export async function updateSpecialist(
   id,
   formData,
   successMessage = "Specialist updated successfully",
+  errorMessage = "Failed to update specialist",
 ) {
-  const res = await fetch(`${BASE_URL}/specialists/${id}`, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    body: formData,
-  });
-
-  if (!res.ok) throw new Error("Failed to update specialist");
-
-  const data = await res.json();
-  if (data) onSuccess(successMessage);
-  return data;
+  try {
+    // Let axios set multipart/form-data boundary automatically for FormData
+    const { data } = await api.put(
+      `/specialists/${encodeURIComponent(id)}`,
+      formData,
+      getAuthConfig(token),
+    );
+    if (data && successMessage) onSuccess(successMessage);
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 }
 
 /* ===================== HIDE (SOFT DELETE) ===================== */
@@ -69,21 +89,19 @@ export async function hideSpecialist(
   token,
   id,
   successMessage = "Specialist status changed",
+  errorMessage = "Failed to hide specialist",
 ) {
-  const res = await fetch(`${BASE_URL}/specialists/${id}/hide`, {
-    method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to hide specialist");
+  try {
+    const { data } = await api.patch(
+      `/specialists/${encodeURIComponent(id)}/hide`,
+      undefined,
+      getAuthConfig(token),
+    );
+    if (data && successMessage) onSuccess(successMessage);
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const data = await res.json();
-  if (data) onSuccess(successMessage);
-  return data;
 }
 
 /* ===================== DELETE ===================== */
@@ -91,21 +109,18 @@ export async function deleteSpecialist(
   token,
   id,
   successMessage = "Specialist deleted successfully",
+  errorMessage = "Failed to delete specialist",
 ) {
-  const res = await fetch(`${BASE_URL}/specialists/${id}`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to delete specialist");
+  try {
+    const { data } = await api.delete(
+      `/specialists/${encodeURIComponent(id)}`,
+      getAuthConfig(token),
+    );
+    if (data && successMessage) onSuccess(successMessage);
+    return data ?? {};
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const data = await res.json();
-  if (data) onSuccess(successMessage);
-  return data;
 }
 
 /* ===================== MODERATE ===================== */
@@ -115,27 +130,20 @@ export async function moderateSpecialist(
   status,
   reason = "",
   successMessage = "Specialist moderated successfully",
+  errorMessage = "Failed to moderate specialist",
 ) {
-  const accessToken = token || Cookies.get("accessToken");
-
-  const res = await fetch(`${BASE_URL}/specialists/${id}/moderation`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({
-      status,
-      reason: reason.trim(),
-    }),
-  });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData?.message || "Failed to moderate specialist");
+  try {
+    const { data } = await api.patch(
+      `/specialists/${encodeURIComponent(id)}/moderation`,
+      {
+        status,
+        reason: typeof reason === "string" ? reason.trim() : "",
+      },
+      getAuthConfig(token),
+    );
+    if (data && successMessage) onSuccess(successMessage);
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const data = await res.json();
-  if (data) onSuccess(successMessage);
-  return data;
 }

@@ -1,44 +1,47 @@
-import Cookies from "js-cookie";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
-import { BASE_URL } from "../CONST";
+import api from "./axios";
 
-export const getEvents = async (token, page = 1, limit = 10, search = "") => {
-  const params = new URLSearchParams({
-    page: String(page ?? 1),
-    limit: String(limit ?? 10),
-    search: search ?? "",
-  });
+const getAuthConfig = (token) =>
+  token ? { headers: { Authorization: `Bearer ${token}` } } : {};
 
-  const res = await fetch(`${BASE_URL}/events?${params.toString()}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+const extractErrorMessage = (error, fallback) =>
+  error?.response?.data?.message || error?.message || fallback;
 
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    throw new Error("Failed to fetch events.");
+export const getEvents = async (
+  token,
+  page = 1,
+  limit = 10,
+  search = "",
+  errorMessage = "Failed to fetch events.",
+) => {
+  try {
+    const { data } = await api.get("/events", {
+      ...getAuthConfig(token),
+      params: {
+        page: page ?? 1,
+        limit: limit ?? 10,
+        search: search ?? "",
+      },
+    });
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  return res.json();
 };
 
 export const deleteEvent = async (
   token,
   id,
   successMessage = "Deleted successfully",
+  errorMessage = "Failed to delete event.",
 ) => {
-  const res = await fetch(`${BASE_URL}/events/${id}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    throw new Error("Failed to delete event.");
+  try {
+    const { data } = await api.delete(`/events/${id}`, getAuthConfig(token));
+    onSuccess(successMessage);
+    return data ?? {};
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const data = await res.json().catch(() => ({}));
-  onSuccess(successMessage);
-  return data;
 };
 
 export const SaveEvent = async (
@@ -46,19 +49,20 @@ export const SaveEvent = async (
   event,
   formData,
   successMessage = "Saved successfully",
+  errorMessage = "Failed to save event.",
 ) => {
-  const res = await fetch(`${BASE_URL}/events${event ? `/${event._id}` : ""}`, {
-    method: event ? "PUT" : "POST",
-    body: formData,
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  try {
+    const url = event?._id ? `/events/${event._id}` : "/events";
+    const config = getAuthConfig(token);
 
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    throw new Error("Failed to save event.");
+    // Let axios set multipart/form-data boundary automatically for FormData
+    const { data } = event?._id
+      ? await api.put(url, formData, config)
+      : await api.post(url, formData, config);
+
+    if (data) onSuccess(successMessage);
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const data = await res.json();
-  if (data) onSuccess(successMessage);
-  return data;
 };

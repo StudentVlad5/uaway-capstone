@@ -1,63 +1,87 @@
-import Cookies from "js-cookie";
-import { BASE_URL } from "../CONST";
+import api from "./axios";
 
-export const refreshUserProfile = async (token) => {
-  const accessToken = token || Cookies.get("accessToken");
-
-  const res = await fetch(`${BASE_URL}/profile/user`, {
-    method: "GET",
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.message || "Не вдалося завантажити профіль.");
+/**
+ * Builds auth header config if a token is explicitly provided.
+ * Falls back to the cookie token via the axios request interceptor.
+ */
+const getAuthConfig = (token, extraHeaders = {}) => {
+  const headers = { ...extraHeaders };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
-
-  return res.json();
+  return Object.keys(headers).length ? { headers } : {};
 };
 
-export const updateUserProfile = async (formData, token) => {
-  const accessToken = token || Cookies.get("accessToken");
+/**
+ * Extracts a readable error message from an Axios error response.
+ */
+const extractErrorMessage = (error, fallbackMessage) => {
+  const status = error?.response?.status;
+  const serverMessage =
+    error?.response?.data?.message || error?.response?.data?.error;
 
-  const res = await fetch(`${BASE_URL}/profile/user`, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(formData),
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.message || "Помилка збереження профілю");
-  }
-
-  return res.json();
+  if (serverMessage) return serverMessage;
+  return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
 };
 
-export const uploadUserAvatar = async (avatarFile, token) => {
-  const accessToken = token || Cookies.get("accessToken");
-  const uploadData = new FormData();
-  uploadData.append("avatar", avatarFile);
-
-  const res = await fetch(`${BASE_URL}/profile/avatar`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: uploadData,
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.message || "Помилка завантаження фото");
+/**
+ * Fetches the latest profile data for the authenticated user.
+ */
+export const refreshUserProfile = async (
+  token,
+  errorMessage = "Failed to load profile.",
+) => {
+  try {
+    const { data } = await api.get(
+      "/profile/user",
+      getAuthConfig(token, { "Cache-Control": "no-store" }),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
+};
 
-  return res.json();
+/**
+ * Updates the authenticated user's profile data.
+ */
+export const updateUserProfile = async (
+  formData,
+  token,
+  errorMessage = "Failed to save profile.",
+) => {
+  try {
+    const { data } = await api.put(
+      "/profile/user",
+      formData,
+      getAuthConfig(token),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
+};
+
+/**
+ * Uploads a new avatar image for the authenticated user.
+ */
+export const uploadUserAvatar = async (
+  avatarFile,
+  token,
+  errorMessage = "Failed to upload avatar.",
+) => {
+  try {
+    const uploadData = new FormData();
+    uploadData.append("avatar", avatarFile);
+
+    // Let axios set multipart/form-data boundary automatically for FormData
+    const { data } = await api.post(
+      "/profile/avatar",
+      uploadData,
+      getAuthConfig(token),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
+  }
 };

@@ -21,6 +21,7 @@ import LoadingMasters from "@/app/[locale]/masters/loading";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 import { IFilterState } from "@/helper/types/filterSearch";
 import { setFilterCoordinates } from "@/lib/Utils/specialistMetrics";
+import { RecentSpecialistsBar } from "@/components/Masters/RecentSpecialistsBar";
 
 export default function MastersList() {
   const t = useTranslations("specialists");
@@ -168,6 +169,10 @@ export default function MastersList() {
             onApply={handleApply}
             onReset={handleReset}
           />
+
+          {!isLoading && data.data.length > 0 && (
+            <RecentSpecialistsBar specialists={data.data} />
+          )}
 
           {isLoading ? (
             <div className="grid gap-6 items-stretch grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

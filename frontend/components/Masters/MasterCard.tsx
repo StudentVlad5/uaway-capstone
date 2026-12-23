@@ -46,7 +46,7 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
   const localizedName =
     master.name?.[locale as keyof typeof master.name] ||
     master.name?.en ||
-    "Specialist";
+    t("specialist_default");
 
   const localizedSpecialty =
     master.specialty?.[locale as keyof typeof master.specialty] ||
@@ -225,9 +225,9 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
           {rankingPercent !== null ? (
             <span
               className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold tabular-nums"
-              title="Composite score: Bayesian rating + price"
+              title={t("score_tooltip")}
             >
-              Score {rankingPercent}%
+              {t("score_label", { score: rankingPercent })}
             </span>
           ) : (
             <span />
@@ -236,7 +236,7 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
           <div className="flex items-center gap-1">
             <div
               className="flex items-center gap-0.5"
-              aria-label={`Rating ${ratingValue.toFixed(1)} out of 5`}
+              aria-label={t("rating_aria", { rating: ratingValue.toFixed(1) })}
             >
               {[1, 2, 3, 4, 5].map((starIndex) => {
                 const isFull = ratingValue >= starIndex - 0.25;
@@ -280,7 +280,7 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
               <ShieldCheck
                 size={18}
                 className="text-emerald-600 shrink-0 mt-1"
-                aria-label="Verified specialist"
+                aria-label={t("verified_specialist")}
               />
             )}
           </Link>

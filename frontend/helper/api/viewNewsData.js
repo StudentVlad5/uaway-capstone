@@ -1,24 +1,56 @@
-import Cookies from "js-cookie";
-import { BASE_URL } from "../CONST";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
+import api from "./axios";
+
+/**
+ * Builds auth header config if a token is explicitly provided.
+ * Falls back to the cookie token via the axios request interceptor.
+ */
+const getAuthConfig = (token, extraHeaders = {}) => {
+  const headers = { ...extraHeaders };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return Object.keys(headers).length ? { headers } : {};
+};
+
+/**
+ * Extracts a readable error message from an Axios error response.
+ */
+const extractErrorMessage = (error, fallbackMessage) => {
+  const status = error?.response?.status;
+  const serverMessage =
+    error?.response?.data?.message || error?.response?.data?.error;
+
+  if (serverMessage) return serverMessage;
+  return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+};
+
+/**
+ * Safely parses the JSON payload inside FormData to detect create vs update.
+ */
+const getNewsIdFromFormData = (formData) => {
+  const rawData = formData?.get("data");
+  if (!rawData || typeof rawData !== "string") return null;
+
+  try {
+    const parsedData = JSON.parse(rawData);
+    return parsedData?._id || parsedData?.id || null;
+  } catch {
+    return null;
+  }
+};
 
 /* ===================== GET ALL ===================== */
-export async function getNews(token) {
-  const accessToken = token || Cookies.get("accessToken");
-
-  const res = await fetch(`${BASE_URL}/news`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    throw new Error("Failed to fetch news");
+export async function getNews(token, errorMessage = "Failed to fetch news") {
+  try {
+    const { data } = await api.get(
+      "/news",
+      getAuthConfig(token, { "Cache-Control": "no-store" }),
+    );
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  return res.json();
 }
 
 /* ===================== CREATE / UPDATE ===================== */
@@ -26,36 +58,29 @@ export async function saveNews(
   token,
   formData,
   successMessage = "Saved successfully",
+  errorMessage,
 ) {
-  // Parse JSON payload from FormData to check whether creating or updating
-  const parsedData = JSON.parse(formData.get("data"));
-  const isUpdate = parsedData._id || parsedData.id;
+  const newsId = getNewsIdFromFormData(formData);
+  const isUpdate = Boolean(newsId);
+  const url = isUpdate ? `/news/${encodeURIComponent(newsId)}` : "/news";
+  const fallbackError =
+    errorMessage ||
+    (isUpdate ? "Failed to update news" : "Failed to create news");
 
-  const url = isUpdate ? `${BASE_URL}/news/${isUpdate}` : `${BASE_URL}/news`;
-  const method = isUpdate ? "PUT" : "POST";
+  try {
+    // Let axios set multipart/form-data boundary automatically for FormData
+    const config = getAuthConfig(token);
+    const { data } = isUpdate
+      ? await api.put(url, formData, config)
+      : await api.post(url, formData, config);
 
-  const res = await fetch(url, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      // NOTE: Do not set Content-Type manually when sending FormData
-    },
-    body: formData,
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(
-      errorData.message || `Failed to ${isUpdate ? "update" : "create"} news`,
-    );
+    if (data) {
+      onSuccess(successMessage);
+    }
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, fallbackError));
   }
-
-  const responseData = await res.json();
-  if (responseData) {
-    onSuccess(successMessage);
-  }
-  return responseData;
 }
 
 /* ===================== DELETE ===================== */
@@ -63,20 +88,16 @@ export async function deleteNews(
   token,
   id,
   successMessage = "Deleted successfully",
+  errorMessage = "Failed to delete news",
 ) {
-  const res = await fetch(`${BASE_URL}/news/${id}`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!res.ok) {
-    if (res.status === 401) Cookies.remove("accessToken");
-    throw new Error("Failed to delete news");
+  try {
+    const { data } = await api.delete(
+      `/news/${encodeURIComponent(id)}`,
+      getAuthConfig(token),
+    );
+    onSuccess(successMessage);
+    return data ?? {};
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, errorMessage));
   }
-
-  const data = await res.json().catch(() => ({}));
-  onSuccess(successMessage);
-  return data;
 }

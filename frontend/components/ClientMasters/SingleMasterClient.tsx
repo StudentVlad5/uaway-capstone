@@ -79,9 +79,14 @@ export default function SingleMasterClient({
 
   useEffect(() => {
     if (master?._id) {
-      trackRecentSpecialist(master._id);
+      trackRecentSpecialist({
+        _id: master._id,
+        name: master.name,
+        specialty: master.specialty,
+        imageUrl: master.imageUrl,
+      });
     }
-  }, [master?._id]);
+  }, [master._id, master.imageUrl, master.name, master.specialty]);
 
   useEffect(() => {
     let active = true;

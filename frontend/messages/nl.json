@@ -153,6 +153,7 @@
     "noResults": "Geen masters gevonden."
   },
   "add_specialist": {
+    "clearLocation": "Locatie wissen",
     "draft_restored": "Niet-opgeslagen concept hersteld vanuit de lokale browseropslag.",
     "reset_draft": "Concept wissen",
     "executor_profile_type": "Type uitvoerderprofiel",
@@ -234,6 +235,13 @@
     "Delete": "Verwijderen"
   },
   "specialists": {
+    "clear_recent": "Wissen",
+    "remove_recent": "Verwijderen uit lijst",
+    "specialist_default": "Specialist",
+    "score_label": "Score {score}%",
+    "score_tooltip": "Samengestelde score: beoordeling + prijs",
+    "rating_aria": "Beoordeling {rating} van 5",
+    "verified_specialist": "Geverifieerde specialist",
     "km_from_you": "~{distance} km bij u vandaan",
     "watchlist_add": "+ Bewaren",
     "watchlist_saved": "✓ Bewaard",
@@ -798,5 +806,114 @@
     "err_no_days": "Selecteer minimaal één dag van de week.",
     "err_no_city": "Geef een stad op voor offline evenementen.",
     "err_save_failed": "Opslaan van het schema is mislukt."
+  },
+  "eventsNotifications": {
+    "fetchError": "Kan evenementen niet laden.",
+    "deleteSuccess": "Evenement succesvol verwijderd.",
+    "deleteError": "Kan evenement niet verwijderen.",
+    "saveSuccess": "Evenement succesvol opgeslagen.",
+    "saveError": "Kan evenement niet opslaan."
+  },
+  "authNotifications": {
+    "sessionExpired": "Sessie verlopen. Vernieuw de pagina."
+  },
+  "publicApiErrors": {
+    "fetchSpecialists": "Kan specialisten niet laden.",
+    "fetchSpecialist": "Kan specialist niet laden.",
+    "fetchProducts": "Kan producten niet laden.",
+    "fetchProduct": "Kan product niet laden.",
+    "fetchServices": "Kan diensten niet laden.",
+    "fetchActiveEvents": "Kan actieve evenementen niet laden.",
+    "fetchActiveEvent": "Kan actief evenement niet laden.",
+    "createOrder": "Kan bestelling niet aanmaken.",
+    "fetchTestimonials": "Kan beoordelingen niet laden.",
+    "fetchServiceCategories": "Kan dienstcategorieën niet laden.",
+    "fetchProductCategories": "Kan productcategorieën niet laden."
+  },
+  "favoritesNotifications": {
+    "toggleError": "Kan favorieten niet bijwerken.",
+    "fetchError": "Kan favoriete specialisten niet laden.",
+    "fetchIdsError": "Kan ID's van favoriete specialisten niet laden."
+  },
+  "eventSchedulesNotifications": {
+    "fetchError": "Kan evenementenschema's niet laden.",
+    "createError": "Kan evenementenschema niet aanmaken.",
+    "updateError": "Kan evenementenschema niet bijwerken.",
+    "deleteError": "Kan evenementenschema niet verwijderen."
+  },
+  "categoriesNotifications": {
+    "fetchError": "Kan categorieën niet laden.",
+    "createError": "Kan categorie niet aanmaken.",
+    "updateError": "Kan categorie niet bijwerken.",
+    "saveSuccess": "Categorie succesvol opgeslagen.",
+    "deleteSuccess": "Categorie succesvol verwijderd.",
+    "deleteError": "Kan categorie niet verwijderen."
+  },
+  "newsNotifications": {
+    "fetchError": "Kan nieuws niet laden.",
+    "createError": "Kan nieuwsbericht niet aanmaken.",
+    "updateError": "Kan nieuwsbericht niet bijwerken.",
+    "saveSuccess": "Nieuwsbericht succesvol opgeslagen.",
+    "deleteSuccess": "Nieuwsbericht succesvol verwijderd.",
+    "deleteError": "Kan nieuwsbericht niet verwijderen."
+  },
+  "ordersNotifications": {
+    "fetchError": "Kan bestellingen niet laden."
+  },
+  "productCategoriesNotifications": {
+    "fetchError": "Kan productcategorieën niet laden.",
+    "createError": "Kan productcategorie niet aanmaken.",
+    "updateError": "Kan productcategorie niet bijwerken.",
+    "saveSuccess": "Productcategorie succesvol opgeslagen.",
+    "deleteSuccess": "Productcategorie succesvol verwijderd.",
+    "deleteError": "Kan productcategorie niet verwijderen."
+  },
+  "productsNotifications": {
+    "fetchError": "Kan producten niet laden.",
+    "createError": "Kan product niet aanmaken.",
+    "updateError": "Kan product niet bijwerken.",
+    "saveSuccess": "Product succesvol opgeslagen.",
+    "deleteSuccess": "Product succesvol verwijderd.",
+    "deleteError": "Kan product niet verwijderen."
+  },
+  "profileNotifications": {
+    "fetchError": "Kan profiel niet laden.",
+    "updateError": "Kan profiel niet opslaan.",
+    "avatarUploadError": "Kan profielfoto niet uploaden."
+  },
+  "roleRequestsNotifications": {
+    "createSuccess": "Verzoek succesvol verzonden.",
+    "createError": "Kan rolverzoek niet verzenden.",
+    "fetchError": "Kan rolverzoeken niet laden.",
+    "updateSuccess": "Verzoek succesvol bijgewerkt.",
+    "updateError": "Kan rolverzoek niet bijwerken.",
+    "deleteSuccess": "Verzoek succesvol verwijderd.",
+    "deleteError": "Kan rolverzoek niet verwijderen."
+  },
+  "serviceCategoriesNotifications": {
+    "fetchError": "Kan dienstcategorieën niet laden.",
+    "createError": "Kan dienstcategorie niet aanmaken.",
+    "updateError": "Kan dienstcategorie niet bijwerken.",
+    "saveSuccess": "Dienstcategorie succesvol opgeslagen.",
+    "deleteSuccess": "Dienstcategorie succesvol verwijderd.",
+    "deleteError": "Kan dienstcategorie niet verwijderen."
+  },
+  "specialistsNotifications": {
+    "fetchError": "Kan specialisten niet laden.",
+    "createSuccess": "Specialist succesvol aangemaakt.",
+    "createError": "Kan specialist niet aanmaken.",
+    "updateSuccess": "Specialist succesvol bijgewerkt.",
+    "updateError": "Kan specialist niet bijwerken.",
+    "hideSuccess": "Status van specialist gewijzigd.",
+    "hideError": "Kan specialist niet verbergen.",
+    "deleteSuccess": "Specialist succesvol verwijderd.",
+    "deleteError": "Kan specialist niet verwijderen.",
+    "moderateSuccess": "Specialist succesvol gemodereerd.",
+    "moderateError": "Kan specialist niet modereren."
+  },
+  "usersNotifications": {
+    "fetchError": "Kan gebruikers niet laden.",
+    "saveError": "Kan gebruiker niet opslaan.",
+    "deleteError": "Kan gebruiker niet verwijderen."
   }
 }

@@ -4,10 +4,9 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import Cookies from "js-cookie";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, ChevronDown, Menu, X } from "lucide-react";
 import { UserProfile } from "@/helper/types/userData";
-import { BASE_URL } from "@/helper/CONST";
 import { Link, useRouter } from "@/navigation";
 import {
   IconAddProduct,
@@ -28,6 +27,7 @@ import {
 } from "@/helper/images/icon";
 import { refreshUserProfile } from "@/helper/api/viewProfileData";
 import { checkToken } from "@/helper/api/checkTocken";
+import api from "@/helper/api/axios";
 import { useState, useEffect, useMemo, ReactNode } from "react";
 import defaultPhoto from "@/public/images/no-photo-available-icon.jpg";
 
@@ -79,11 +79,7 @@ export const Sidebar = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       const token = checkToken(router);
-
-      if (!token) {
-        router.push("/login");
-        return;
-      }
+      if (!token) return;
 
       try {
         const data = await refreshUserProfile(token);
@@ -113,10 +109,7 @@ export const Sidebar = () => {
     const token = Cookies.get("accessToken");
     if (token) {
       try {
-        await fetch(`${BASE_URL}/auth/logout`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        await api.post("/auth/logout");
       } catch (error) {
         console.error("Failed to notify backend of logout:", error);
       }
@@ -296,7 +289,7 @@ export const Sidebar = () => {
             <Image
               fill
               src={formData?.avatarUrl || defaultPhoto}
-              alt="Avatar"
+              alt={formData?.fullName || t("welcome")}
               sizes="44px"
               className="rounded-full object-cover bg-slate-100 border-2 border-white shadow-sm"
             />
@@ -343,7 +336,7 @@ export const Sidebar = () => {
           <Image
             fill
             src={formData?.avatarUrl || defaultPhoto}
-            alt="Avatar"
+            alt={formData?.fullName || t("welcome")}
             loading="eager"
             sizes="80px"
             className="rounded-full object-cover bg-slate-100 border-4 border-white shadow-md"
@@ -363,112 +356,109 @@ export const Sidebar = () => {
       </div>
 
       {/* Navigation Content: collapsible accordion on mobile, always visible on desktop */}
-      <AnimatePresence initial={false}>
-        {/* Navigation Content: collapsible accordion on mobile, always visible on desktop */}
-        <div
-          className={`${
-            isMobileOpen ? "block border-t border-slate-100" : "hidden"
-          } md:block`}
+      <div
+        className={`${
+          isMobileOpen ? "block border-t border-slate-100" : "hidden"
+        } md:block`}
+      >
+        <nav
+          className={`flex flex-col justify-between transition-all duration-300 ${
+            isDesktopCollapsed ? "p-3.5 md:p-2.5" : "p-3.5 sm:p-4"
+          }`}
         >
-          <nav
-            className={`flex flex-col justify-between transition-all duration-300 ${
-              isDesktopCollapsed ? "p-3.5 md:p-2.5" : "p-3.5 sm:p-4"
-            }`}
-          >
-            <div className="space-y-4">
-              {navGroups.map((group, groupIndex) => (
-                <div
-                  key={group.id}
-                  className={
-                    groupIndex > 0 ? "pt-3 border-t border-slate-100" : ""
-                  }
-                >
-                  {group.title && (
-                    <div
-                      className={`px-3 pb-1.5 text-[10px] font-black text-slate-400 uppercase tracking-[1.5px] ${
-                        isDesktopCollapsed ? "md:hidden" : ""
-                      }`}
-                    >
-                      {group.title}
-                    </div>
-                  )}
+          <div className="space-y-4">
+            {navGroups.map((group, groupIndex) => (
+              <div
+                key={group.id}
+                className={
+                  groupIndex > 0 ? "pt-3 border-t border-slate-100" : ""
+                }
+              >
+                {group.title && (
+                  <div
+                    className={`px-3 pb-1.5 text-[10px] font-black text-slate-400 uppercase tracking-[1.5px] ${
+                      isDesktopCollapsed ? "md:hidden" : ""
+                    }`}
+                  >
+                    {group.title}
+                  </div>
+                )}
 
-                  <div className="space-y-1">
-                    {group.items.map((item) => {
-                      const active = isActive(item.matchPath);
-                      return (
-                        <motion.div
-                          key={item.href}
-                          whileHover={{ x: 3 }}
-                          whileTap={{ scale: 0.98 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 450,
-                            damping: 30,
-                          }}
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const active = isActive(item.matchPath);
+                    return (
+                      <motion.div
+                        key={item.href}
+                        whileHover={{ x: 3 }}
+                        whileTap={{ scale: 0.98 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 450,
+                          damping: 30,
+                        }}
+                      >
+                        <Link
+                          href={item.href}
+                          title={isDesktopCollapsed ? item.label : undefined}
+                          className={`relative flex items-center rounded-xl text-sm font-bold transition-colors duration-200 group ${
+                            isDesktopCollapsed
+                              ? "gap-3 px-3 py-2.5 md:justify-center md:p-3"
+                              : "gap-3 px-3 py-2.5"
+                          } ${
+                            active
+                              ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+                              : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                          }`}
                         >
-                          <Link
-                            href={item.href}
-                            title={isDesktopCollapsed ? item.label : undefined}
-                            className={`relative flex items-center rounded-xl text-sm font-bold transition-colors duration-200 group ${
-                              isDesktopCollapsed
-                                ? "gap-3 px-3 py-2.5 md:justify-center md:p-3"
-                                : "gap-3 px-3 py-2.5"
-                            } ${
+                          <span
+                            className={`shrink-0 transition-transform duration-200 ${
                               active
-                                ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
-                                : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                                ? "text-white scale-105"
+                                : "text-slate-400 group-hover:text-blue-600 group-hover:scale-105"
                             }`}
                           >
-                            <span
-                              className={`shrink-0 transition-transform duration-200 ${
-                                active
-                                  ? "text-white scale-105"
-                                  : "text-slate-400 group-hover:text-blue-600 group-hover:scale-105"
-                              }`}
-                            >
-                              {item.icon}
-                            </span>
+                            {item.icon}
+                          </span>
 
-                            <span
-                              className={`truncate ${
-                                isDesktopCollapsed ? "md:hidden" : ""
-                              }`}
-                            >
-                              {item.label}
-                            </span>
-                          </Link>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
+                          <span
+                            className={`truncate ${
+                              isDesktopCollapsed ? "md:hidden" : ""
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                        </Link>
+                      </motion.div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
+          </div>
 
-            {/* Logout Button */}
-            <div className="mt-5 pt-3 border-t border-slate-100">
-              <motion.button
-                type="button"
-                whileHover={{ x: 3 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={handleLogout}
-                title={isDesktopCollapsed ? t("logout") : undefined}
-                className={`flex items-center w-full rounded-xl text-sm font-bold text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors duration-200 cursor-pointer ${
-                  isDesktopCollapsed
-                    ? "gap-3 px-3 py-2.5 md:justify-center md:p-3"
-                    : "gap-3 px-3 py-2.5"
-                }`}
-              >
-                <IconLogout />
-                <span className={isDesktopCollapsed ? "md:hidden" : ""}>
-                  {t("logout")}
-                </span>
-              </motion.button>
-            </div>
-          </nav>
-        </div>
-      </AnimatePresence>
+          {/* Logout Button */}
+          <div className="mt-5 pt-3 border-t border-slate-100">
+            <motion.button
+              type="button"
+              whileHover={{ x: 3 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={handleLogout}
+              title={isDesktopCollapsed ? t("logout") : undefined}
+              className={`flex items-center w-full rounded-xl text-sm font-bold text-red-500 hover:bg-red-50 hover:text-red-600 transition-colors duration-200 cursor-pointer ${
+                isDesktopCollapsed
+                  ? "gap-3 px-3 py-2.5 md:justify-center md:p-3"
+                  : "gap-3 px-3 py-2.5"
+              }`}
+            >
+              <IconLogout />
+              <span className={isDesktopCollapsed ? "md:hidden" : ""}>
+                {t("logout")}
+              </span>
+            </motion.button>
+          </div>
+        </nav>
+      </div>
     </aside>
   );
 };

@@ -153,6 +153,7 @@
     "noResults": "Майстрів не знайдено."
   },
   "add_specialist": {
+    "clearLocation": "Очистити локацію",
     "draft_restored": "Відновлено незбережену чернетку з локального сховища браузера.",
     "reset_draft": "Скинути чернетку",
     "executor_profile_type": "Тип профілю виконавця",
@@ -234,6 +235,13 @@
     "Delete": "Видалити"
   },
   "specialists": {
+    "clear_recent": "Очистити",
+    "remove_recent": "Прибрати зі списку",
+    "specialist_default": "Спеціаліст",
+    "score_label": "Рейтинг {score}%",
+    "score_tooltip": "Комбінована оцінка: рейтинг + ціна",
+    "rating_aria": "Рейтинг {rating} з 5",
+    "verified_specialist": "Перевірений спеціаліст",
     "km_from_you": "~{distance} км від вас",
     "watchlist_add": "+ В обране",
     "watchlist_saved": "✓ В обраному",
@@ -798,5 +806,114 @@
     "err_no_days": "Оберіть принаймні один день тижня.",
     "err_no_city": "Вкажіть місто для офлайн-події.",
     "err_save_failed": "Не вдалося зберегти графік події."
+  },
+  "eventsNotifications": {
+    "fetchError": "Не вдалося завантажити події.",
+    "deleteSuccess": "Подію успішно видалено.",
+    "deleteError": "Не вдалося видалити подію.",
+    "saveSuccess": "Подію успішно збережено.",
+    "saveError": "Не вдалося зберегти подію."
+  },
+  "authNotifications": {
+    "sessionExpired": "Сесія застаріла. Будь ласка, оновіть сторінку."
+  },
+  "publicApiErrors": {
+    "fetchSpecialists": "Не вдалося завантажити спеціалістів.",
+    "fetchSpecialist": "Не вдалося завантажити дані спеціаліста.",
+    "fetchProducts": "Не вдалося завантажити товари.",
+    "fetchProduct": "Не вдалося завантажити товар.",
+    "fetchServices": "Не вдалося завантажити послуги.",
+    "fetchActiveEvents": "Не вдалося завантажити активні події.",
+    "fetchActiveEvent": "Не вдалося завантажити подію.",
+    "createOrder": "Не вдалося створити замовлення.",
+    "fetchTestimonials": "Не вдалося завантажити відгуки.",
+    "fetchServiceCategories": "Не вдалося завантажити категорії послуг.",
+    "fetchProductCategories": "Не вдалося завантажити категорії товарів."
+  },
+  "favoritesNotifications": {
+    "toggleError": "Не вдалося оновити список обраних.",
+    "fetchError": "Не вдалося завантажити обраних спеціалістів.",
+    "fetchIdsError": "Не вдалося завантажити список ID обраних спеціалістів."
+  },
+  "eventSchedulesNotifications": {
+    "fetchError": "Не вдалося завантажити розклади подій.",
+    "createError": "Не вдалося створити розклад події.",
+    "updateError": "Не вдалося оновити розклад події.",
+    "deleteError": "Не вдалося видалити розклад події."
+  },
+  "categoriesNotifications": {
+    "fetchError": "Не вдалося завантажити категорії.",
+    "createError": "Не вдалося створити категорію.",
+    "updateError": "Не вдалося оновити категорію.",
+    "saveSuccess": "Категорію успішно збережено.",
+    "deleteSuccess": "Категорію успішно видалено.",
+    "deleteError": "Не вдалося видалити категорію."
+  },
+  "newsNotifications": {
+    "fetchError": "Не вдалося завантажити новини.",
+    "createError": "Не вдалося створити новину.",
+    "updateError": "Не вдалося оновити новину.",
+    "saveSuccess": "Новину успішно збережено.",
+    "deleteSuccess": "Новину успішно видалено.",
+    "deleteError": "Не вдалося видалити новину."
+  },
+  "ordersNotifications": {
+    "fetchError": "Не вдалося завантажити замовлення."
+  },
+  "productCategoriesNotifications": {
+    "fetchError": "Не вдалося завантажити категорії товарів.",
+    "createError": "Не вдалося створити категорію товару.",
+    "updateError": "Не вдалося оновити категорію товару.",
+    "saveSuccess": "Категорію товару успішно збережено.",
+    "deleteSuccess": "Категорію товару успішно видалено.",
+    "deleteError": "Не вдалося видалити категорію товару."
+  },
+  "productsNotifications": {
+    "fetchError": "Не вдалося завантажити товари.",
+    "createError": "Не вдалося створити товар.",
+    "updateError": "Не вдалося оновити товар.",
+    "saveSuccess": "Товар успішно збережено.",
+    "deleteSuccess": "Товар успішно видалено.",
+    "deleteError": "Не вдалося видалити товар."
+  },
+  "profileNotifications": {
+    "fetchError": "Не вдалося завантажити профіль.",
+    "updateError": "Не вдалося зберегти профіль.",
+    "avatarUploadError": "Не вдалося завантажити фото."
+  },
+  "roleRequestsNotifications": {
+    "createSuccess": "Запит успішно надіслано.",
+    "createError": "Не вдалося надіслати запит на зміну ролі.",
+    "fetchError": "Не вдалося завантажити запити на зміну ролі.",
+    "updateSuccess": "Запит успішно оновлено.",
+    "updateError": "Не вдалося оновити запит на зміну ролі.",
+    "deleteSuccess": "Запит успішно видалено.",
+    "deleteError": "Не вдалося видалити запит на зміну ролі."
+  },
+  "serviceCategoriesNotifications": {
+    "fetchError": "Не вдалося завантажити категорії послуг.",
+    "createError": "Не вдалося створити категорію послуги.",
+    "updateError": "Не вдалося оновити категорію послуги.",
+    "saveSuccess": "Категорію послуги успішно збережено.",
+    "deleteSuccess": "Категорію послуги успішно видалено.",
+    "deleteError": "Не вдалося видалити категорію послуги."
+  },
+  "specialistsNotifications": {
+    "fetchError": "Не вдалося завантажити спеціалістів.",
+    "createSuccess": "Спеціаліста успішно створено.",
+    "createError": "Не вдалося створити спеціаліста.",
+    "updateSuccess": "Дані спеціаліста успішно оновлено.",
+    "updateError": "Не вдалося оновити дані спеціаліста.",
+    "hideSuccess": "Статус спеціаліста змінено.",
+    "hideError": "Не вдалося приховати спеціаліста.",
+    "deleteSuccess": "Спеціаліста успішно видалено.",
+    "deleteError": "Не вдалося видалити спеціаліста.",
+    "moderateSuccess": "Модерацію спеціаліста успішно виконано.",
+    "moderateError": "Не вдалося виконати модерацію спеціаліста."
+  },
+  "usersNotifications": {
+    "fetchError": "Не вдалося завантажити користувачів.",
+    "saveError": "Не вдалося зберегти дані користувача.",
+    "deleteError": "Не вдалося видалити користувача."
   }
 }

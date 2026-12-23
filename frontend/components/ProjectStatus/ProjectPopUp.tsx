@@ -3,14 +3,18 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
+import axios from "axios";
 import { Link } from "@/navigation";
-import { BASE_URL } from "@/helper/CONST";
+import api from "@/helper/api/axios";
+
+const USER_INTEREST_KEY = "uaway_user_interested";
+const SPECIALIST_INTEREST_KEY = "uaway_specialist_interested";
 
 export default function ProjectPopUp() {
   const t = useTranslations("content");
   const [stats, setStats] = useState({ usersCount: 0, specialistsCount: 0 });
 
-  // Об'єднуємо всі стани, що залежать від клієнта
+  // Group all client-only states to avoid hydration mismatch
   const [clientData, setClientData] = useState({
     isMounted: false,
     hasUserClicked: false,
@@ -18,55 +22,62 @@ export default function ProjectPopUp() {
   });
 
   useEffect(() => {
-    // 1. Спочатку завантажуємо статистику (зовнішній API)
-    fetch(`${BASE_URL}/stats`)
-      .then((res) => res.json())
-      .then((data) => setStats(data))
-      .catch((err) => console.error("Stats fetch error:", err));
+    const controller = new AbortController();
 
-    // 2. Читаємо localStorage і позначаємо монтаж одним викликом
+    // 1. Load stats from backend API
+    api
+      .get("/stats", { signal: controller.signal })
+      .then(({ data }) => {
+        if (data) setStats(data);
+      })
+      .catch((err) => {
+        if (axios.isCancel(err)) return;
+        console.error("Stats fetch error:", err);
+      });
+
+    // 2. Read localStorage and mark component as mounted after a short delay
     const timer = setTimeout(() => {
-      const userStored =
-        localStorage.getItem("uaway_user_interested") === "true";
+      const userStored = localStorage.getItem(USER_INTEREST_KEY) === "true";
       const specStored =
-        localStorage.getItem("uaway__specialist_interested") === "true";
+        localStorage.getItem(SPECIALIST_INTEREST_KEY) === "true";
 
       setClientData({
         isMounted: true,
         hasUserClicked: userStored,
         hasSpecialistClicked: specStored,
       });
-    }, 1500); // 1.5 секунди затримки
+    }, 1500);
 
-    return () => clearTimeout(timer); // Очищення таймера при розмонтуванні
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
 
-  // Якщо ще не на клієнті — нічого не рендеримо (уникаємо помилки гідратації)
+  // Avoid rendering on SSR / before client mount
   if (!clientData.isMounted) return null;
 
   const handleUserInterest = async () => {
     if (clientData.hasUserClicked) return;
-    const res = await fetch(`${BASE_URL}/stats/user-interest`, {
-      method: "POST",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setStats(data);
+    try {
+      const { data } = await api.post("/stats/user-interest");
+      if (data) setStats(data);
       setClientData((prev) => ({ ...prev, hasUserClicked: true }));
-      localStorage.setItem("uaway_user_interested", "true");
+      localStorage.setItem(USER_INTEREST_KEY, "true");
+    } catch (err) {
+      console.error("User interest error:", err);
     }
   };
 
   const handleSpecialistInterest = async () => {
     if (clientData.hasSpecialistClicked) return;
-    const res = await fetch(`${BASE_URL}/stats/specialists-interest`, {
-      method: "POST",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setStats(data);
+    try {
+      const { data } = await api.post("/stats/specialists-interest");
+      if (data) setStats(data);
       setClientData((prev) => ({ ...prev, hasSpecialistClicked: true }));
-      localStorage.setItem("uaway__specialist_interested", "true");
+      localStorage.setItem(SPECIALIST_INTEREST_KEY, "true");
+    } catch (err) {
+      console.error("Specialist interest error:", err);
     }
   };
 

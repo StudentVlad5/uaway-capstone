@@ -153,6 +153,7 @@
     "noResults": "Keine Meister gefunden."
   },
   "add_specialist": {
+    "clearLocation": "Standort löschen",
     "draft_restored": "Nicht gespeicherter Entwurf aus dem lokalen Browserspeicher wiederhergestellt.",
     "reset_draft": "Entwurf zurücksetzen",
     "executor_profile_type": "Profiltyp des Anbieters",
@@ -234,6 +235,13 @@
     "Delete this specialist?": "Diesen Spezialisten löschen?"
   },
   "specialists": {
+    "clear_recent": "Löschen",
+    "remove_recent": "Aus der Liste entfernen",
+    "specialist_default": "Spezialist",
+    "score_label": "Bewertung {score}%",
+    "score_tooltip": "Gesamtwert: Bewertung + Preis",
+    "rating_aria": "Bewertung {rating} von 5",
+    "verified_specialist": "Verifizierter Spezialist",
     "km_from_you": "~{distance} km entfernt",
     "watchlist_add": "+ Merken",
     "watchlist_saved": "✓ Gemerkt",
@@ -798,5 +806,114 @@
     "err_no_days": "Wähle mindestens einen Wochentag aus.",
     "err_no_city": "Bitte gib eine Stadt für Offline-Veranstaltungen an.",
     "err_save_failed": "Zeitplan konnte nicht gespeichert werden."
+  },
+  "eventsNotifications": {
+    "fetchError": "Veranstaltungen konnten nicht geladen werden.",
+    "deleteSuccess": "Veranstaltung erfolgreich gelöscht.",
+    "deleteError": "Veranstaltung konnte nicht gelöscht werden.",
+    "saveSuccess": "Veranstaltung erfolgreich gespeichert.",
+    "saveError": "Veranstaltung konnte nicht gespeichert werden."
+  },
+  "authNotifications": {
+    "sessionExpired": "Sitzung abgelaufen. Bitte aktualisieren Sie die Seite."
+  },
+  "publicApiErrors": {
+    "fetchSpecialists": "Spezialisten konnten nicht geladen werden.",
+    "fetchSpecialist": "Spezialist konnte nicht geladen werden.",
+    "fetchProducts": "Produkte konnten nicht geladen werden.",
+    "fetchProduct": "Produkt konnte nicht geladen werden.",
+    "fetchServices": "Dienstleistungen konnten nicht geladen werden.",
+    "fetchActiveEvents": "Aktive Veranstaltungen konnten nicht geladen werden.",
+    "fetchActiveEvent": "Aktive Veranstaltung konnte nicht geladen werden.",
+    "createOrder": "Bestellung konnte nicht erstellt werden.",
+    "fetchTestimonials": "Bewertungen konnten nicht geladen werden.",
+    "fetchServiceCategories": "Dienstleistungskategorien konnten nicht geladen werden.",
+    "fetchProductCategories": "Produktkategorien konnten nicht geladen werden."
+  },
+  "favoritesNotifications": {
+    "toggleError": "Favoriten konnten nicht aktualisiert werden.",
+    "fetchError": "Favorisierte Spezialisten konnten nicht geladen werden.",
+    "fetchIdsError": "IDs der favorisierten Spezialisten konnten nicht geladen werden."
+  },
+  "eventSchedulesNotifications": {
+    "fetchError": "Veranstaltungszeitpläne konnten nicht geladen werden.",
+    "createError": "Veranstaltungszeitplan konnte nicht erstellt werden.",
+    "updateError": "Veranstaltungszeitplan konnte nicht aktualisiert werden.",
+    "deleteError": "Veranstaltungszeitplan konnte nicht gelöscht werden."
+  },
+  "categoriesNotifications": {
+    "fetchError": "Kategorien konnten nicht geladen werden.",
+    "createError": "Kategorie konnte nicht erstellt werden.",
+    "updateError": "Kategorie konnte nicht aktualisiert werden.",
+    "saveSuccess": "Kategorie erfolgreich gespeichert.",
+    "deleteSuccess": "Kategorie erfolgreich gelöscht.",
+    "deleteError": "Kategorie konnte nicht gelöscht werden."
+  },
+  "newsNotifications": {
+    "fetchError": "Nachrichten konnten nicht geladen werden.",
+    "createError": "Nachricht konnte nicht erstellt werden.",
+    "updateError": "Nachricht konnte nicht aktualisiert werden.",
+    "saveSuccess": "Nachricht erfolgreich gespeichert.",
+    "deleteSuccess": "Nachricht erfolgreich gelöscht.",
+    "deleteError": "Nachricht konnte nicht gelöscht werden."
+  },
+  "ordersNotifications": {
+    "fetchError": "Bestellungen konnten nicht geladen werden."
+  },
+  "productCategoriesNotifications": {
+    "fetchError": "Produktkategorien konnten nicht geladen werden.",
+    "createError": "Produktkategorie konnte nicht erstellt werden.",
+    "updateError": "Produktkategorie konnte nicht aktualisiert werden.",
+    "saveSuccess": "Produktkategorie erfolgreich gespeichert.",
+    "deleteSuccess": "Produktkategorie erfolgreich gelöscht.",
+    "deleteError": "Produktkategorie konnte nicht gelöscht werden."
+  },
+  "productsNotifications": {
+    "fetchError": "Produkte konnten nicht geladen werden.",
+    "createError": "Produkt konnte nicht erstellt werden.",
+    "updateError": "Produkt konnte nicht aktualisiert werden.",
+    "saveSuccess": "Produkt erfolgreich gespeichert.",
+    "deleteSuccess": "Produkt erfolgreich gelöscht.",
+    "deleteError": "Produkt konnte nicht gelöscht werden."
+  },
+  "profileNotifications": {
+    "fetchError": "Profil konnte nicht geladen werden.",
+    "updateError": "Profil konnte nicht gespeichert werden.",
+    "avatarUploadError": "Profilbild konnte nicht hochgeladen werden."
+  },
+  "roleRequestsNotifications": {
+    "createSuccess": "Anfrage erfolgreich gesendet.",
+    "createError": "Rollenanfrage konnte nicht gesendet werden.",
+    "fetchError": "Rollenanfragen konnten nicht geladen werden.",
+    "updateSuccess": "Anfrage erfolgreich aktualisiert.",
+    "updateError": "Rollenanfrage konnte nicht aktualisiert werden.",
+    "deleteSuccess": "Anfrage erfolgreich gelöscht.",
+    "deleteError": "Rollenanfrage konnte nicht gelöscht werden."
+  },
+  "serviceCategoriesNotifications": {
+    "fetchError": "Dienstleistungskategorien konnten nicht geladen werden.",
+    "createError": "Dienstleistungskategorie konnte nicht erstellt werden.",
+    "updateError": "Dienstleistungskategorie konnte nicht aktualisiert werden.",
+    "saveSuccess": "Dienstleistungskategorie erfolgreich gespeichert.",
+    "deleteSuccess": "Dienstleistungskategorie erfolgreich gelöscht.",
+    "deleteError": "Dienstleistungskategorie konnte nicht gelöscht werden."
+  },
+  "specialistsNotifications": {
+    "fetchError": "Spezialisten konnten nicht geladen werden.",
+    "createSuccess": "Spezialist erfolgreich erstellt.",
+    "createError": "Spezialist konnte nicht erstellt werden.",
+    "updateSuccess": "Spezialist erfolgreich aktualisiert.",
+    "updateError": "Spezialist konnte nicht aktualisiert werden.",
+    "hideSuccess": "Status des Spezialisten geändert.",
+    "hideError": "Spezialist konnte nicht ausgeblendet werden.",
+    "deleteSuccess": "Spezialist erfolgreich gelöscht.",
+    "deleteError": "Spezialist konnte nicht gelöscht werden.",
+    "moderateSuccess": "Spezialist erfolgreich moderiert.",
+    "moderateError": "Spezialist konnte nicht moderiert werden."
+  },
+  "usersNotifications": {
+    "fetchError": "Benutzer konnten nicht geladen werden.",
+    "saveError": "Benutzer konnte nicht gespeichert werden.",
+    "deleteError": "Benutzer konnte nicht gelöscht werden."
   }
 }

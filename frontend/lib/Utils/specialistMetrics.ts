@@ -1,7 +1,9 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ISpecialist } from "@/helper/types/specialist";
 
-const RECENT_MASTERS_KEY = "uaway_recent_masters";
+export const RECENT_MASTERS_KEY = "uaway_recent_masters";
+export const RECENT_MASTERS_EVENT = "uaway:recent-masters-updated";
+
 const USER_COORDS_KEY = "uaway_user_coords";
 const FILTER_COORDS_KEY = "uaway_filter_coords";
 const COORDS_EVENT = "uaway:coords-updated";
@@ -16,6 +18,13 @@ export interface Coordinates {
 export interface ResolvedLocationResult {
   coords: Coordinates | null;
   source: "prop" | "filter" | "user" | null;
+}
+
+export interface RecentSpecialistSnapshot {
+  _id: string;
+  name?: Record<string, string>;
+  specialty?: Record<string, string>;
+  imageUrl?: string;
 }
 
 export function calculateDistanceKm(
@@ -241,28 +250,88 @@ export function sortSpecialistsByRecommended(
   );
 }
 
-export function trackRecentSpecialist(specialistId: string): void {
-  if (typeof window === "undefined" || !specialistId) return;
+/* ===================== RECENT SPECIALISTS ===================== */
+
+/**
+ * Reads recently viewed specialist snapshots from localStorage.
+ * Safely skips legacy plain-string ID entries.
+ */
+export function getRecentSpecialists(): RecentSpecialistSnapshot[] {
+  if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(RECENT_MASTERS_KEY);
-    const existing: string[] = raw ? JSON.parse(raw) : [];
-    const updated = [
-      specialistId,
-      ...existing.filter((id) => id !== specialistId),
-    ].slice(0, MAX_RECENT_MASTERS);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is RecentSpecialistSnapshot =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof item._id === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Adds or moves a specialist snapshot to the front of the recent list (max 6 items).
+ */
+export function trackRecentSpecialist(
+  specialist: RecentSpecialistSnapshot,
+): void {
+  if (typeof window === "undefined" || !specialist?._id) return;
+  try {
+    const existing = getRecentSpecialists().filter(
+      (item) => item._id !== specialist._id,
+    );
+
+    const snapshot: RecentSpecialistSnapshot = {
+      _id: specialist._id,
+      name: specialist.name,
+      specialty: specialist.specialty,
+      imageUrl: specialist.imageUrl,
+    };
+
+    const updated = [snapshot, ...existing].slice(0, MAX_RECENT_MASTERS);
     localStorage.setItem(RECENT_MASTERS_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event(RECENT_MASTERS_EVENT));
   } catch {
     // Ignore storage errors
   }
 }
 
-export function getRecentSpecialistIds(): string[] {
-  if (typeof window === "undefined") return [];
+/**
+ * Removes a single specialist from the recently viewed list.
+ */
+export function removeRecentSpecialist(specialistId: string): void {
+  if (typeof window === "undefined") return;
   try {
-    const raw = localStorage.getItem(RECENT_MASTERS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    const updated = getRecentSpecialists().filter(
+      (item) => item._id !== specialistId,
+    );
+    localStorage.setItem(RECENT_MASTERS_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event(RECENT_MASTERS_EVENT));
   } catch {
-    return [];
+    // Ignore storage errors
   }
+}
+
+/**
+ * Clears all recently viewed specialists from localStorage.
+ */
+export function clearRecentSpecialists(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(RECENT_MASTERS_KEY);
+    window.dispatchEvent(new Event(RECENT_MASTERS_EVENT));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Returns only the IDs of recently viewed specialists (backward compatibility).
+ */
+export function getRecentSpecialistIds(): string[] {
+  return getRecentSpecialists().map((item) => item._id);
 }
