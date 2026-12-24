@@ -63,6 +63,7 @@ type ExtendedSpecialist = ISpecialist & {
     teamSize?: number;
   };
 };
+
 export default function SingleMasterClient({
   initialMaster,
 }: {
@@ -70,12 +71,18 @@ export default function SingleMasterClient({
 }) {
   const master = initialMaster;
   const locale = useLocale() as Lang;
-  const masterName = initialMaster.name[locale] || initialMaster.name.uk;
+  const t = useTranslations("specialists");
+
+  const masterName =
+    initialMaster.name?.[locale] ||
+    initialMaster.name?.uk ||
+    initialMaster.name?.en ||
+    t("specialist_default");
+
   const [index, setIndex] = useState(-1);
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const slides = master?.portfolio?.map((src) => ({ src })) || [];
-  const t = useTranslations("specialists");
 
   useEffect(() => {
     if (master?._id) {
@@ -144,7 +151,7 @@ export default function SingleMasterClient({
             <div className="relative h-[460px] w-full rounded-[40px] overflow-hidden shadow-2xl ring-4 ring-gray-50">
               <Image
                 src={master.imageUrl || defaultImage}
-                alt={master.name[locale] || master.name.uk || "Master"}
+                alt={masterName}
                 fill
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 80vw, 1200px"
                 priority
@@ -165,7 +172,7 @@ export default function SingleMasterClient({
                       isAvailable ? "bg-white animate-pulse" : "bg-amber-100"
                     }`}
                   />
-                  {isAvailable ? "Available" : "Busy"}
+                  {isAvailable ? t("available") : t("busy")}
                 </span>
               </div>
             </div>
@@ -177,7 +184,7 @@ export default function SingleMasterClient({
               className="w-full py-4 px-6 bg-nl-red text-white rounded-3xl font-black text-lg uppercase tracking-wide shadow-xl shadow-nl-red/25 hover:scale-[1.02] active:scale-[0.99] transition flex items-center justify-center gap-3 cursor-pointer"
             >
               <CalendarPlus size={24} />
-              <span>{t("Order") || "Замовити послугу"}</span>
+              <span>{t("Order")}</span>
             </button>
 
             <div className="bg-ua-blue/5 rounded-3xl p-6 border border-ua-blue/10 space-y-4">
@@ -222,13 +229,13 @@ export default function SingleMasterClient({
             <div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="bg-nl-red text-white px-5 py-1.5 rounded-full text-sm font-black uppercase tracking-widest shadow-md">
-                  {master.specialty[locale] || master.specialty.uk}
+                  {master.specialty?.[locale] || master.specialty?.uk}
                 </span>
 
                 {master.entityType === "company" && (
                   <span className="inline-flex items-center gap-1.5 bg-slate-900 text-white px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
                     <Building2 size={14} />
-                    Company
+                    {t("company_badge")}
                     {master.companyDetails?.teamSize
                       ? ` (${master.companyDetails.teamSize})`
                       : ""}
@@ -243,7 +250,7 @@ export default function SingleMasterClient({
               </div>
 
               <h1 className="text-4xl md:text-6xl font-black text-nl-blue mt-5 leading-tight">
-                {master.name[locale] || master.name.uk}
+                {masterName}
               </h1>
 
               {/* Rating & Trust Summary Bar */}
@@ -261,21 +268,23 @@ export default function SingleMasterClient({
                 {rankingPercent !== null && (
                   <div
                     className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700 tabular-nums"
-                    title="Composite score: Bayesian rating + price"
+                    title={t("score_tooltip")}
                   >
-                    <span>Score {rankingPercent}%</span>
+                    <span>{t("score_label", { score: rankingPercent })}</span>
                   </div>
                 )}
 
                 <div className="inline-flex items-center gap-2 bg-slate-50 border border-slate-200 px-4 py-2 rounded-2xl text-sm font-bold text-slate-700">
                   <ClipboardCheck size={18} className="text-ua-blue" />
-                  <span>{completedOrders} completed</span>
+                  <span>
+                    {t("completed_orders", { count: completedOrders })}
+                  </span>
                 </div>
 
                 {master.performanceMetrics?.isVerifiedDocuments && (
                   <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl text-sm font-bold text-emerald-700">
                     <ShieldCheck size={18} />
-                    <span>Verified</span>
+                    <span>{t("verified_short")}</span>
                   </div>
                 )}
               </div>
@@ -329,15 +338,14 @@ export default function SingleMasterClient({
 
               <div className="flex flex-col justify-between p-6 bg-slate-50 rounded-3xl border-2 border-slate-100">
                 <p className="text-sm font-semibold text-slate-600 leading-relaxed">
-                  Direct phone and messenger contacts are shared automatically
-                  once the specialist confirms your service request.
+                  {t("contacts_privacy_notice")}
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsOrderModalOpen(true)}
                   className="mt-4 py-3 px-5 bg-ua-blue text-white rounded-2xl font-bold text-sm hover:opacity-95 transition w-fit cursor-pointer"
                 >
-                  {t("Order") || "Замовити послугу"}
+                  {t("Order")}
                 </button>
               </div>
             </div>
@@ -375,7 +383,7 @@ export default function SingleMasterClient({
                       >
                         <Image
                           src={url}
-                          alt={`Portfolio ${idx}`}
+                          alt={t("portfolio_image_alt", { index: idx + 1 })}
                           fill
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                           priority
@@ -410,12 +418,16 @@ export default function SingleMasterClient({
                 <div>
                   <h4 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-3">
                     <MessageSquareQuote size={28} className="text-ua-blue" />
-                    <span>Reviews ({writtenReviewsCount})</span>
+                    <span>
+                      {t("reviews_heading", { count: writtenReviewsCount })}
+                    </span>
                   </h4>
                   {hasRatingsWithoutText && (
                     <p className="text-xs font-semibold text-slate-500 mt-1">
-                      Based on {totalRatingsCount} total ratings ·{" "}
-                      {writtenReviewsCount} with written feedback
+                      {t("reviews_summary", {
+                        total: totalRatingsCount,
+                        written: writtenReviewsCount,
+                      })}
                     </p>
                   )}
                 </div>
@@ -427,10 +439,10 @@ export default function SingleMasterClient({
                   </span>
                 </div>
               </div>
+
               {reviews.length === 0 ? (
                 <div className="bg-slate-50 rounded-3xl p-6 text-slate-500 text-sm font-medium border border-slate-100">
-                  No written reviews yet. Be the first to order a service and
-                  leave feedback!
+                  {t("no_reviews_yet")}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

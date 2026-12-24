@@ -1,23 +1,42 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import User from "../models/user.model.js";
 import crypto from "crypto";
+import User from "../models/user.model.js";
 import { sendRegistrationEmail } from "../helper/email_notifications.js";
 
-const JWT_SECRET = process.env.SECRET_KEY || "supersecretjwt";
+const JWT_SECRET = process.env.SECRET_KEY;
+if (!JWT_SECRET || !JWT_SECRET.trim()) {
+  throw new Error("Missing required environment variable: SECRET_KEY");
+}
 
-// Реєстрація
+// User registration
 export const register = async (req, res) => {
   try {
-    const { email, password, phone } = req.body;
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const { password, phone } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        code: "EMAIL_AND_PASSWORD_REQUIRED",
+        message: "Email and password are required",
+      });
+    }
+
     const exists = await User.findOne({ email });
-    if (exists)
-      return res.status(400).json({ message: "Email already registered" });
+    if (exists) {
+      return res.status(400).json({
+        code: "EMAIL_ALREADY_REGISTERED",
+        message: "Email already registered",
+      });
+    }
 
     const hashed = await bcrypt.hash(password, 10);
 
     const token = crypto.randomBytes(32).toString("hex");
-    const tokenExpires = Date.now() + 24 * 60 * 60 * 1000; // діє 24 години
+    const tokenExpires = Date.now() + 24 * 60 * 60 * 1000; // Valid for 24 hours
 
     const user = await User.create({
       email,
@@ -32,34 +51,57 @@ export const register = async (req, res) => {
 
     const verifyUrl = `https://uaway.eu/verify-email?token=${token}`;
     await sendRegistrationEmail(email, verifyUrl);
-    res
-      .status(201)
-      .json({ message: "User created", user: { email: user.email } });
+
+    res.status(201).json({
+      code: "USER_CREATED",
+      message: "User created",
+      user: { email: user.email },
+    });
   } catch (err) {
-    res.status(500).json({ message: "Registration error", error: err.message });
+    console.error("Registration error:", err);
+    res.status(500).json({
+      code: "REGISTRATION_ERROR",
+      message: "Registration error",
+    });
   }
 };
 
-//  Логін
+// User login
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const { password } = req.body;
+
     if (!email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Email та пароль є обов'язковими" });
+      return res.status(400).json({
+        code: "EMAIL_AND_PASSWORD_REQUIRED",
+        message: "Email and password are required",
+      });
     }
+
     const user = await User.findOne({ email }).select("+password");
     if (!user) {
-      return res.status(401).json({ message: "Неправильний email або пароль" });
+      return res.status(401).json({
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password",
+      });
     }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(401).json({ message: "Неправильний email або пароль" });
+      return res.status(401).json({
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password",
+      });
     }
+
     const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, {
       expiresIn: "1d",
     });
+
     user.password = undefined;
     res.status(200).json({
       token,
@@ -71,13 +113,16 @@ export const login = async (req, res) => {
   } catch (error) {
     console.error("Login error:", error);
     res.status(500).json({
-      message: "Помилка сервера під час входу",
-      error: error.message,
+      code: "LOGIN_ERROR",
+      message: "Server error during login",
     });
   }
 };
 
-// Логаут
+// User logout
 export async function logout(req, res) {
-  res.status(200).json({ message: "Logged out successfully" });
+  res.status(200).json({
+    code: "LOGOUT_SUCCESS",
+    message: "Logged out successfully",
+  });
 }

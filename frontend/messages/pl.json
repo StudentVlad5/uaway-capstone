@@ -237,6 +237,15 @@
     "Delete": "Usuń"
   },
   "specialists": {
+    "busy": "Zajęty",
+    "company_badge": "Firma",
+    "completed_orders": "{count} ukończono",
+    "verified_short": "Zweryfikowano",
+    "contacts_privacy_notice": "Bezpośredni numer telefonu i kontakty do komunikatorów są udostępniane automatycznie po potwierdzeniu zlecenia przez specjalistę.",
+    "portfolio_image_alt": "Praca z portfolio {index}",
+    "reviews_heading": "Opinie ({count})",
+    "reviews_summary": "Na podstawie {total} ocen · {written} z pisemną opinią",
+    "no_reviews_yet": "Brak pisemnych opinii. Bądź pierwszą osobą, która zamówi usługę i zostawi opinię!",
     "clear_recent": "Wyczyść",
     "remove_recent": "Usuń z listy",
     "specialist_default": "Specjalista",
@@ -817,7 +826,11 @@
     "saveError": "Nie udało się zapisać wydarzenia."
   },
   "authNotifications": {
-    "sessionExpired": "Sesja wygasła. Odśwież stronę."
+    "sessionExpired": "Sesja wygasła. Odśwież stronę.",
+    "VERIFICATION_TOKEN_REQUIRED": "Token weryfikacyjny jest wymagany.",
+    "INVALID_OR_EXPIRED_TOKEN": "Token jest nieprawidłowy lub wygasł.",
+    "EMAIL_VERIFIED": "Adres email został pomyślnie zweryfikowany!",
+    "EMAIL_VERIFY_ERROR": "Błąd podczas weryfikacji adresu email."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Nie udało się pobrać specjalistów.",
@@ -917,5 +930,35 @@
     "fetchError": "Nie udało się pobrać użytkowników.",
     "saveError": "Nie udało się zapisać danych użytkownika.",
     "deleteError": "Nie udało się usunąć użytkownika."
+  },
+  "userControllerNotifications": {
+    "USER_NOT_FOUND": "Nie znaleziono użytkownika.",
+    "NO_VALID_FIELDS": "Brak prawidłowych pól do aktualizacji.",
+    "FILE_REQUIRED": "Nie dostarczono pliku.",
+    "AVATAR_UPDATED": "Awatar został pomyślnie zaktualizowany.",
+    "AVATAR_UPLOAD_ERROR": "Błąd serwera podczas przesyłania awatara.",
+    "USER_DELETED": "Użytkownik i powiązane obrazy zostały pomyślnie usunięte.",
+    "FAVORITE_ADDED": "Dodano do ulubionych.",
+    "FAVORITE_REMOVED": "Usunięto z ulubionych.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "Email i hasło są wymagane.",
+    "EMAIL_ALREADY_REGISTERED": "Ten adres email jest już zarejestrowany.",
+    "USER_CREATED": "Konto zostało pomyślnie utworzone.",
+    "REGISTRATION_ERROR": "Błąd serwera podczas rejestracji.",
+    "INVALID_CREDENTIALS": "Nieprawidłowy email lub hasło.",
+    "LOGIN_ERROR": "Błąd serwera podczas logowania.",
+    "LOGOUT_SUCCESS": "Pomyślnie wylogowano."
+  },
+  "roleRequestControllerNotifications": {
+    "INVALID_REQUESTED_ROLE": "Nieprawidłowa żądana rola.",
+    "USER_NOT_FOUND": "Nie znaleziono użytkownika.",
+    "ROLE_NOT_HIGHER": "Nie możesz poprosić o tę rolę, ponieważ Twoja obecna rola jest taka sama lub wyższa.",
+    "PENDING_REQUEST_EXISTS": "Masz już aktywną prośbę w kolejce.",
+    "INVALID_REQUEST_STATUS": "Nieprawidłowy status. Dozwolone są tylko \"approved\" lub \"rejected\".",
+    "ROLE_REQUEST_NOT_FOUND": "Nie znaleziono prośby o zmianę roli.",
+    "ROLE_REQUEST_ALREADY_PROCESSED": "Ta prośba została już przetworzona.",
+    "ROLE_REQUEST_APPROVED": "Prośba została pomyślnie zatwierdzona.",
+    "ROLE_REQUEST_REJECTED": "Prośba została pomyślnie odrzucona.",
+    "ROLE_REQUEST_DELETED": "Prośba o zmianę roli została pomyślnie usunięta.",
+    "SERVER_ERROR": "Błąd serwera."
   }
 }

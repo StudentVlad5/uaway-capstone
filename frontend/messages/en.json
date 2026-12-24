@@ -235,6 +235,15 @@
     "Delete": "Delete"
   },
   "specialists": {
+    "busy": "Busy",
+    "company_badge": "Company",
+    "completed_orders": "{count} completed",
+    "verified_short": "Verified",
+    "contacts_privacy_notice": "Direct phone and messenger contacts are shared automatically once the specialist confirms your service request.",
+    "portfolio_image_alt": "Portfolio work {index}",
+    "reviews_heading": "Reviews ({count})",
+    "reviews_summary": "Based on {total} total ratings · {written} with written feedback",
+    "no_reviews_yet": "No written reviews yet. Be the first to order a service and leave feedback!",
     "clear_recent": "Clear",
     "remove_recent": "Remove from list",
     "specialist_default": "Specialist",
@@ -815,7 +824,11 @@
     "saveError": "Failed to save event."
   },
   "authNotifications": {
-    "sessionExpired": "Session expired. Please refresh the page."
+    "sessionExpired": "Session expired. Please refresh the page.",
+    "VERIFICATION_TOKEN_REQUIRED": "Verification token is required.",
+    "INVALID_OR_EXPIRED_TOKEN": "The token is invalid or expired.",
+    "EMAIL_VERIFIED": "Email has been successfully verified!",
+    "EMAIL_VERIFY_ERROR": "Error verifying email."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Failed to fetch specialists.",
@@ -915,5 +928,35 @@
     "fetchError": "Failed to fetch users.",
     "saveError": "Failed to save user.",
     "deleteError": "Failed to delete user."
+  },
+  "userControllerNotifications": {
+    "USER_NOT_FOUND": "User not found.",
+    "NO_VALID_FIELDS": "No valid fields to update.",
+    "FILE_REQUIRED": "No file provided.",
+    "AVATAR_UPDATED": "Avatar updated successfully.",
+    "AVATAR_UPLOAD_ERROR": "Server error while uploading avatar.",
+    "USER_DELETED": "User and associated images deleted successfully.",
+    "FAVORITE_ADDED": "Added to favorites.",
+    "FAVORITE_REMOVED": "Removed from favorites.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "Email and password are required.",
+    "EMAIL_ALREADY_REGISTERED": "Email is already registered.",
+    "USER_CREATED": "Account created successfully.",
+    "REGISTRATION_ERROR": "Server error during registration.",
+    "INVALID_CREDENTIALS": "Invalid email or password.",
+    "LOGIN_ERROR": "Server error during login.",
+    "LOGOUT_SUCCESS": "Logged out successfully."
+  },
+  "roleRequestControllerNotifications": {
+    "INVALID_REQUESTED_ROLE": "Invalid requested role.",
+    "USER_NOT_FOUND": "User not found.",
+    "ROLE_NOT_HIGHER": "You cannot request this role because your current role is the same or higher.",
+    "PENDING_REQUEST_EXISTS": "You already have an active pending request.",
+    "INVALID_REQUEST_STATUS": "Invalid status. Only \"approved\" or \"rejected\" is allowed.",
+    "ROLE_REQUEST_NOT_FOUND": "Role request not found.",
+    "ROLE_REQUEST_ALREADY_PROCESSED": "This request has already been processed.",
+    "ROLE_REQUEST_APPROVED": "Request successfully approved.",
+    "ROLE_REQUEST_REJECTED": "Request successfully rejected.",
+    "ROLE_REQUEST_DELETED": "Role request deleted successfully.",
+    "SERVER_ERROR": "Server error."
   }
 }

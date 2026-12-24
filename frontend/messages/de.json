@@ -235,6 +235,15 @@
     "Delete this specialist?": "Diesen Spezialisten löschen?"
   },
   "specialists": {
+    "busy": "Beschäftigt",
+    "company_badge": "Unternehmen",
+    "completed_orders": "{count} abgeschlossen",
+    "verified_short": "Verifiziert",
+    "contacts_privacy_notice": "Direkte Telefon- und Messenger-Kontakte werden automatisch geteilt, sobald der Spezialist Ihre Anfrage bestätigt.",
+    "portfolio_image_alt": "Portfolio-Arbeit {index}",
+    "reviews_heading": "Bewertungen ({count})",
+    "reviews_summary": "Basierend auf {total} Bewertungen · {written} mit schriftlichem Feedback",
+    "no_reviews_yet": "Noch keine schriftlichen Bewertungen. Bestellen Sie als Erster eine Dienstleistung und hinterlassen Sie Feedback!",
     "clear_recent": "Löschen",
     "remove_recent": "Aus der Liste entfernen",
     "specialist_default": "Spezialist",
@@ -815,7 +824,11 @@
     "saveError": "Veranstaltung konnte nicht gespeichert werden."
   },
   "authNotifications": {
-    "sessionExpired": "Sitzung abgelaufen. Bitte aktualisieren Sie die Seite."
+    "sessionExpired": "Sitzung abgelaufen. Bitte aktualisieren Sie die Seite.",
+    "VERIFICATION_TOKEN_REQUIRED": "Bestätigungstoken ist erforderlich.",
+    "INVALID_OR_EXPIRED_TOKEN": "Der Token ist ungültig oder abgelaufen.",
+    "EMAIL_VERIFIED": "E-Mail-Adresse wurde erfolgreich bestätigt!",
+    "EMAIL_VERIFY_ERROR": "Fehler bei der Bestätigung der E-Mail-Adresse."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Spezialisten konnten nicht geladen werden.",
@@ -915,5 +928,35 @@
     "fetchError": "Benutzer konnten nicht geladen werden.",
     "saveError": "Benutzer konnte nicht gespeichert werden.",
     "deleteError": "Benutzer konnte nicht gelöscht werden."
+  },
+  "userControllerNotifications": {
+    "USER_NOT_FOUND": "Benutzer nicht gefunden.",
+    "NO_VALID_FIELDS": "Keine gültigen Felder zum Aktualisieren.",
+    "FILE_REQUIRED": "Keine Datei bereitgestellt.",
+    "AVATAR_UPDATED": "Profilbild erfolgreich aktualisiert.",
+    "AVATAR_UPLOAD_ERROR": "Serverfehler beim Hochladen des Profilbilds.",
+    "USER_DELETED": "Benutzer und zugehörige Bilder erfolgreich gelöscht.",
+    "FAVORITE_ADDED": "Zu Favoriten hinzugefügt.",
+    "FAVORITE_REMOVED": "Aus Favoriten entfernt.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "E-Mail und Passwort sind erforderlich.",
+    "EMAIL_ALREADY_REGISTERED": "Diese E-Mail-Adresse ist bereits registriert.",
+    "USER_CREATED": "Konto erfolgreich erstellt.",
+    "REGISTRATION_ERROR": "Serverfehler bei der Registrierung.",
+    "INVALID_CREDENTIALS": "Ungültige E-Mail-Adresse oder falsches Passwort.",
+    "LOGIN_ERROR": "Serverfehler bei der Anmeldung.",
+    "LOGOUT_SUCCESS": "Erfolgreich abgemeldet."
+  },
+  "roleRequestControllerNotifications": {
+    "INVALID_REQUESTED_ROLE": "Ungültige angeforderte Rolle.",
+    "USER_NOT_FOUND": "Benutzer nicht gefunden.",
+    "ROLE_NOT_HIGHER": "Sie können diese Rolle nicht anfordern, da Ihre aktuelle Rolle gleich oder höher ist.",
+    "PENDING_REQUEST_EXISTS": "Sie haben bereits eine aktive Anfrage in der Warteschlange.",
+    "INVALID_REQUEST_STATUS": "Ungültiger Status. Nur \"approved\" oder \"rejected\" ist erlaubt.",
+    "ROLE_REQUEST_NOT_FOUND": "Rollenanfrage nicht gefunden.",
+    "ROLE_REQUEST_ALREADY_PROCESSED": "Diese Anfrage wurde bereits bearbeitet.",
+    "ROLE_REQUEST_APPROVED": "Anfrage erfolgreich genehmigt.",
+    "ROLE_REQUEST_REJECTED": "Anfrage erfolgreich abgelehnt.",
+    "ROLE_REQUEST_DELETED": "Rollenanfrage erfolgreich gelöscht.",
+    "SERVER_ERROR": "Serverfehler."
   }
 }

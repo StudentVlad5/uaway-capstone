@@ -2,7 +2,15 @@ import User from "../models/user.model.js";
 
 export const verifyEmail = async (req, res) => {
   try {
-    const { token } = req.body;
+    const token =
+      typeof req.body?.token === "string" ? req.body.token.trim() : "";
+
+    if (!token) {
+      return res.status(400).json({
+        code: "VERIFICATION_TOKEN_REQUIRED",
+        message: "Verification token is required",
+      });
+    }
 
     const user = await User.findOne({
       verificationTokenEmail: token,
@@ -10,20 +18,27 @@ export const verifyEmail = async (req, res) => {
     });
 
     if (!user) {
-      return res
-        .status(400)
-        .json({ message: "The token is invalid or expired" });
+      return res.status(400).json({
+        code: "INVALID_OR_EXPIRED_TOKEN",
+        message: "The token is invalid or expired",
+      });
     }
 
+    // Clear the exact verification fields defined in user.model.js
     user.emailVerified = true;
-    user.verificationToken = undefined;
-    user.verificationTokenExpires = undefined;
+    user.verificationTokenEmail = undefined;
+    user.verificationTokenEmailExpires = undefined;
     await user.save();
 
-    res.status(200).json({ message: "Mail has been successfully verified!" });
+    res.status(200).json({
+      code: "EMAIL_VERIFIED",
+      message: "Email has been successfully verified!",
+    });
   } catch (err) {
-    res
-      .status(500)
-      .json({ message: "Error verifying email", error: err.message });
+    console.error("Error verifying email:", err);
+    res.status(500).json({
+      code: "EMAIL_VERIFY_ERROR",
+      message: "Error verifying email",
+    });
   }
 };

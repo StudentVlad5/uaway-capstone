@@ -235,6 +235,15 @@
     "Delete": "Verwijderen"
   },
   "specialists": {
+    "busy": "Bezet",
+    "company_badge": "Bedrijf",
+    "completed_orders": "{count} voltooid",
+    "verified_short": "Geverifieerd",
+    "contacts_privacy_notice": "Directe telefoon- en messengercontacten worden automatisch gedeeld zodra de specialist je aanvraag bevestigt.",
+    "portfolio_image_alt": "Portfoliowerk {index}",
+    "reviews_heading": "Beoordelingen ({count})",
+    "reviews_summary": "Gebaseerd op {total} beoordelingen · {written} met geschreven feedback",
+    "no_reviews_yet": "Nog geen geschreven beoordelingen. Wees de eerste die een dienst bestelt en een beoordeling achterlaat!",
     "clear_recent": "Wissen",
     "remove_recent": "Verwijderen uit lijst",
     "specialist_default": "Specialist",
@@ -815,7 +824,11 @@
     "saveError": "Kan evenement niet opslaan."
   },
   "authNotifications": {
-    "sessionExpired": "Sessie verlopen. Vernieuw de pagina."
+    "sessionExpired": "Sessie verlopen. Vernieuw de pagina.",
+    "VERIFICATION_TOKEN_REQUIRED": "Verificatietoken is verplicht.",
+    "INVALID_OR_EXPIRED_TOKEN": "De token is ongeldig of verlopen.",
+    "EMAIL_VERIFIED": "E-mailadres is succesvol geverifieerd!",
+    "EMAIL_VERIFY_ERROR": "Fout bij het verifiëren van het e-mailadres."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Kan specialisten niet laden.",
@@ -915,5 +928,35 @@
     "fetchError": "Kan gebruikers niet laden.",
     "saveError": "Kan gebruiker niet opslaan.",
     "deleteError": "Kan gebruiker niet verwijderen."
+  },
+  "userControllerNotifications": {
+    "USER_NOT_FOUND": "Gebruiker niet gevonden.",
+    "NO_VALID_FIELDS": "Geen geldige velden om bij te werken.",
+    "FILE_REQUIRED": "Geen bestand opgegeven.",
+    "AVATAR_UPDATED": "Profielfoto succesvol bijgewerkt.",
+    "AVATAR_UPLOAD_ERROR": "Serverfout bij het uploaden van de profielfoto.",
+    "USER_DELETED": "Gebruiker en bijbehorende afbeeldingen succesvol verwijderd.",
+    "FAVORITE_ADDED": "Toegevoegd aan favorieten.",
+    "FAVORITE_REMOVED": "Verwijderd uit favorieten.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "E-mail en wachtwoord zijn verplicht.",
+    "EMAIL_ALREADY_REGISTERED": "E-mailadres is al geregistreerd.",
+    "USER_CREATED": "Account succesvol aangemaakt.",
+    "REGISTRATION_ERROR": "Serverfout tijdens registratie.",
+    "INVALID_CREDENTIALS": "Ongeldig e-mailadres of wachtwoord.",
+    "LOGIN_ERROR": "Serverfout tijdens het inloggen.",
+    "LOGOUT_SUCCESS": "Succesvol uitgelogd."
+  },
+  "roleRequestControllerNotifications": {
+    "INVALID_REQUESTED_ROLE": "Ongeldige aangevraagde rol.",
+    "USER_NOT_FOUND": "Gebruiker niet gevonden.",
+    "ROLE_NOT_HIGHER": "Je kunt deze rol niet aanvragen omdat je huidige rol gelijk of hoger is.",
+    "PENDING_REQUEST_EXISTS": "Je hebt al een lopende aanvraag in de wachtrij.",
+    "INVALID_REQUEST_STATUS": "Ongeldige status. Alleen \"approved\" of \"rejected\" is toegestaan.",
+    "ROLE_REQUEST_NOT_FOUND": "Rolverzoek niet gevonden.",
+    "ROLE_REQUEST_ALREADY_PROCESSED": "Dit verzoek is al verwerkt.",
+    "ROLE_REQUEST_APPROVED": "Verzoek succesvol goedgekeurd.",
+    "ROLE_REQUEST_REJECTED": "Verzoek succesvol afgewezen.",
+    "ROLE_REQUEST_DELETED": "Rolverzoek succesvol verwijderd.",
+    "SERVER_ERROR": "Serverfout."
   }
 }

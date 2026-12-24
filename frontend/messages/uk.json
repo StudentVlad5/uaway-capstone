@@ -235,6 +235,15 @@
     "Delete": "Видалити"
   },
   "specialists": {
+    "busy": "Зайнятий",
+    "company_badge": "Компанія",
+    "completed_orders": "{count} виконано",
+    "verified_short": "Перевірено",
+    "contacts_privacy_notice": "Прямий телефон і контакти в месенджерах відкриваються автоматично після того, як спеціаліст підтвердить вашу заявку.",
+    "portfolio_image_alt": "Робота з портфоліо {index}",
+    "reviews_heading": "Відгуки ({count})",
+    "reviews_summary": "На основі {total} оцінок · {written} із текстовим відгуком",
+    "no_reviews_yet": "Письмових відгуків ще немає. Будьте першим, хто замовить послугу та залишить відгук!",
     "clear_recent": "Очистити",
     "remove_recent": "Прибрати зі списку",
     "specialist_default": "Спеціаліст",
@@ -815,7 +824,11 @@
     "saveError": "Не вдалося зберегти подію."
   },
   "authNotifications": {
-    "sessionExpired": "Сесія застаріла. Будь ласка, оновіть сторінку."
+    "sessionExpired": "Сесія застаріла. Будь ласка, оновіть сторінку.",
+    "VERIFICATION_TOKEN_REQUIRED": "Необхідно вказати токен підтвердження.",
+    "INVALID_OR_EXPIRED_TOKEN": "Токен недійсний або термін його дії закінчився.",
+    "EMAIL_VERIFIED": "Пошту успішно підтверджено!",
+    "EMAIL_VERIFY_ERROR": "Помилка під час підтвердження пошти."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Не вдалося завантажити спеціалістів.",
@@ -915,5 +928,36 @@
     "fetchError": "Не вдалося завантажити користувачів.",
     "saveError": "Не вдалося зберегти дані користувача.",
     "deleteError": "Не вдалося видалити користувача."
+  },
+  "userControllerNotifications": {
+    "USER_NOT_FOUND": "Користувача не знайдено.",
+    "NO_VALID_FIELDS": "Немає валідних полів для оновлення.",
+    "FILE_REQUIRED": "Файл не надано.",
+    "AVATAR_UPDATED": "Аватар успішно оновлено.",
+    "AVATAR_UPLOAD_ERROR": "Помилка сервера під час завантаження аватара.",
+    "USER_DELETED": "Користувача та його зображення успішно видалено.",
+    "FAVORITE_ADDED": "Додано в обране.",
+    "FAVORITE_REMOVED": "Видалено з обраного.",
+
+    "EMAIL_AND_PASSWORD_REQUIRED": "Email та пароль є обов'язковими.",
+    "EMAIL_ALREADY_REGISTERED": "Цей email уже зареєстровано.",
+    "USER_CREATED": "Акаунт успішно створено.",
+    "REGISTRATION_ERROR": "Помилка сервера під час реєстрації.",
+    "INVALID_CREDENTIALS": "Неправильний email або пароль.",
+    "LOGIN_ERROR": "Помилка сервера під час входу.",
+    "LOGOUT_SUCCESS": "Ви успішно вийшли з акаунту."
+  },
+  "roleRequestControllerNotifications": {
+    "INVALID_REQUESTED_ROLE": "Некоректна запитувана роль.",
+    "USER_NOT_FOUND": "Користувача не знайдено.",
+    "ROLE_NOT_HIGHER": "Ви не можете запросити цю роль, оскільки вже маєте таку саму або вищу.",
+    "PENDING_REQUEST_EXISTS": "У вас уже є активна заявка в черзі.",
+    "INVALID_REQUEST_STATUS": "Некоректний статус. Дозволено лише \"approved\" або \"rejected\".",
+    "ROLE_REQUEST_NOT_FOUND": "Запит не знайдено.",
+    "ROLE_REQUEST_ALREADY_PROCESSED": "Цей запит уже було оброблено.",
+    "ROLE_REQUEST_APPROVED": "Запит успішно схвалено.",
+    "ROLE_REQUEST_REJECTED": "Запит успішно відхилено.",
+    "ROLE_REQUEST_DELETED": "Запит успішно видалено.",
+    "SERVER_ERROR": "Помилка сервера."
   }
 }

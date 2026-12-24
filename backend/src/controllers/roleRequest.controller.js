@@ -2,85 +2,132 @@ import { sendStatusEmail } from "../helper/email_notifications.js";
 import RoleRequest from "../models/roleRequest.model.js";
 import User from "../models/user.model.js";
 
-// 1. Створити запит (викликає користувач)
+// Role weight map for comparing privilege levels
+const ROLE_WEIGHT = {
+  user: 0,
+  specialist: 1,
+  seller: 1,
+  admin: 2,
+};
+
+const ALLOWED_DECISIONS = new Set(["approved", "rejected"]);
+
+// 1. Create a role request (called by authenticated user)
 export const createRequest = async (req, res) => {
   try {
     const { requestedRole } = req.body;
     const userId = req.user.id;
 
-    // Отримуємо поточного користувача
-    const user = await User.findById(userId);
-    if (!user)
-      return res.status(404).json({ message: "Користувача не знайдено" });
-
-    // Визначаємо вагу ролей для порівняння
-    const roleWeight = { user: 0, seller: 1, admin: 2 };
-
-    // 1. Перевірка: чи не є запрошена роль такою ж або нижчою за поточну
-    if (roleWeight[requestedRole] <= roleWeight[user.role]) {
+    // Validate requestedRole against known roles
+    if (
+      typeof requestedRole !== "string" ||
+      !Object.prototype.hasOwnProperty.call(ROLE_WEIGHT, requestedRole)
+    ) {
       return res.status(400).json({
-        message: `Ви не можете запросити роль ${requestedRole}, оскільки вже маєте роль ${user.role} або вищу.`,
+        code: "INVALID_REQUESTED_ROLE",
+        message: "Invalid requested role",
       });
     }
 
-    // 2. Перевірка на активний запит (залишається)
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        code: "USER_NOT_FOUND",
+        message: "User not found",
+      });
+    }
+
+    const currentWeight = ROLE_WEIGHT[user.role] ?? 0;
+    const requestedWeight = ROLE_WEIGHT[requestedRole];
+
+    // Prevent requesting the same or lower privilege role
+    if (requestedWeight <= currentWeight) {
+      return res.status(400).json({
+        code: "ROLE_NOT_HIGHER",
+        message: `You cannot request the role "${requestedRole}" because your current role is "${user.role}" or higher.`,
+      });
+    }
+
+    // Ensure the user does not already have a pending request
     const existingRequest = await RoleRequest.findOne({
       userId,
       status: "pending",
     });
     if (existingRequest) {
-      return res
-        .status(400)
-        .json({ message: "У вас вже є активна заявка в черзі" });
+      return res.status(400).json({
+        code: "PENDING_REQUEST_EXISTS",
+        message: "You already have an active pending request",
+      });
     }
 
     const newRequest = await RoleRequest.create({ userId, requestedRole });
     res.status(201).json(newRequest);
   } catch (error) {
-    res.status(500).json({ message: "Помилка сервера", error: error.message });
+    res.status(500).json({
+      code: "SERVER_ERROR",
+      message: "Server error",
+    });
   }
 };
 
-// 2. Отримати всі запити (для адміна)
+// 2. Get all role requests (admin only)
 export const getRoleRequests = async (req, res) => {
   try {
     const requests = await RoleRequest.find()
-      .populate("userId", "firstName lastName email role avatarUrl") // Отримуємо дані про користувача
+      .populate("userId", "firstName lastName email role avatarUrl")
       .sort({ createdAt: -1 });
     res.status(200).json(requests);
   } catch (error) {
-    res.status(500).json({ message: "Помилка сервера", error: error.message });
+    res.status(500).json({
+      code: "SERVER_ERROR",
+      message: "Server error",
+    });
   }
 };
 
-// 3. Редагувати статус (Approve / Reject)
+// 3. Approve or reject a role request (admin only)
 export const updateRoleRequestStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, adminComment } = req.body; // status: "approved" або "rejected"
+    const { status, adminComment } = req.body;
 
-    const roleRequest = await RoleRequest.findById(id);
-    if (!roleRequest)
-      return res.status(404).json({ message: "Запит не знайдено" });
-
-    if (roleRequest.status !== "pending") {
-      return res.status(400).json({ message: "Цей запит вже був оброблений" });
+    if (!ALLOWED_DECISIONS.has(status)) {
+      return res.status(400).json({
+        code: "INVALID_REQUEST_STATUS",
+        message: 'Status must be either "approved" or "rejected"',
+      });
     }
 
-    // Якщо адмін схвалив запит
+    const roleRequest = await RoleRequest.findById(id);
+    if (!roleRequest) {
+      return res.status(404).json({
+        code: "ROLE_REQUEST_NOT_FOUND",
+        message: "Role request not found",
+      });
+    }
+
+    if (roleRequest.status !== "pending") {
+      return res.status(400).json({
+        code: "ROLE_REQUEST_ALREADY_PROCESSED",
+        message: "This request has already been processed",
+      });
+    }
+
+    // Update user role only when approved
     if (status === "approved") {
-      // Оновлюємо роль у моделі User
       const updatedUser = await User.findByIdAndUpdate(
         roleRequest.userId,
-        { role: roleRequest.requestedRole }, // Встановлюємо роль із запиту
+        { role: roleRequest.requestedRole },
         { new: true },
       );
 
       if (!updatedUser) {
-        return res
-          .status(404)
-          .json({ message: "Користувача, що подав запит, не знайдено в базі" });
+        return res.status(404).json({
+          code: "USER_NOT_FOUND",
+          message: "Requesting user not found",
+        });
       }
+
       try {
         await sendStatusEmail(updatedUser.email, roleRequest.requestedRole);
       } catch (err) {
@@ -88,29 +135,48 @@ export const updateRoleRequestStatus = async (req, res) => {
       }
     }
 
-    // Оновлюємо статус самого запиту
     roleRequest.status = status;
-    roleRequest.adminComment = adminComment || "";
+    roleRequest.adminComment =
+      typeof adminComment === "string" ? adminComment.trim() : "";
     await roleRequest.save();
 
     res.status(200).json({
-      message: `Запит успішно ${
-        status === "approved" ? "схвалено" : "відхилено"
-      }`,
+      code:
+        status === "approved"
+          ? "ROLE_REQUEST_APPROVED"
+          : "ROLE_REQUEST_REJECTED",
+      message: `Request successfully ${status}`,
       roleRequest,
     });
   } catch (error) {
-    res.status(500).json({ message: "Помилка сервера", error: error.message });
+    res.status(500).json({
+      code: "SERVER_ERROR",
+      message: "Server error",
+    });
   }
 };
 
-// 4. Видалити запит
+// 4. Delete a role request (admin only)
 export const deleteRoleRequest = async (req, res) => {
   try {
     const { id } = req.params;
-    await RoleRequest.findByIdAndDelete(id);
-    res.status(200).json({ message: "Запит видалено" });
+    const deleted = await RoleRequest.findByIdAndDelete(id);
+
+    if (!deleted) {
+      return res.status(404).json({
+        code: "ROLE_REQUEST_NOT_FOUND",
+        message: "Role request not found",
+      });
+    }
+
+    res.status(200).json({
+      code: "ROLE_REQUEST_DELETED",
+      message: "Role request deleted successfully",
+    });
   } catch (error) {
-    res.status(500).json({ message: "Помилка сервера", error: error.message });
+    res.status(500).json({
+      code: "SERVER_ERROR",
+      message: "Server error",
+    });
   }
 };

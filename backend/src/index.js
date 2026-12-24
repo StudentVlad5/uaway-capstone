@@ -1,4 +1,6 @@
 import dotenv from "dotenv";
+dotenv.config();
+
 import express from "express";
 import cors from "cors";
 import logger from "morgan";
@@ -23,16 +25,42 @@ import verificationRouter from "./routes/verification.routes.js";
 import serviceRequestRoutes from "./routes/serviceRequest.routes.js";
 import statsRouter from "./routes/stats.routes.js";
 import eventScheduleRoutes from "./routes/eventSchedule.routes.js";
-import { startModerationWorker } from "./workers/moderationWorker.js"; // ✅
+import { startModerationWorker } from "./workers/moderationWorker.js";
 
 import "./helper/cron.js";
 
-dotenv.config();
+// --- MongoDB Connection (cached) ---
+let cached = global.mongoose;
+if (!cached) {
+  cached = global.mongoose = { conn: null, promise: null };
+}
+
+async function connectDB() {
+  if (cached.conn) return cached.conn;
+
+  if (!cached.promise) {
+    if (!process.env.MONGODB_URI) {
+      throw new Error("Missing required environment variable: MONGODB_URI");
+    }
+    cached.promise = mongoose
+      .connect(process.env.MONGODB_URI)
+      .then((m) => m)
+      .catch((err) => {
+        // Reset promise so subsequent requests can retry on transient failure
+        cached.promise = null;
+        throw err;
+      });
+  }
+
+  cached.conn = await cached.promise;
+  return cached.conn;
+}
 
 // --- Express ---
 const app = express();
-const status = process.env.STATUS || "development";
+const status = process.env.STATUS || process.env.NODE_ENV || "development";
 app.use(logger(status === "development" ? "dev" : "short"));
+
 const corsOptions = {
   origin: [
     "http://localhost:3000",
@@ -45,19 +73,30 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
-
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+
+// Ensure MongoDB connection is ready BEFORE any API route executes
+app.use("/api", async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("DB Connection Middleware Error:", error);
+    res.status(500).json({
+      code: "DB_CONNECTION_ERROR",
+      message: "Database connection failed",
+    });
+  }
+});
 
 // --- API Routes ---
 app.use("/api/auth", authRoutes);
 app.use("/api/profile", profileRouter);
-
 app.use("/api/products", productsRouter);
 app.use("/api/specialists", specialistRoutes);
 app.use("/api/news", newsRoutes);
 app.use("/api/users", usersRouter);
-
 app.use("/api/events", eventsRouter);
 app.use("/api/active-events", activeEventsRouter);
 app.use("/api/event-schedules", eventScheduleRoutes);
@@ -73,43 +112,24 @@ app.use("/api/service-requests", serviceRequestRoutes);
 app.use("/api/stats", statsRouter);
 app.use("/api", siteMapRouter);
 
+// --- 404 Handler for unknown API routes ---
 app.use("/api", (req, res) => {
-  console.log("!!!!! 404 Handler for API route !!!!!!");
-  res.status(404).json({ messages: "API route not found" });
+  res.status(404).json({
+    code: "API_ROUTE_NOT_FOUND",
+    message: "API route not found",
+  });
 });
 
-// --- MongoDB Connection ---
-let cached = global.mongoose;
-if (!cached) cached = global.mongoose = { conn: null, promise: null };
+// --- Server startup ---
+const PORT = Number(process.env.PORT) || 3030;
+const shouldStartServer = process.env.VERCEL !== "1";
 
-async function connectDB() {
-  if (cached.conn) return cached.conn;
-  if (!cached.promise) {
-    cached.promise = mongoose
-      .connect(process.env.MONGODB_URI)
-      .then((mongoose) => mongoose);
-  }
-  cached.conn = await cached.promise;
-  return cached.conn;
-}
-
-app.use(async (req, res, next) => {
-  try {
-    await connectDB();
-    next();
-  } catch (error) {
-    console.error("DB Connection Middleware Error:", error);
-    res.status(500).json({ message: "Database connection failed" });
-  }
-});
-
-// 2. Для локальної розробки
-if (process.env.VERCEL !== "1") {
-  const PORT = process.env.PORT || 4000;
-  // Ми запускаємо `connectDB` один раз при старті
+if (shouldStartServer) {
   connectDB()
     .then(() => {
-      startModerationWorker();
+      if (process.env.ENABLE_WORKER !== "false") {
+        startModerationWorker();
+      }
       app.listen(PORT, "0.0.0.0", () => {
         console.log(
           `✅ DB connected. 🚀 Server running on http://localhost:${PORT}`,
@@ -117,7 +137,8 @@ if (process.env.VERCEL !== "1") {
       });
     })
     .catch((err) => {
-      console.error("Failed to start local server:", err);
+      console.error("Failed to start server:", err);
+      process.exit(1);
     });
 }
 
