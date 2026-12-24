@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
-const { Schema } = mongoose;
+const { Schema, model, models } = mongoose;
 
-// Схема перекладного тексту
+// Schema for translatable text fields (all 5 supported locales)
 const translatableStringSchema = {
   uk: { type: String, required: true },
   nl: { type: String, required: true },
@@ -10,12 +10,12 @@ const translatableStringSchema = {
   pl: { type: String, required: true },
 };
 
-// Основна схема сервісу / спеціаліста
+// Main schema for service / specialist listing
 const ServiceSchema = new Schema(
   {
     user: {
       type: Schema.Types.ObjectId,
-      ref: "User", // Посилання на модель User
+      ref: "User",
       required: true,
     },
 
@@ -45,7 +45,7 @@ const ServiceSchema = new Schema(
     },
 
     avatar: {
-      type: String, // URL одного фото
+      type: String,
       default: null,
     },
 
@@ -72,22 +72,26 @@ const ServiceSchema = new Schema(
     },
   },
   {
-    timestamps: true, // createdAt + updatedAt
+    timestamps: true,
   },
 );
 
-// Індекс для пошуку
+// Full-text search index across all 5 languages
 ServiceSchema.index({
   "serviceName.uk": "text",
   "serviceName.nl": "text",
   "serviceName.de": "text",
   "serviceName.en": "text",
+  "serviceName.pl": "text",
   "specialistDescription.uk": "text",
   "specialistDescription.nl": "text",
   "specialistDescription.de": "text",
   "specialistDescription.en": "text",
-  tags: 1,
-  "location.city": 1,
+  "specialistDescription.pl": "text",
 });
 
-export default mongoose.model("Service", ServiceSchema);
+// Separate standard indexes for filtering
+ServiceSchema.index({ tags: 1 });
+ServiceSchema.index({ "location.city": 1 });
+
+export default models.Service || model("Service", ServiceSchema);

@@ -1,14 +1,31 @@
 services:
-  # 1. Database MongoDB (with support for 2dsphere indexes)
+  # 1. Database MongoDB (with 2dsphere indexes and replica set rs0)
   mongo:
     image: mongo:7
+    container_name: uaway-mongo
+    restart: unless-stopped
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: >
+        mongosh --quiet --eval "
+        try {
+          rs.status().ok;
+        } catch (e) {
+          rs.initiate({
+            _id: 'rs0',
+            members: [{ _id: 0, host: 'mongo:27017' }]
+          }).ok;
+        }"
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
 
-  # 2. Redis (for idempotency of requests, BullMQ queues and Blacklist cache)
+  # 2. Redis (for idempotency, BullMQ queues, and blacklist cache)
   redis:
     image: redis:7-alpine
     container_name: uaway-redis
@@ -17,6 +34,11 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # 3. Local email server for testing multilingual notifications
   mailpit:
@@ -25,7 +47,7 @@ services:
     restart: unless-stopped
     ports:
       - "1025:1025" # SMTP port for Node.js
-      - "8025:8025" # web interface for viewing emails
+      - "8025:8025" # Web interface for viewing emails
 
   # 4. Backend (Node.js + Express + BullMQ Worker)
   backend:
@@ -38,14 +60,19 @@ services:
       - "3030:3030"
     env_file:
       - .env
+    environment:
+      - PORT=3030
     volumes:
       - ./backend:/app
       - /app/node_modules
       - ./.env:/app/.env:ro
     depends_on:
-      - mongo
-      - redis
-      - mailpit
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
 
   # 5. Frontend (Next.js)
   frontend:

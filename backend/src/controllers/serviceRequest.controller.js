@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { redis } from "../config/redis.js";
 import ServiceRequest from "../models/serviceRequest.model.js";
@@ -14,8 +15,39 @@ import {
 } from "../queues/serviceDispatch.queue.js";
 import { sendClientAcceptedEmail } from "../services/dispatchEmail.service.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || "uaway-dispatch-secret";
-const IDEMPOTENCY_TTL_SEC = 86400; // 24 hours
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SECRET_KEY;
+if (!JWT_SECRET || !JWT_SECRET.trim()) {
+  throw new Error(
+    "Missing required environment variable: JWT_SECRET (or SECRET_KEY)",
+  );
+}
+
+const IDEMPOTENCY_TTL_SEC = 86400; // 24 hours for completed requests
+const IDEMPOTENCY_LOCK_TTL_SEC = 60; // 60 seconds lock while request is in progress
+
+/**
+ * Produces a deterministic SHA-256 hash of the request payload fields
+ * relevant to idempotency verification.
+ */
+function computePayloadHash(body) {
+  const normalized = {
+    dispatchMode: body.dispatchMode || "direct",
+    targetSpecialistId: body.targetSpecialistId || null,
+    category: body.category || null,
+    title: body.title || "",
+    description: body.description || "",
+    location: body.location || null,
+    searchRadiusKm: body.searchRadiusKm ?? 25,
+    urgency: body.urgency || "scheduled",
+    scheduledDate: body.scheduledDate || null,
+    estimatedBudget: body.estimatedBudget ?? null,
+    currency: body.currency || "EUR",
+  };
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(normalized))
+    .digest("hex");
+}
 
 /**
  * Helper to apply an acceptance transition cleanly and notify the client.
@@ -115,31 +147,85 @@ async function finalizeDecline({
 
 /**
  * POST /api/service-requests
- * Creates a new service request (direct or auto_dispatch) with Redis idempotency protection.
+ * Creates a new service request (direct or auto_dispatch) with atomic Redis SET NX idempotency.
  */
 export async function createServiceRequest(req, res) {
-  try {
-    const clientId = req.user._id || req.user.id;
-    const idempotencyKey =
-      req.headers["idempotency-key"] || req.body.idempotencyKey;
+  const clientId = req.user._id || req.user.id;
+  const rawKey = req.headers["idempotency-key"] || req.body.idempotencyKey;
+  const idempotencyKey =
+    typeof rawKey === "string" && rawKey.trim() ? rawKey.trim() : null;
 
-    if (idempotencyKey) {
-      const cacheKey = `idempotency:service_req:${clientId}:${idempotencyKey}`;
-      const cachedRequestId = await redis.get(cacheKey);
-      if (cachedRequestId) {
-        const existing = await ServiceRequest.findById(cachedRequestId);
-        if (existing) {
-          return res.status(200).json({
-            message: "Duplicate request prevented by idempotency key",
-            serviceRequest: existing,
-          });
+  const cacheKey = idempotencyKey
+    ? `idempotency:service_req:${clientId}:${idempotencyKey}`
+    : null;
+  const payloadHash = cacheKey ? computePayloadHash(req.body) : null;
+  let lockAcquired = false;
+
+  try {
+    if (cacheKey) {
+      const lockValue = JSON.stringify({
+        status: "in_progress",
+        payloadHash,
+        createdAt: Date.now(),
+      });
+
+      // Atomic reservation: succeeds only if the key does not currently exist
+      const acquired = await redis.set(
+        cacheKey,
+        lockValue,
+        "EX",
+        IDEMPOTENCY_LOCK_TTL_SEC,
+        "NX",
+      );
+
+      if (!acquired) {
+        const existingRaw = await redis.get(cacheKey);
+        if (existingRaw) {
+          let parsed = null;
+          try {
+            parsed = JSON.parse(existingRaw);
+          } catch {
+            // Backward compatibility with legacy plain requestId string
+            parsed = { status: "completed", requestId: existingRaw };
+          }
+
+          if (parsed.payloadHash && parsed.payloadHash !== payloadHash) {
+            return res.status(422).json({
+              code: "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD",
+              message:
+                "This idempotency key was already used with a different request payload",
+            });
+          }
+
+          if (parsed.status === "in_progress") {
+            return res.status(409).json({
+              code: "IDEMPOTENCY_REQUEST_IN_PROGRESS",
+              message:
+                "A request with this idempotency key is currently being processed",
+            });
+          }
+
+          if (parsed.requestId) {
+            const existing = await ServiceRequest.findById(parsed.requestId);
+            if (existing) {
+              return res.status(200).json({
+                code: "DUPLICATE_REQUEST_PREVENTED",
+                message: "Duplicate request prevented by idempotency key",
+                serviceRequest: existing,
+              });
+            }
+          }
         }
+      } else {
+        lockAcquired = true;
       }
     }
 
     const clientUser = await User.findById(clientId);
     if (!clientUser || clientUser.isGloballyBlocked()) {
+      if (lockAcquired && cacheKey) await redis.del(cacheKey);
       return res.status(403).json({
+        code: "ACCOUNT_RESTRICTED",
         message: "Your account is restricted from creating service requests",
       });
     }
@@ -161,14 +247,18 @@ export async function createServiceRequest(req, res) {
     } = req.body;
 
     if (!category || !title || !description || !location?.address) {
+      if (lockAcquired && cacheKey) await redis.del(cacheKey);
       return res.status(400).json({
+        code: "MISSING_REQUIRED_FIELDS",
         message:
           "Category, title, description, and location address are required",
       });
     }
 
     if (typeof location.lat !== "number" || typeof location.lng !== "number") {
+      if (lockAcquired && cacheKey) await redis.del(cacheKey);
       return res.status(400).json({
+        code: "INVALID_LOCATION_COORDINATES",
         message:
           "Valid numeric location.lat and location.lng coordinates are required",
       });
@@ -177,20 +267,26 @@ export async function createServiceRequest(req, res) {
     // Validate direct target specialist if dispatchMode === "direct"
     if (dispatchMode === "direct") {
       if (!targetSpecialistId) {
+        if (lockAcquired && cacheKey) await redis.del(cacheKey);
         return res.status(400).json({
+          code: "TARGET_SPECIALIST_REQUIRED",
           message: "targetSpecialistId is required for direct requests",
         });
       }
 
       const targetSpec = await Specialist.findById(targetSpecialistId);
       if (!targetSpec || !targetSpec.isActive) {
+        if (lockAcquired && cacheKey) await redis.del(cacheKey);
         return res.status(404).json({
+          code: "SPECIALIST_NOT_FOUND_OR_INACTIVE",
           message: "Selected specialist was not found or is inactive",
         });
       }
 
       if (String(targetSpec.author) === String(clientId)) {
+        if (lockAcquired && cacheKey) await redis.del(cacheKey);
         return res.status(400).json({
+          code: "CANNOT_REQUEST_OWN_PROFILE",
           message: "You cannot create a service request for your own profile",
         });
       }
@@ -199,7 +295,9 @@ export async function createServiceRequest(req, res) {
         (b) => String(b.user) === String(clientId),
       );
       if (isBlockedBySpec) {
+        if (lockAcquired && cacheKey) await redis.del(cacheKey);
         return res.status(403).json({
+          code: "SPECIALIST_UNAVAILABLE",
           message: "This specialist is unavailable for your account",
         });
       }
@@ -234,6 +332,22 @@ export async function createServiceRequest(req, res) {
       },
     });
 
+    // Mark idempotency key as completed with the created requestId
+    if (cacheKey) {
+      await redis.set(
+        cacheKey,
+        JSON.stringify({
+          status: "completed",
+          requestId: String(serviceRequest._id),
+          payloadHash,
+        }),
+        "EX",
+        IDEMPOTENCY_TTL_SEC,
+      );
+      // Lock has been finalized; do not delete it on any later step
+      lockAcquired = false;
+    }
+
     // Update client statistics
     clientUser.clientStats = {
       ...(clientUser.clientStats || {}),
@@ -241,16 +355,6 @@ export async function createServiceRequest(req, res) {
       trustScore: clientTrustScore,
     };
     await clientUser.save();
-
-    if (idempotencyKey) {
-      const cacheKey = `idempotency:service_req:${clientId}:${idempotencyKey}`;
-      await redis.set(
-        cacheKey,
-        String(serviceRequest._id),
-        "EX",
-        IDEMPOTENCY_TTL_SEC,
-      );
-    }
 
     // Trigger initial dispatch (sends localized offer email + starts BullMQ SLA timers)
     const dispatchResult = await dispatchToNextCandidate(serviceRequest._id);
@@ -262,16 +366,39 @@ export async function createServiceRequest(req, res) {
     );
 
     return res.status(201).json({
+      code: dispatchResult
+        ? "SERVICE_REQUEST_CREATED_AND_DISPATCHED"
+        : "SERVICE_REQUEST_CREATED_NO_MATCH",
       message: dispatchResult
         ? "Service request created and dispatched"
         : "Service request created, but no available specialists matched criteria",
       serviceRequest: updatedRequest,
     });
   } catch (error) {
+    // Release in-progress lock on failure before DB creation
+    if (lockAcquired && cacheKey) {
+      await redis.del(cacheKey).catch(() => {});
+    }
+
+    // Fallback for MongoDB compound unique index violation ({ client, idempotencyKey })
+    if (error?.code === 11000 && idempotencyKey) {
+      const existing = await ServiceRequest.findOne({
+        client: clientId,
+        idempotencyKey,
+      });
+      if (existing) {
+        return res.status(200).json({
+          code: "DUPLICATE_REQUEST_PREVENTED",
+          message: "Duplicate request prevented by idempotency key",
+          serviceRequest: existing,
+        });
+      }
+    }
+
     console.error("createServiceRequest error:", error);
     return res.status(500).json({
+      code: "CREATE_SERVICE_REQUEST_ERROR",
       message: "Failed to create service request",
-      error: error.message,
     });
   }
 }
@@ -292,6 +419,7 @@ export async function quickRespondToOffer(req, res) {
 
     if (!token || !["accept", "decline"].includes(action)) {
       return res.status(400).json({
+        code: "INVALID_OFFER_ACTION",
         message:
           "Valid offer token and action ('accept' or 'decline') are required",
       });
@@ -302,21 +430,29 @@ export async function quickRespondToOffer(req, res) {
       payload = jwt.verify(token, JWT_SECRET);
     } catch {
       return res.status(401).json({
+        code: "OFFER_LINK_EXPIRED",
         message: "This response link has expired or is invalid",
       });
     }
 
     if (payload.type !== "service_offer_response") {
-      return res.status(400).json({ message: "Invalid token type" });
+      return res.status(400).json({
+        code: "INVALID_TOKEN_TYPE",
+        message: "Invalid token type",
+      });
     }
 
     const request = await ServiceRequest.findById(payload.requestId);
     if (!request) {
-      return res.status(404).json({ message: "Service request not found" });
+      return res.status(404).json({
+        code: "SERVICE_REQUEST_NOT_FOUND",
+        message: "Service request not found",
+      });
     }
 
     if (request.status !== "searching") {
       return res.status(409).json({
+        code: "SERVICE_REQUEST_NOT_SEARCHING",
         message: `This request is already in status '${request.status}'`,
         status: request.status,
       });
@@ -330,13 +466,17 @@ export async function quickRespondToOffer(req, res) {
 
     if (!attempt || attempt.outcome !== "pending") {
       return res.status(409).json({
+        code: "OFFER_ALREADY_ANSWERED_OR_EXPIRED",
         message: "This offer has already been answered or expired",
       });
     }
 
     const specialist = await Specialist.findById(payload.specialistId);
     if (!specialist) {
-      return res.status(404).json({ message: "Specialist profile not found" });
+      return res.status(404).json({
+        code: "SPECIALIST_NOT_FOUND",
+        message: "Specialist profile not found",
+      });
     }
 
     if (action === "accept") {
@@ -348,13 +488,13 @@ export async function quickRespondToOffer(req, res) {
       });
 
       return res.status(200).json({
+        code: "OFFER_ACCEPTED",
         message: "Service request accepted! Client contact details unlocked.",
         serviceRequest: updated,
         clientContact: updated.clientContact,
       });
     }
 
-    // action === "decline"
     await finalizeDecline({
       request,
       attempt,
@@ -366,14 +506,15 @@ export async function quickRespondToOffer(req, res) {
     });
 
     return res.status(200).json({
+      code: "OFFER_DECLINED",
       message:
         "Offer declined. The request was immediately forwarded to the next specialist.",
     });
   } catch (error) {
     console.error("quickRespondToOffer error:", error);
     return res.status(500).json({
+      code: "QUICK_RESPOND_ERROR",
       message: "Failed to process quick response",
-      error: error.message,
     });
   }
 }
@@ -395,6 +536,7 @@ export async function respondFromCabinet(req, res) {
 
     if (!["accept", "decline"].includes(action)) {
       return res.status(400).json({
+        code: "INVALID_OFFER_ACTION",
         message: "Action must be 'accept' or 'decline'",
       });
     }
@@ -402,6 +544,7 @@ export async function respondFromCabinet(req, res) {
     const request = await ServiceRequest.findById(id);
     if (!request || request.status !== "searching") {
       return res.status(409).json({
+        code: "SERVICE_REQUEST_NOT_SEARCHING",
         message: "Service request is not awaiting a response",
       });
     }
@@ -411,6 +554,7 @@ export async function respondFromCabinet(req, res) {
     );
     if (!specialist || String(specialist.author) !== String(userId)) {
       return res.status(403).json({
+        code: "FORBIDDEN_OFFER_RESPONSE",
         message: "You are not authorized to respond to this offer",
       });
     }
@@ -424,7 +568,10 @@ export async function respondFromCabinet(req, res) {
       );
 
     if (!attempt) {
-      return res.status(409).json({ message: "No pending offer found" });
+      return res.status(409).json({
+        code: "NO_PENDING_OFFER",
+        message: "No pending offer found",
+      });
     }
 
     if (action === "accept") {
@@ -435,6 +582,7 @@ export async function respondFromCabinet(req, res) {
         responseChannel: "web_cabinet",
       });
       return res.status(200).json({
+        code: "OFFER_ACCEPTED",
         message: "Request accepted",
         serviceRequest: updated,
       });
@@ -451,18 +599,21 @@ export async function respondFromCabinet(req, res) {
     });
 
     return res.status(200).json({
+      code: "OFFER_DECLINED",
       message: "Request declined and reassigned",
     });
   } catch (error) {
     console.error("respondFromCabinet error:", error);
-    return res.status(500).json({ message: "Failed to respond to request" });
+    return res.status(500).json({
+      code: "RESPOND_ERROR",
+      message: "Failed to respond to request",
+    });
   }
 }
 
 /**
  * GET /api/service-requests/my
- * Returns service requests for the user both as a client (with full status & history)
- * and as a specialist (accepted with contacts + declined/expired without contacts).
+ * Returns service requests for the user both as a client and as a specialist.
  */
 export async function getMyServiceRequests(req, res) {
   try {
@@ -497,7 +648,6 @@ export async function getMyServiceRequests(req, res) {
         : [],
     ]);
 
-    // 1. Format client orders: mask specialist contacts until status is accepted/in_progress/completed
     const asClient = asClientRaw.map((doc) => {
       const obj = doc.toObject();
       const canSeeSpecialistContacts = [
@@ -517,9 +667,6 @@ export async function getMyServiceRequests(req, res) {
       return obj;
     });
 
-    // 2. Format specialist incoming & historical orders:
-    // Reveal clientContact ONLY if this specialist is the assignedSpecialist (accepted/in_progress/completed).
-    // Hide clientContact completely for pending, declined, expired, or reassigned orders.
     const asSpecialist = asSpecialistRaw.map((doc) => {
       const obj = doc.toObject();
 
@@ -533,7 +680,6 @@ export async function getMyServiceRequests(req, res) {
         obj.currentOfferSpecialist &&
         specialistIdStrings.has(String(obj.currentOfferSpecialist));
 
-      // Find this specialist's last attempt in dispatchHistory
       const myAttempts = (obj.dispatchHistory || []).filter((item) =>
         specialistIdStrings.has(String(item.specialist)),
       );
@@ -545,10 +691,9 @@ export async function getMyServiceRequests(req, res) {
       } else if (isPendingForMe) {
         myOutcome = "pending";
       } else if (lastAttempt?.outcome) {
-        myOutcome = lastAttempt.outcome; // "declined" | "expired"
+        myOutcome = lastAttempt.outcome;
       }
 
-      // Strictly strip client contact details unless accepted by this specialist
       if (!isAssignedToMe) {
         delete obj.clientContact;
         if (obj.client) {
@@ -558,7 +703,6 @@ export async function getMyServiceRequests(req, res) {
         }
       }
 
-      // Do not expose internal dispatch history of other competitors to the specialist
       delete obj.dispatchHistory;
 
       return {
@@ -583,9 +727,10 @@ export async function getMyServiceRequests(req, res) {
     });
   } catch (error) {
     console.error("getMyServiceRequests error:", error);
-    return res
-      .status(500)
-      .json({ message: "Failed to fetch service requests" });
+    return res.status(500).json({
+      code: "FETCH_SERVICE_REQUESTS_ERROR",
+      message: "Failed to fetch service requests",
+    });
   }
 }
 
@@ -601,7 +746,10 @@ export async function completeServiceRequest(req, res) {
 
     const request = await ServiceRequest.findById(id);
     if (!request) {
-      return res.status(404).json({ message: "Service request not found" });
+      return res.status(404).json({
+        code: "SERVICE_REQUEST_NOT_FOUND",
+        message: "Service request not found",
+      });
     }
 
     const specialist = await Specialist.findById(request.assignedSpecialist);
@@ -610,11 +758,15 @@ export async function completeServiceRequest(req, res) {
       specialist && String(specialist.author) === String(userId);
 
     if (!isClient && !isSpecialist) {
-      return res.status(403).json({ message: "Access denied" });
+      return res.status(403).json({
+        code: "ACCESS_DENIED",
+        message: "Access denied",
+      });
     }
 
     if (!["accepted", "in_progress"].includes(request.status)) {
       return res.status(409).json({
+        code: "INVALID_STATUS_TRANSITION",
         message: `Cannot complete request in status '${request.status}'`,
       });
     }
@@ -644,12 +796,16 @@ export async function completeServiceRequest(req, res) {
     }
 
     return res.status(200).json({
+      code: "SERVICE_REQUEST_COMPLETED",
       message: "Service request marked as completed",
       serviceRequest: request,
     });
   } catch (error) {
     console.error("completeServiceRequest error:", error);
-    return res.status(500).json({ message: "Failed to complete request" });
+    return res.status(500).json({
+      code: "COMPLETE_REQUEST_ERROR",
+      message: "Failed to complete request",
+    });
   }
 }
 
@@ -665,25 +821,29 @@ export async function submitServiceReview(req, res) {
 
     if (typeof rating !== "number" || rating < 1 || rating > 5) {
       return res.status(400).json({
+        code: "INVALID_RATING",
         message: "Rating must be a number between 1 and 5",
       });
     }
 
     const request = await ServiceRequest.findById(id);
     if (!request || String(request.client) !== String(userId)) {
-      return res
-        .status(403)
-        .json({ message: "Not authorized to review this request" });
+      return res.status(403).json({
+        code: "FORBIDDEN_REVIEW",
+        message: "Not authorized to review this request",
+      });
     }
 
     if (request.status !== "completed") {
       return res.status(400).json({
+        code: "REQUEST_NOT_COMPLETED",
         message: "Reviews can only be submitted for completed requests",
       });
     }
 
     if (request.review?.rating) {
       return res.status(409).json({
+        code: "REVIEW_ALREADY_EXISTS",
         message: "Review has already been submitted for this request",
       });
     }
@@ -711,12 +871,16 @@ export async function submitServiceReview(req, res) {
     }
 
     return res.status(200).json({
+      code: "REVIEW_SUBMITTED",
       message: "Review submitted and specialist Bayesian score updated",
       serviceRequest: request,
     });
   } catch (error) {
     console.error("submitServiceReview error:", error);
-    return res.status(500).json({ message: "Failed to submit review" });
+    return res.status(500).json({
+      code: "SUBMIT_REVIEW_ERROR",
+      message: "Failed to submit review",
+    });
   }
 }
 
@@ -730,7 +894,10 @@ export async function updateAvailabilityStatus(req, res) {
     const { specialistId, status, vacationUntil = null } = req.body;
 
     if (!["available", "busy", "vacation", "offline"].includes(status)) {
-      return res.status(400).json({ message: "Invalid availability status" });
+      return res.status(400).json({
+        code: "INVALID_AVAILABILITY_STATUS",
+        message: "Invalid availability status",
+      });
     }
 
     const query = specialistId
@@ -739,7 +906,10 @@ export async function updateAvailabilityStatus(req, res) {
 
     const specialist = await Specialist.findOne(query);
     if (!specialist) {
-      return res.status(404).json({ message: "Specialist profile not found" });
+      return res.status(404).json({
+        code: "SPECIALIST_NOT_FOUND",
+        message: "Specialist profile not found",
+      });
     }
 
     specialist.availability = {
@@ -750,12 +920,16 @@ export async function updateAvailabilityStatus(req, res) {
     await specialist.save();
 
     return res.status(200).json({
+      code: "AVAILABILITY_UPDATED",
       message: `Availability updated to '${status}'`,
       availability: specialist.availability,
     });
   } catch (error) {
     console.error("updateAvailabilityStatus error:", error);
-    return res.status(500).json({ message: "Failed to update availability" });
+    return res.status(500).json({
+      code: "UPDATE_AVAILABILITY_ERROR",
+      message: "Failed to update availability",
+    });
   }
 }
 
@@ -774,13 +948,13 @@ export async function toggleBlacklistEntry(req, res) {
       !targetId
     ) {
       return res.status(400).json({
+        code: "INVALID_BLACKLIST_PARAMS",
         message:
           "Provide targetType ('specialist'|'user'), targetId, and action ('block'|'unblock')",
       });
     }
 
     if (targetType === "specialist") {
-      // Client blocks/unblocks a specialist
       const update =
         action === "block"
           ? {
@@ -798,14 +972,20 @@ export async function toggleBlacklistEntry(req, res) {
 
       await User.findByIdAndUpdate(userId, update);
       return res.status(200).json({
+        code:
+          action === "block"
+            ? "SPECIALIST_BLACKLISTED"
+            : "SPECIALIST_UNBLACKLISTED",
         message: `Specialist ${action === "block" ? "added to" : "removed from"} your blacklist`,
       });
     }
 
-    // Specialist blocks/unblocks a client user
     const specialist = await Specialist.findOne({ author: userId });
     if (!specialist) {
-      return res.status(404).json({ message: "Specialist profile not found" });
+      return res.status(404).json({
+        code: "SPECIALIST_NOT_FOUND",
+        message: "Specialist profile not found",
+      });
     }
 
     if (action === "block") {
@@ -827,11 +1007,15 @@ export async function toggleBlacklistEntry(req, res) {
 
     await specialist.save();
     return res.status(200).json({
+      code: action === "block" ? "CLIENT_BLACKLISTED" : "CLIENT_UNBLACKLISTED",
       message: `Client ${action === "block" ? "added to" : "removed from"} your blacklist`,
     });
   } catch (error) {
     console.error("toggleBlacklistEntry error:", error);
-    return res.status(500).json({ message: "Failed to update blacklist" });
+    return res.status(500).json({
+      code: "BLACKLIST_UPDATE_ERROR",
+      message: "Failed to update blacklist",
+    });
   }
 }
 
@@ -867,6 +1051,9 @@ export async function getSpecialistReviews(req, res) {
     return res.status(200).json({ reviews });
   } catch (error) {
     console.error("getSpecialistReviews error:", error);
-    return res.status(500).json({ message: "Failed to load reviews" });
+    return res.status(500).json({
+      code: "LOAD_REVIEWS_ERROR",
+      message: "Failed to load reviews",
+    });
   }
 }

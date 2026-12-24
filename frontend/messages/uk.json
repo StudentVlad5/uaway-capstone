@@ -12,6 +12,9 @@
     "subtitle": "Сервіс для українців у Європі"
   },
   "profile": {
+    "Add a category": "Додати категорію",
+    "roleSeller": "Продавець",
+    "roleAdmin": "Адміністратор",
     "restore_draft": "Відновити",
     "edit_profile_subtitle": "Оновіть свої контактні дані та точне розташування для коректної роботи сервісів.",
     "personal_info_section": "Особиста інформація",
@@ -83,7 +86,6 @@
     "edit": "Редагувати",
     "Delete category?": "Видалити категорію?",
     "Categories": "Категорії",
-    "Add a category": "Додайти категорію",
     "Name": "Назва",
     "actions": "Дії",
     "add_category_for_news": "Додати категорію для новин",
@@ -134,8 +136,6 @@
     "activate_event": "Активувати подію",
     "upgradeAccount": "Оновити обліковий запис",
     "selectDesiredRole": "Виберіть бажану роль",
-    "roleSeller": "Seller",
-    "roleAdmin": "Admin",
     "sellerDescription": "Доступ на додавання / редагування / видалення власних товарів або сервісів, можливість додавати івенти",
     "adminDescription": "Доступ на додавання / редагування / видалення будь-яких товарів або сервісів, можливість додавати івенти, новини і інші опції",
     "sending": "Відправка",
@@ -341,7 +341,7 @@
     "moto": "Платформа для єднання, підтримки та розвитку української спільноти в Європі.",
     "Navigation": "Навігація",
     "about us": "Про нас",
-    "market": "Ринок",
+    "market": "Товари",
     "news": "Новини",
     "privacy": "Політика конфіденційності",
     "useful_links": "Корисні Посилання",
@@ -452,7 +452,7 @@
     "Time and Duration": "Час та тривалість",
     "Date": "Дата",
     "person": "особа",
-    "Cost of participation": "Cost of participation",
+    "Cost of participation": "Вартість участі",
     "The presenter": "Ведучий",
     "About the event": "Про захід",
     "Back": "Назад",
@@ -492,7 +492,7 @@
     "error_update_request": "Не вдалося оновити статус запиту",
     "error_delete_request": "Не вдалося видалити запит",
     "Role Upgrade Requests": "Запити на підвищення ролі",
-    "User": "User",
+    "User": "Користувач",
     "Requested Role": "Запитана роль",
     "Status": "Статус",
     "Actions": "Дії",
@@ -526,7 +526,7 @@
     "Save Changes": "Зберегти зміни",
     "First Name": "Ім'я",
     "Last Name": "Прізвище",
-    "Status": "Status",
+    "Status": "Статус",
     "Page": "Сторінка",
     "of": "з",
     "Previous": "Попередня",
@@ -542,11 +542,12 @@
     "something_went_wrong": "Щось пішло не так",
     "error_description": "Виникла технічна помилка. Спробуйте оновити сторінку.",
     "try_again": "Спробувати знову",
-    "go_home": "На головну"
+    "go_home": "На головну",
+    "TOO_MANY_REQUESTS": "Забагато запитів. Будь ласка, спробуйте пізніше."
   },
   "products": {
     "Choose high-quality products from trusted sellers": "Обирайте якісну продукцію від перевірених продавців",
-    "price": "price",
+    "price": "ціна",
     "metadata_title": "Оголошення у Європі",
     "metadata_description": "Купуйте та продавайте товари у Європі. Маркетплейс для українців: нові та вживані речі, техніка, одяг та інше.",
     "Our products": "Наші товари",
@@ -828,7 +829,14 @@
     "VERIFICATION_TOKEN_REQUIRED": "Необхідно вказати токен підтвердження.",
     "INVALID_OR_EXPIRED_TOKEN": "Токен недійсний або термін його дії закінчився.",
     "EMAIL_VERIFIED": "Пошту успішно підтверджено!",
-    "EMAIL_VERIFY_ERROR": "Помилка під час підтвердження пошти."
+    "EMAIL_VERIFY_ERROR": "Помилка під час підтвердження пошти.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "Email та пароль є обов'язковими.",
+    "EMAIL_ALREADY_REGISTERED": "Цей email уже зареєстровано.",
+    "USER_CREATED": "Акаунт успішно створено.",
+    "REGISTRATION_ERROR": "Помилка сервера під час реєстрації.",
+    "INVALID_CREDENTIALS": "Неправильний email або пароль.",
+    "LOGIN_ERROR": "Помилка сервера під час входу.",
+    "LOGOUT_SUCCESS": "Ви успішно вийшли з акаунту."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Не вдалося завантажити спеціалістів.",
@@ -937,15 +945,7 @@
     "AVATAR_UPLOAD_ERROR": "Помилка сервера під час завантаження аватара.",
     "USER_DELETED": "Користувача та його зображення успішно видалено.",
     "FAVORITE_ADDED": "Додано в обране.",
-    "FAVORITE_REMOVED": "Видалено з обраного.",
-
-    "EMAIL_AND_PASSWORD_REQUIRED": "Email та пароль є обов'язковими.",
-    "EMAIL_ALREADY_REGISTERED": "Цей email уже зареєстровано.",
-    "USER_CREATED": "Акаунт успішно створено.",
-    "REGISTRATION_ERROR": "Помилка сервера під час реєстрації.",
-    "INVALID_CREDENTIALS": "Неправильний email або пароль.",
-    "LOGIN_ERROR": "Помилка сервера під час входу.",
-    "LOGOUT_SUCCESS": "Ви успішно вийшли з акаунту."
+    "FAVORITE_REMOVED": "Видалено з обраного."
   },
   "roleRequestControllerNotifications": {
     "INVALID_REQUESTED_ROLE": "Некоректна запитувана роль.",

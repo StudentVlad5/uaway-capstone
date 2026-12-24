@@ -3,8 +3,10 @@ dotenv.config();
 
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import logger from "morgan";
 import mongoose from "mongoose";
+import { redis } from "./config/redis.js";
 import authRoutes from "./routes/auth.routes.js";
 import profileRouter from "./routes/profile.routes.js";
 import productsRouter from "./routes/products.routes.js";
@@ -26,6 +28,7 @@ import serviceRequestRoutes from "./routes/serviceRequest.routes.js";
 import statsRouter from "./routes/stats.routes.js";
 import eventScheduleRoutes from "./routes/eventSchedule.routes.js";
 import { startModerationWorker } from "./workers/moderationWorker.js";
+import { startServiceDispatchWorker } from "./queues/serviceDispatch.queue.js";
 
 import "./helper/cron.js";
 
@@ -59,7 +62,15 @@ async function connectDB() {
 // --- Express ---
 const app = express();
 const status = process.env.STATUS || process.env.NODE_ENV || "development";
-app.use(logger(status === "development" ? "dev" : "short"));
+const isProd = status === "production";
+
+// Trust the first reverse proxy (Nginx / AWS ALB) so req.ip reflects the real client IP
+app.set("trust proxy", 1);
+
+// Security headers
+app.use(helmet());
+
+app.use(logger(isProd ? "short" : "dev"));
 
 const corsOptions = {
   origin: [
@@ -74,7 +85,28 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
+
+// --- Health Check (before DB middleware so it responds fast for Docker/AWS probes) ---
+app.get("/health", async (req, res) => {
+  const mongoOk = mongoose.connection.readyState === 1;
+  let redisOk = false;
+
+  try {
+    const pong = await redis.ping();
+    redisOk = pong === "PONG";
+  } catch {
+    redisOk = false;
+  }
+
+  const healthy = mongoOk && redisOk;
+  return res.status(healthy ? 200 : 503).json({
+    status: healthy ? "ok" : "degraded",
+    mongo: mongoOk ? "up" : "down",
+    redis: redisOk ? "up" : "down",
+    uptimeSec: Math.round(process.uptime()),
+  });
+});
 
 // Ensure MongoDB connection is ready BEFORE any API route executes
 app.use("/api", async (req, res, next) => {
@@ -120,7 +152,23 @@ app.use("/api", (req, res) => {
   });
 });
 
-// --- Server startup ---
+// --- Global Error Handler ---
+app.use((err, req, res, next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({
+      code: "INVALID_JSON",
+      message: "Malformed JSON payload",
+    });
+  }
+
+  console.error("Unhandled error:", err);
+  res.status(err?.status || 500).json({
+    code: "SERVER_ERROR",
+    message: isProd ? "Internal server error" : err?.message || "Server error",
+  });
+});
+
+// --- Server startup & Graceful Shutdown ---
 const PORT = Number(process.env.PORT) || 3030;
 const shouldStartServer = process.env.VERCEL !== "1";
 
@@ -129,12 +177,33 @@ if (shouldStartServer) {
     .then(() => {
       if (process.env.ENABLE_WORKER !== "false") {
         startModerationWorker();
+        startServiceDispatchWorker();
       }
-      app.listen(PORT, "0.0.0.0", () => {
+
+      const server = app.listen(PORT, "0.0.0.0", () => {
         console.log(
           `✅ DB connected. 🚀 Server running on http://localhost:${PORT}`,
         );
       });
+
+      const shutdown = async (signal) => {
+        console.log(`\n${signal} received. Shutting down gracefully...`);
+        server.close(async () => {
+          try {
+            await mongoose.connection.close();
+            if (typeof redis.quit === "function") {
+              await redis.quit();
+            }
+          } catch (err) {
+            console.error("Error during shutdown:", err);
+          } finally {
+            process.exit(0);
+          }
+        });
+      };
+
+      process.on("SIGTERM", () => shutdown("SIGTERM"));
+      process.on("SIGINT", () => shutdown("SIGINT"));
     })
     .catch((err) => {
       console.error("Failed to start server:", err);

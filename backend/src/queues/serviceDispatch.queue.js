@@ -12,7 +12,12 @@ import {
 import { sendSpecialistOfferEmail } from "../services/dispatchEmail.service.js";
 
 const QUEUE_NAME = "service-dispatch-queue";
-const JWT_SECRET = process.env.JWT_SECRET || "uaway-dispatch-secret";
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SECRET_KEY;
+if (!JWT_SECRET || !JWT_SECRET.trim()) {
+  throw new Error(
+    "Missing required environment variable: JWT_SECRET (or SECRET_KEY)",
+  );
+}
 
 export const serviceDispatchQueue = new Queue(QUEUE_NAME, {
   connection: bullmqConnection,
@@ -249,78 +254,92 @@ export async function dispatchToNextCandidate(requestId) {
   return { specialist, expiresAt, matchScore, distanceKm };
 }
 
+let workerInstance = null;
+
 /**
- * BullMQ Worker handling midpoint reminders and SLA expiration cascades.
+ * Starts the BullMQ Worker handling midpoint reminders and SLA expiration cascades.
+ * Must be called explicitly during server/worker startup rather than on module import.
  */
-export const serviceDispatchWorker = new Worker(
-  QUEUE_NAME,
-  async (job) => {
-    const { requestId, specialistId, jti } = job.data;
-    const request = await ServiceRequest.findById(requestId);
+export function startServiceDispatchWorker() {
+  if (workerInstance) {
+    return workerInstance;
+  }
 
-    if (!request || request.status !== "searching") {
-      return;
-    }
+  workerInstance = new Worker(
+    QUEUE_NAME,
+    async (job) => {
+      const { requestId, specialistId, jti } = job.data;
+      const request = await ServiceRequest.findById(requestId);
 
-    const attempt = request.dispatchHistory.find(
-      (item) => item.offerTokenJti === jti && item.outcome === "pending",
-    );
+      if (!request || request.status !== "searching") {
+        return;
+      }
 
-    if (!attempt) {
-      return;
-    }
-
-    const specialist = await Specialist.findById(specialistId);
-    if (!specialist) {
-      return;
-    }
-
-    if (job.name === "offer-reminder") {
-      const offerToken = generateOfferMagicToken({
-        requestId: request._id,
-        specialistId: specialist._id,
-        jti,
-        expiresInSec:
-          (new Date(attempt.expiresAt).getTime() - Date.now()) / 1000 + 600,
-      });
-
-      attempt.reminderSent = true;
-      await request.save();
-
-      const ownerUser = await User.findById(specialist.author).select("locale");
-
-      await sendSpecialistOfferEmail({
-        specialist,
-        recipientLocale: ownerUser?.locale,
-        serviceRequest: request,
-        offerToken,
-        distanceKm: attempt.distanceKm || 0,
-        expiresAt: attempt.expiresAt,
-        isReminder: true,
-      });
-    }
-
-    if (job.name === "offer-expire") {
-      attempt.outcome = "expired";
-      attempt.respondedAt = new Date();
-      attempt.responseChannel = "system_timeout";
-      await request.save();
-
-      // Increment ignoredOffersCount and recalculate Risk Score on silent timeout
-      specialist.performanceMetrics.ignoredOffersCount =
-        (specialist.performanceMetrics.ignoredOffersCount || 0) + 1;
-      specialist.performanceMetrics.riskScore = calculateSpecialistRiskScore(
-        specialist.performanceMetrics,
+      const attempt = request.dispatchHistory.find(
+        (item) => item.offerTokenJti === jti && item.outcome === "pending",
       );
-      await specialist.save();
 
-      // Immediately cascade to the next highest-scoring specialist
-      await dispatchToNextCandidate(request._id);
-    }
-  },
-  { connection: bullmqConnection },
-);
+      if (!attempt) {
+        return;
+      }
 
-serviceDispatchWorker.on("failed", (job, err) => {
-  console.error(`❌ Dispatch worker job ${job?.id} failed:`, err.message);
-});
+      const specialist = await Specialist.findById(specialistId);
+      if (!specialist) {
+        return;
+      }
+
+      if (job.name === "offer-reminder") {
+        const offerToken = generateOfferMagicToken({
+          requestId: request._id,
+          specialistId: specialist._id,
+          jti,
+          expiresInSec:
+            (new Date(attempt.expiresAt).getTime() - Date.now()) / 1000 + 600,
+        });
+
+        attempt.reminderSent = true;
+        await request.save();
+
+        const ownerUser = await User.findById(specialist.author).select(
+          "locale",
+        );
+
+        await sendSpecialistOfferEmail({
+          specialist,
+          recipientLocale: ownerUser?.locale,
+          serviceRequest: request,
+          offerToken,
+          distanceKm: attempt.distanceKm || 0,
+          expiresAt: attempt.expiresAt,
+          isReminder: true,
+        });
+      }
+
+      if (job.name === "offer-expire") {
+        attempt.outcome = "expired";
+        attempt.respondedAt = new Date();
+        attempt.responseChannel = "system_timeout";
+        await request.save();
+
+        // Increment ignoredOffersCount and recalculate Risk Score on silent timeout
+        specialist.performanceMetrics.ignoredOffersCount =
+          (specialist.performanceMetrics.ignoredOffersCount || 0) + 1;
+        specialist.performanceMetrics.riskScore = calculateSpecialistRiskScore(
+          specialist.performanceMetrics,
+        );
+        await specialist.save();
+
+        // Immediately cascade to the next highest-scoring specialist
+        await dispatchToNextCandidate(request._id);
+      }
+    },
+    { connection: bullmqConnection },
+  );
+
+  workerInstance.on("failed", (job, err) => {
+    console.error(`❌ Dispatch worker job ${job?.id} failed:`, err.message);
+  });
+
+  console.log("✅ Service dispatch worker started");
+  return workerInstance;
+}

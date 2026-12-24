@@ -542,7 +542,8 @@
     "something_went_wrong": "Etwas ist schief gelaufen",
     "error_description": "Ein technischer Fehler ist aufgetreten. Bitte versuchen Sie, die Seite neu zu laden.",
     "try_again": "Erneut versuchen",
-    "go_home": "Zur Startseite"
+    "go_home": "Zur Startseite",
+    "TOO_MANY_REQUESTS": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
   },
   "products": {
     "Choose high-quality products from trusted sellers": "Wählen Sie hochwertige Produkte von vertrauenswürdigen Verkäufern",
@@ -824,11 +825,18 @@
     "saveError": "Veranstaltung konnte nicht gespeichert werden."
   },
   "authNotifications": {
-    "sessionExpired": "Sitzung abgelaufen. Bitte aktualisieren Sie die Seite.",
+    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte aktualisieren Sie die Seite.",
     "VERIFICATION_TOKEN_REQUIRED": "Bestätigungstoken ist erforderlich.",
     "INVALID_OR_EXPIRED_TOKEN": "Der Token ist ungültig oder abgelaufen.",
     "EMAIL_VERIFIED": "E-Mail-Adresse wurde erfolgreich bestätigt!",
-    "EMAIL_VERIFY_ERROR": "Fehler bei der Bestätigung der E-Mail-Adresse."
+    "EMAIL_VERIFY_ERROR": "Fehler bei der Bestätigung der E-Mail-Adresse.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "E-Mail und Passwort sind erforderlich.",
+    "EMAIL_ALREADY_REGISTERED": "Diese E-Mail-Adresse ist bereits registriert.",
+    "USER_CREATED": "Konto erfolgreich erstellt.",
+    "REGISTRATION_ERROR": "Serverfehler bei der Registrierung.",
+    "INVALID_CREDENTIALS": "Ungültige E-Mail-Adresse oder falsches Passwort.",
+    "LOGIN_ERROR": "Serverfehler bei der Anmeldung.",
+    "LOGOUT_SUCCESS": "Erfolgreich abgemeldet."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Spezialisten konnten nicht geladen werden.",
@@ -937,14 +945,7 @@
     "AVATAR_UPLOAD_ERROR": "Serverfehler beim Hochladen des Profilbilds.",
     "USER_DELETED": "Benutzer und zugehörige Bilder erfolgreich gelöscht.",
     "FAVORITE_ADDED": "Zu Favoriten hinzugefügt.",
-    "FAVORITE_REMOVED": "Aus Favoriten entfernt.",
-    "EMAIL_AND_PASSWORD_REQUIRED": "E-Mail und Passwort sind erforderlich.",
-    "EMAIL_ALREADY_REGISTERED": "Diese E-Mail-Adresse ist bereits registriert.",
-    "USER_CREATED": "Konto erfolgreich erstellt.",
-    "REGISTRATION_ERROR": "Serverfehler bei der Registrierung.",
-    "INVALID_CREDENTIALS": "Ungültige E-Mail-Adresse oder falsches Passwort.",
-    "LOGIN_ERROR": "Serverfehler bei der Anmeldung.",
-    "LOGOUT_SUCCESS": "Erfolgreich abgemeldet."
+    "FAVORITE_REMOVED": "Aus Favoriten entfernt."
   },
   "roleRequestControllerNotifications": {
     "INVALID_REQUESTED_ROLE": "Ungültige angeforderte Rolle.",

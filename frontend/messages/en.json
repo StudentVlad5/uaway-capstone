@@ -542,7 +542,8 @@
     "something_went_wrong": "Something went wrong",
     "error_description": "A technical error occurred. Please try refreshing the page.",
     "try_again": "Try again",
-    "go_home": "Go Home"
+    "go_home": "Go Home",
+    "TOO_MANY_REQUESTS": "Too many requests. Please try again later."
   },
   "products": {
     "Choose high-quality products from trusted sellers": "Обирайте якісну продукцію від перевірених продавців",
@@ -824,11 +825,18 @@
     "saveError": "Failed to save event."
   },
   "authNotifications": {
-    "sessionExpired": "Session expired. Please refresh the page.",
+    "sessionExpired": "Your session has expired. Please refresh the page.",
     "VERIFICATION_TOKEN_REQUIRED": "Verification token is required.",
     "INVALID_OR_EXPIRED_TOKEN": "The token is invalid or expired.",
     "EMAIL_VERIFIED": "Email has been successfully verified!",
-    "EMAIL_VERIFY_ERROR": "Error verifying email."
+    "EMAIL_VERIFY_ERROR": "Error verifying email.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "Email and password are required.",
+    "EMAIL_ALREADY_REGISTERED": "Email is already registered.",
+    "USER_CREATED": "Account created successfully.",
+    "REGISTRATION_ERROR": "Server error during registration.",
+    "INVALID_CREDENTIALS": "Invalid email or password.",
+    "LOGIN_ERROR": "Server error during login.",
+    "LOGOUT_SUCCESS": "Logged out successfully."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Failed to fetch specialists.",
@@ -937,14 +945,7 @@
     "AVATAR_UPLOAD_ERROR": "Server error while uploading avatar.",
     "USER_DELETED": "User and associated images deleted successfully.",
     "FAVORITE_ADDED": "Added to favorites.",
-    "FAVORITE_REMOVED": "Removed from favorites.",
-    "EMAIL_AND_PASSWORD_REQUIRED": "Email and password are required.",
-    "EMAIL_ALREADY_REGISTERED": "Email is already registered.",
-    "USER_CREATED": "Account created successfully.",
-    "REGISTRATION_ERROR": "Server error during registration.",
-    "INVALID_CREDENTIALS": "Invalid email or password.",
-    "LOGIN_ERROR": "Server error during login.",
-    "LOGOUT_SUCCESS": "Logged out successfully."
+    "FAVORITE_REMOVED": "Removed from favorites."
   },
   "roleRequestControllerNotifications": {
     "INVALID_REQUESTED_ROLE": "Invalid requested role.",

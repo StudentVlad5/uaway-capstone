@@ -542,7 +542,8 @@
     "something_went_wrong": "Er is iets misgegaan",
     "error_description": "Er is een technische fout opgetreden. Probeer de pagina te verversen.",
     "try_again": "Opnieuw proberen",
-    "go_home": "Naar Home"
+    "go_home": "Naar Home",
+    "TOO_MANY_REQUESTS": "Te veel verzoeken. Probeer het later opnieuw."
   },
   "products": {
     "Choose high-quality products from trusted sellers": "Kies producten van hoge kwaliteit van vertrouwde verkopers",
@@ -824,11 +825,18 @@
     "saveError": "Kan evenement niet opslaan."
   },
   "authNotifications": {
-    "sessionExpired": "Sessie verlopen. Vernieuw de pagina.",
+    "sessionExpired": "Je sessie is verlopen. Vernieuw de pagina.",
     "VERIFICATION_TOKEN_REQUIRED": "Verificatietoken is verplicht.",
     "INVALID_OR_EXPIRED_TOKEN": "De token is ongeldig of verlopen.",
     "EMAIL_VERIFIED": "E-mailadres is succesvol geverifieerd!",
-    "EMAIL_VERIFY_ERROR": "Fout bij het verifiëren van het e-mailadres."
+    "EMAIL_VERIFY_ERROR": "Fout bij het verifiëren van het e-mailadres.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "E-mail en wachtwoord zijn verplicht.",
+    "EMAIL_ALREADY_REGISTERED": "E-mailadres is al geregistreerd.",
+    "USER_CREATED": "Account succesvol aangemaakt.",
+    "REGISTRATION_ERROR": "Serverfout tijdens registratie.",
+    "INVALID_CREDENTIALS": "Ongeldig e-mailadres of wachtwoord.",
+    "LOGIN_ERROR": "Serverfout tijdens het inloggen.",
+    "LOGOUT_SUCCESS": "Succesvol uitgelogd."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Kan specialisten niet laden.",
@@ -937,14 +945,7 @@
     "AVATAR_UPLOAD_ERROR": "Serverfout bij het uploaden van de profielfoto.",
     "USER_DELETED": "Gebruiker en bijbehorende afbeeldingen succesvol verwijderd.",
     "FAVORITE_ADDED": "Toegevoegd aan favorieten.",
-    "FAVORITE_REMOVED": "Verwijderd uit favorieten.",
-    "EMAIL_AND_PASSWORD_REQUIRED": "E-mail en wachtwoord zijn verplicht.",
-    "EMAIL_ALREADY_REGISTERED": "E-mailadres is al geregistreerd.",
-    "USER_CREATED": "Account succesvol aangemaakt.",
-    "REGISTRATION_ERROR": "Serverfout tijdens registratie.",
-    "INVALID_CREDENTIALS": "Ongeldig e-mailadres of wachtwoord.",
-    "LOGIN_ERROR": "Serverfout tijdens het inloggen.",
-    "LOGOUT_SUCCESS": "Succesvol uitgelogd."
+    "FAVORITE_REMOVED": "Verwijderd uit favorieten."
   },
   "roleRequestControllerNotifications": {
     "INVALID_REQUESTED_ROLE": "Ongeldige aangevraagde rol.",

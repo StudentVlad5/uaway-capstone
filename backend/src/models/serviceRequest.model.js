@@ -88,9 +88,7 @@ const ServiceRequestSchema = new Schema(
     // Idempotency key for preventing double button clicks on the frontend
     idempotencyKey: {
       type: String,
-      unique: true,
-      sparse: true,
-      index: true,
+      trim: true,
     },
 
     // Client (User - even if they are registered as a service provider themselves)
@@ -212,6 +210,10 @@ const ServiceRequestSchema = new Schema(
   { timestamps: true },
 );
 
+ServiceRequestSchema.index(
+  { client: 1, idempotencyKey: 1 },
+  { unique: true, sparse: true },
+);
 ServiceRequestSchema.index({ "location.geo": "2dsphere" });
 ServiceRequestSchema.index({ status: 1, category: 1, createdAt: -1 });
 

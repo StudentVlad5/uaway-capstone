@@ -544,7 +544,8 @@
     "something_went_wrong": "Coś poszło nie tak",
     "error_description": "Wystąpił błąd techniczny. Spróbuj odświeżyć stronę.",
     "try_again": "Spróbuj ponownie",
-    "go_home": "Wróć do strony głównej"
+    "go_home": "Wróć do strony głównej",
+    "TOO_MANY_REQUESTS": "Zbyt wiele żądań. Spróbuj ponownie później."
   },
   "products": {
     "Choose high-quality products from trusted sellers": "Wybieraj produkty wysokiej jakości od zaufanych sprzedawców",
@@ -826,11 +827,18 @@
     "saveError": "Nie udało się zapisać wydarzenia."
   },
   "authNotifications": {
-    "sessionExpired": "Sesja wygasła. Odśwież stronę.",
+    "sessionExpired": "Twoja sesja wygasła. Odśwież stronę.",
     "VERIFICATION_TOKEN_REQUIRED": "Token weryfikacyjny jest wymagany.",
     "INVALID_OR_EXPIRED_TOKEN": "Token jest nieprawidłowy lub wygasł.",
     "EMAIL_VERIFIED": "Adres email został pomyślnie zweryfikowany!",
-    "EMAIL_VERIFY_ERROR": "Błąd podczas weryfikacji adresu email."
+    "EMAIL_VERIFY_ERROR": "Błąd podczas weryfikacji adresu email.",
+    "EMAIL_AND_PASSWORD_REQUIRED": "Email i hasło są wymagane.",
+    "EMAIL_ALREADY_REGISTERED": "Ten adres email jest już zarejestrowany.",
+    "USER_CREATED": "Konto zostało pomyślnie utworzone.",
+    "REGISTRATION_ERROR": "Błąd serwera podczas rejestracji.",
+    "INVALID_CREDENTIALS": "Nieprawidłowy email lub hasło.",
+    "LOGIN_ERROR": "Błąd serwera podczas logowania.",
+    "LOGOUT_SUCCESS": "Pomyślnie wylogowano."
   },
   "publicApiErrors": {
     "fetchSpecialists": "Nie udało się pobrać specjalistów.",
@@ -939,14 +947,7 @@
     "AVATAR_UPLOAD_ERROR": "Błąd serwera podczas przesyłania awatara.",
     "USER_DELETED": "Użytkownik i powiązane obrazy zostały pomyślnie usunięte.",
     "FAVORITE_ADDED": "Dodano do ulubionych.",
-    "FAVORITE_REMOVED": "Usunięto z ulubionych.",
-    "EMAIL_AND_PASSWORD_REQUIRED": "Email i hasło są wymagane.",
-    "EMAIL_ALREADY_REGISTERED": "Ten adres email jest już zarejestrowany.",
-    "USER_CREATED": "Konto zostało pomyślnie utworzone.",
-    "REGISTRATION_ERROR": "Błąd serwera podczas rejestracji.",
-    "INVALID_CREDENTIALS": "Nieprawidłowy email lub hasło.",
-    "LOGIN_ERROR": "Błąd serwera podczas logowania.",
-    "LOGOUT_SUCCESS": "Pomyślnie wylogowano."
+    "FAVORITE_REMOVED": "Usunięto z ulubionych."
   },
   "roleRequestControllerNotifications": {
     "INVALID_REQUESTED_ROLE": "Nieprawidłowa żądana rola.",
