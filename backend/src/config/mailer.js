@@ -1,25 +1,33 @@
 import dotenv from "dotenv";
+dotenv.config();
 import nodemailer from "nodemailer";
 
-dotenv.config();
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "smtp.ukr.net",
+  port: Number(process.env.SMTP_PORT || 465),
+  secure: (process.env.SMTP_PORT || "465") === "465", // SSL
+  auth: {
+    user: process.env.EMAIL_SEND,
+    pass: process.env.EMAIL_PASSWORD,
+  },
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 15000,
+});
 
-const isLocalDev =
-  process.env.STATUS === "development" || process.env.SMTP_HOST === "mailpit";
-
-const transporter = isLocalDev
-  ? nodemailer.createTransport({
-      host: process.env.SMTP_HOST || "mailpit",
-      port: Number(process.env.SMTP_PORT) || 1025,
-      secure: false, // Mailpit does not use TLS/SSL on port 1025
-    })
-  : nodemailer.createTransport({
-      host: process.env.SMTP_HOST || "smtp.ukr.net",
-      port: Number(process.env.SMTP_PORT) || 465,
-      secure: true, // SSL for production SMTP
-      auth: {
-        user: process.env.EMAIL_SEND,
-        pass: process.env.EMAIL_PASSWORD,
-      },
-    });
+export async function verifyEmailTransporter() {
+  if (!process.env.EMAIL_SEND || !process.env.EMAIL_PASSWORD) {
+    console.warn("[EMAIL] EMAIL_SEND or EMAIL_PASSWORD is missing.");
+    return false;
+  }
+  try {
+    await transporter.verify();
+    console.log("[EMAIL] SMTP transporter is ready");
+    return true;
+  } catch (err) {
+    console.error("[EMAIL] SMTP verify failed:", err.message);
+    return false;
+  }
+}
 
 export default transporter;

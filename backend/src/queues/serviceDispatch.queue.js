@@ -333,7 +333,13 @@ export function startServiceDispatchWorker() {
         await dispatchToNextCandidate(request._id);
       }
     },
-    { connection: bullmqConnection },
+    {
+      connection: bullmqConnection,
+      concurrency: 1,
+      drainDelay: 30000, // пауза 30 с, коли черга порожня (замість 5 с)
+      stalledInterval: 300000, // перевірка "завислих" задач раз на 5 хв (замість 30 с)
+      lockDuration: 60000, // час утримання задачі 60 с
+    },
   );
 
   workerInstance.on("failed", (job, err) => {

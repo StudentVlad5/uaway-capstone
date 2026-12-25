@@ -73,13 +73,14 @@ app.use(helmet());
 app.use(logger(isProd ? "short" : "dev"));
 
 const corsOptions = {
-  origin: [
-    "http://localhost:3000",
-    "https://ukrainians-in-the-netherlands-front.vercel.app",
-    "https://uaway.eu",
-  ],
+  origin: ["http://localhost:3000", "https://uaway.eu", "https://www.uaway.eu"],
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
-  allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "Idempotency-Key",
+    "Cache-Control",
+  ],
   credentials: true,
 };
 

@@ -9,6 +9,7 @@ const connection = new IORedis(
   process.env.REDIS_URL || "redis://localhost:6379",
   {
     maxRetriesPerRequest: null,
+    enableReadyCheck: false,
   },
 );
 
@@ -81,7 +82,13 @@ export const startModerationWorker = () => {
         await notifySpecialist(specialist, nextStatus, aiResult.reason);
       }
     },
-    { connection, concurrency: 3 },
+    {
+      connection,
+      concurrency: 2,
+      drainDelay: 30000, // пауза 30 с, коли черга порожня (замість 5 с)
+      stalledInterval: 300000, // перевірка "завислих" задач раз на 5 хв (замість 30 с)
+      lockDuration: 60000, // час утримання задачі 60 с
+    },
   );
 
   worker.on("completed", (job) => {

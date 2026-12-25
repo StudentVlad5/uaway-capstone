@@ -143,3 +143,5 @@ npm-debug.log
 .env.*
 .git
 .gitignore
+
+atlas-backup/
