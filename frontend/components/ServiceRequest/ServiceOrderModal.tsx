@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Cookies from "js-cookie";
 import axios from "axios";
+import { useTranslations } from "next-intl";
 import {
   X,
   Send,
@@ -15,6 +16,7 @@ import {
   Navigation,
   ShieldCheck,
   Info,
+  Search,
 } from "lucide-react";
 import { createServiceRequest } from "@/helper/api/serviceRequestApi";
 
@@ -40,137 +42,36 @@ interface ServiceOrderModalProps {
   locale: string;
 }
 
-const CITY_PRESETS: Record<string, { lat: number; lng: number }> = {
-  Amsterdam: { lat: 52.3676, lng: 4.9041 },
-  Rotterdam: { lat: 51.9244, lng: 4.4777 },
-  "Den Haag": { lat: 52.0705, lng: 4.3007 },
-  Utrecht: { lat: 52.0907, lng: 5.1214 },
-  Eindhoven: { lat: 51.4416, lng: 5.4697 },
-  Hoorn: { lat: 52.6424, lng: 5.0597 },
-  Haarlem: { lat: 52.3874, lng: 4.6462 },
-};
+interface NominatimPlace {
+  place_id: number;
+  display_name: string;
+  lat: string;
+  lon: string;
+  address?: {
+    city?: string;
+    town?: string;
+    village?: string;
+    municipality?: string;
+    county?: string;
+    road?: string;
+    house_number?: string;
+    postcode?: string;
+  };
+}
 
-const LABELS: Record<string, Record<string, string>> = {
-  uk: {
-    modalTitle: "Замовити послугу",
-    subtitle:
-      "Контакти відкриються одразу після підтвердження заявки виконавцем",
-    taskTitle: "Короткий заголовок задачі",
-    taskTitlePlaceholder: "Напр.: Заміна електрощитка або ремонт крана",
-    description: "Опис робіт",
-    descriptionPlaceholder:
-      "Опишіть деталі задачі, зручний час або особливі умови...",
-    city: "Місто",
-    address: "Адреса виконання робіт",
-    addressPlaceholder: "Вулиця, номер будинку, поштовий індекс",
-    useMyLocation: "Моя геолокація",
-    urgency: "Терміновість",
-    urgent_now: "Терміново (відповідь ~35 хв)",
-    today: "Сьогодні (відповідь ~2 год)",
-    scheduled: "Планово (відповідь ~6 год)",
-    budget: "Орієнтовний бюджет (€)",
-    contactName: "Ваше ім'я",
-    contactPhone: "Ваш телефон для зв'язку",
-    messenger: "Зручний спосіб зв'язку",
-    termsTitle: "Виїзд та консультація (онлайн / на місці)",
-    feePaidBadge: "Консультація / виїзд: €{fee}",
-    feeFreeBadge: "Виїзд / консультація: €0 (безкоштовно)",
-    statusConfirmed: "Підтверджено",
-    statusPending: "Потрібне підтвердження",
-    calloutPaidText:
-      "Я підтверджую, що вартість виїзду або онлайн-консультації становить €{fee}. Ця сума входить у вартість ремонту, або оплачується окремо у разі відмови від робіт після огляду/консультації.",
-    agreementNote:
-      "Я погоджуюсь із передачею моїх контактів виконавцю після підтвердження заявки майстром. Я розумію, що обговорення остаточної вартості робіт відбувається на місці.",
-    confirmRequired:
-      "Будь ласка, підтвердіть вартість виїзду або консультації перед відправкою.",
-    submitBtn: "Надіслати замовлення",
-    submitting: "Відправка...",
-    successTitle: "Замовлення успішно створено!",
-    successDesc:
-      "Заявку надіслано виконавцю. Ви отримаєте сповіщення, щойно її буде підтверджено.",
-    closeBtn: "Закрити",
-    authRequired: "Будь ласка, увійдіть в акаунт, щоб оформити замовлення.",
-  },
-  en: {
-    modalTitle: "Request a Service",
-    subtitle:
-      "Contact details will be unlocked immediately after the specialist accepts",
-    taskTitle: "Short task title",
-    taskTitlePlaceholder: "e.g., Fuse box replacement or leak repair",
-    description: "Task description",
-    descriptionPlaceholder:
-      "Describe what needs to be done, preferred time, or details...",
-    city: "City",
-    address: "Service address",
-    addressPlaceholder: "Street, house number, postal code",
-    useMyLocation: "Use my GPS",
-    urgency: "Urgency",
-    urgent_now: "Urgent (~35 min response)",
-    today: "Today (~2 h response)",
-    scheduled: "Scheduled (~6 h response)",
-    budget: "Estimated budget (€)",
-    contactName: "Your name",
-    contactPhone: "Your phone number",
-    messenger: "Preferred contact channel",
-    termsTitle: "Call-out & Consultation (Online / On-site)",
-    feePaidBadge: "Consultation / call-out: €{fee}",
-    feeFreeBadge: "Call-out / consultation: €0 (Free)",
-    statusConfirmed: "Confirmed",
-    statusPending: "Confirmation required",
-    calloutPaidText:
-      "I confirm that the call-out or online consultation fee is €{fee}. This amount is deducted from the repair total, or paid separately if I decline the work after inspection/consultation.",
-    agreementNote:
-      "I agree to share my contact details with the specialist after the request is confirmed. I understand that the final cost of work is discussed and agreed on site.",
-    confirmRequired:
-      "Please confirm the call-out or consultation fee before submitting.",
-    submitBtn: "Send Service Request",
-    submitting: "Sending...",
-    successTitle: "Service Request Sent!",
-    successDesc:
-      "The specialist has been notified. You will receive an email once accepted.",
-    closeBtn: "Close",
-    authRequired: "Please log in to your account to submit a service request.",
-  },
-  nl: {
-    modalTitle: "Dienst aanvragen",
-    subtitle:
-      "Contactgegevens worden direct zichtbaar nadat de vakman uw aanvraag accepteert",
-    taskTitle: "Korte titel van de klus",
-    taskTitlePlaceholder: "Bijv.: Groepenkast vervangen of lekkage verhelpen",
-    description: "Omschrijving van de werkzaamheden",
-    descriptionPlaceholder:
-      "Beschrijf de klus, gewenste datum of bijzonderheden...",
-    city: "Stad",
-    address: "Adres van uitvoering",
-    addressPlaceholder: "Straatnaam, huisnummer, postcode",
-    useMyLocation: "Mijn locatie",
-    urgency: "Urgentie",
-    urgent_now: "Spoed (~35 min reactietijd)",
-    today: "Vandaag (~2 uur reactietijd)",
-    scheduled: "Gepland (~6 uur reactietijd)",
-    budget: "Geschat budget (€)",
-    contactName: "Uw naam",
-    contactPhone: "Uw telefoonnummer",
-    messenger: "Voorkeur contactkanaal",
-    termsTitle: "Voorrijkosten & Consult (Online / Op locatie)",
-    feePaidBadge: "Consult / voorrijkosten: €{fee}",
-    feeFreeBadge: "Voorrijkosten / consult: €0 (Gratis)",
-    statusConfirmed: "Bevestigd",
-    statusPending: "Bevestiging vereist",
-    calloutPaidText:
-      "Ik bevestig dat de kosten voor voorrijden of een online consult €{fee} bedragen. Dit bedrag wordt verrekend met de reparatie, of apart betaald als ik na inspectie afzie van de klus.",
-    agreementNote:
-      "Ik ga ermee akkoord dat mijn contactgegevens na bevestiging van de aanvraag met de vakman worden gedeeld. Ik begrijp dat de definitieve prijs van de werkzaamheden op locatie wordt besproken.",
-    confirmRequired:
-      "Bevestig eerst de kosten voor voorrijden of consult voordat u verstuurt.",
-    submitBtn: "Aanvraag versturen",
-    submitting: "Versturen...",
-    successTitle: "Aanvraag verzonden!",
-    successDesc:
-      "De vakman heeft uw aanvraag ontvangen. U krijgt bericht zodra deze is geaccepteerd.",
-    closeBtn: "Sluiten",
-    authRequired: "Log eerst in om een dienst aan te vragen.",
-  },
+const extractCity = (place: NominatimPlace): string => {
+  const addr = place.address;
+  if (addr) {
+    return (
+      addr.city ||
+      addr.town ||
+      addr.village ||
+      addr.municipality ||
+      addr.county ||
+      ""
+    );
+  }
+  return place.display_name.split(",")[0]?.trim() || "";
 };
 
 export default function ServiceOrderModal({
@@ -180,7 +81,7 @@ export default function ServiceOrderModal({
   specialistName,
   locale,
 }: ServiceOrderModalProps) {
-  const t = LABELS[locale] || LABELS.en;
+  const t = useTranslations("serviceOrder");
 
   const idempotencyKey = useMemo(
     () =>
@@ -208,12 +109,18 @@ export default function ServiceOrderModal({
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [city, setCity] = useState(specialist.location?.city || "Amsterdam");
+  const [city, setCity] = useState(specialist.location?.city || "");
+  const [cityQuery, setCityQuery] = useState(specialist.location?.city || "");
+  const [citySuggestions, setCitySuggestions] = useState<NominatimPlace[]>([]);
+  const [isSearchingCity, setIsSearchingCity] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [address, setAddress] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({
     lat: specialist.location?.lat || 52.3676,
     lng: specialist.location?.lng || 4.9041,
   });
+  const [isLocating, setIsLocating] = useState(false);
+
   const [urgency, setUrgency] = useState<"urgent_now" | "today" | "scheduled">(
     "scheduled",
   );
@@ -231,28 +138,116 @@ export default function ServiceOrderModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
 
+  const skipSearchRef = useRef(false);
+
+  // Debounced city search via OpenStreetMap Nominatim
+  useEffect(() => {
+    if (!isOpen) return;
+    if (skipSearchRef.current) {
+      skipSearchRef.current = false;
+      return;
+    }
+
+    const q = cityQuery.trim();
+    if (q.length < 2) {
+      setCitySuggestions([]);
+      setIsSearchingCity(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsSearchingCity(true);
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&accept-language=${encodeURIComponent(
+            locale || "en",
+          )}&q=${encodeURIComponent(q)}`,
+        );
+        if (!res.ok) throw new Error("Search failed");
+        const data: NominatimPlace[] = await res.json();
+        setCitySuggestions(data);
+        setShowSuggestions(true);
+      } catch {
+        setCitySuggestions([]);
+      } finally {
+        setIsSearchingCity(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [cityQuery, isOpen, locale]);
+
   if (!isOpen) return null;
 
-  const handleCityChange = (selectedCity: string) => {
-    setCity(selectedCity);
-    if (CITY_PRESETS[selectedCity]) {
-      setCoords(CITY_PRESETS[selectedCity]);
-    }
+  const handleSelectCity = (place: NominatimPlace) => {
+    const resolvedCity = extractCity(place) || place.display_name;
+    skipSearchRef.current = true;
+    setCity(resolvedCity);
+    setCityQuery(resolvedCity);
+    setCoords({
+      lat: Number(Number(place.lat).toFixed(6)),
+      lng: Number(Number(place.lon).toFixed(6)),
+    });
+    setCitySuggestions([]);
+    setShowSuggestions(false);
   };
 
   const handleDetectLocation = () => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      setErrorMsg(t("geoNotSupported"));
+      return;
+    }
+
+    setErrorMsg(null);
+    setIsLocating(true);
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-        });
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setCoords({ lat, lng });
+
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}&accept-language=${encodeURIComponent(
+              locale || "en",
+            )}`,
+          );
+          if (res.ok) {
+            const place: NominatimPlace = await res.json();
+            const detectedCity = extractCity(place);
+            if (detectedCity) {
+              skipSearchRef.current = true;
+              setCity(detectedCity);
+              setCityQuery(detectedCity);
+            }
+            const road = place.address?.road || "";
+            const houseNumber = place.address?.house_number || "";
+            const postcode = place.address?.postcode || "";
+            const shortAddress = [
+              [road, houseNumber].filter(Boolean).join(" "),
+              postcode,
+            ]
+              .filter(Boolean)
+              .join(", ");
+            if (shortAddress) {
+              setAddress(shortAddress);
+            }
+          }
+        } catch {
+          // Coordinates are already saved even if reverse geocoding fails
+        } finally {
+          setIsLocating(false);
+        }
       },
       () => {
-        setErrorMsg(
-          "Unable to access browser GPS. Please select a city from the list.",
-        );
+        setIsLocating(false);
+        setErrorMsg(t("geoError"));
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
       },
     );
   };
@@ -262,15 +257,17 @@ export default function ServiceOrderModal({
     setErrorMsg(null);
 
     if (isPaidConsultation && !termsConfirmed) {
-      setErrorMsg(t.confirmRequired);
+      setErrorMsg(t("confirmRequired"));
       return;
     }
 
     const token = Cookies.get("accessToken");
     if (!token) {
-      setErrorMsg(t.authRequired);
+      setErrorMsg(t("authRequired"));
       return;
     }
+
+    const finalCity = (city || cityQuery).trim();
 
     setIsLoading(true);
     try {
@@ -287,8 +284,10 @@ export default function ServiceOrderModal({
             ? Number(estimatedBudget)
             : undefined,
           location: {
-            city,
-            address: `${address.trim()}, ${city}`,
+            city: finalCity,
+            address: finalCity
+              ? `${address.trim()}, ${finalCity}`
+              : address.trim(),
             lat: coords.lat,
             lng: coords.lng,
           },
@@ -305,7 +304,7 @@ export default function ServiceOrderModal({
       if (axios.isAxiosError(err)) {
         setErrorMsg(err.response?.data?.message || err.message);
       } else {
-        setErrorMsg("Failed to submit request");
+        setErrorMsg(t("submitFailed"));
       }
     } finally {
       setIsLoading(false);
@@ -319,7 +318,7 @@ export default function ServiceOrderModal({
         <div className="bg-ua-blue text-white px-6 py-5 flex items-center justify-between">
           <div>
             <h3 className="text-xl font-black tracking-tight">
-              {t.modalTitle}
+              {t("modalTitle")}
             </h3>
             <p className="text-xs text-blue-100 mt-0.5">
               {specialistName}{" "}
@@ -343,20 +342,20 @@ export default function ServiceOrderModal({
               <CheckCircle2 size={36} />
             </div>
             <h4 className="text-2xl font-black text-slate-900">
-              {t.successTitle}
+              {t("successTitle")}
             </h4>
             <div className="inline-block bg-slate-100 px-4 py-2 rounded-xl font-mono font-bold text-ua-blue text-lg">
               {createdCode}
             </div>
             <p className="text-sm text-slate-600 max-w-md mx-auto">
-              {t.successDesc}
+              {t("successDesc")}
             </p>
             <button
               type="button"
               onClick={onClose}
               className="mt-4 w-full py-3.5 bg-ua-blue text-white font-bold rounded-2xl hover:opacity-95 transition cursor-pointer"
             >
-              {t.closeBtn}
+              {t("closeBtn")}
             </button>
           </div>
         ) : (
@@ -365,7 +364,7 @@ export default function ServiceOrderModal({
             className="p-6 space-y-4 max-h-[80vh] overflow-y-auto"
           >
             <p className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              {t.subtitle}
+              {t("subtitle")}
             </p>
 
             {errorMsg && (
@@ -377,7 +376,7 @@ export default function ServiceOrderModal({
 
             <div>
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                {t.taskTitle} *
+                {t("taskTitle")} *
               </label>
               <input
                 type="text"
@@ -385,14 +384,14 @@ export default function ServiceOrderModal({
                 maxLength={140}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={t.taskTitlePlaceholder}
+                placeholder={t("taskTitlePlaceholder")}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                {t.description} *
+                {t("description")} *
               </label>
               <textarea
                 required
@@ -400,32 +399,69 @@ export default function ServiceOrderModal({
                 maxLength={2000}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={t.descriptionPlaceholder}
+                placeholder={t("descriptionPlaceholder")}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
+              {/* City autocomplete via Nominatim */}
+              <div className="relative">
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  {t.city}
+                  {t("city")} *
                 </label>
-                <select
-                  value={city}
-                  onChange={(e) => handleCityChange(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm bg-white"
-                >
-                  {Object.keys(CITY_PRESETS).map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <Search
+                    size={14}
+                    className="absolute left-3 top-3 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={cityQuery}
+                    onChange={(e) => {
+                      setCityQuery(e.target.value);
+                      setCity(e.target.value);
+                    }}
+                    onFocus={() => {
+                      if (citySuggestions.length > 0) setShowSuggestions(true);
+                    }}
+                    onBlur={() => {
+                      setTimeout(() => setShowSuggestions(false), 180);
+                    }}
+                    placeholder={t("citySearchPlaceholder")}
+                    className="w-full pl-8 pr-8 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm bg-white"
+                  />
+                  {isSearchingCity && (
+                    <Loader2
+                      size={14}
+                      className="absolute right-2.5 top-3 animate-spin text-slate-400"
+                    />
+                  )}
+                </div>
+
+                {showSuggestions && citySuggestions.length > 0 && (
+                  <ul className="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100">
+                    {citySuggestions.map((place) => (
+                      <li key={place.place_id}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleSelectCity(place)}
+                          className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 transition cursor-pointer"
+                        >
+                          {place.display_name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
+              {/* Address + GPS detection */}
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  {t.address} *
+                  {t("address")} *
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -438,17 +474,22 @@ export default function ServiceOrderModal({
                       required
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder={t.addressPlaceholder}
+                      placeholder={t("addressPlaceholder")}
                       className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleDetectLocation}
-                    title={t.useMyLocation}
-                    className="px-3 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                    disabled={isLocating}
+                    title={t("useMyLocation")}
+                    className="px-3 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer disabled:opacity-50"
                   >
-                    <Navigation size={16} />
+                    {isLocating ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : (
+                      <Navigation size={16} />
+                    )}
                   </button>
                 </div>
               </div>
@@ -458,7 +499,7 @@ export default function ServiceOrderModal({
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
                   <span className="inline-flex items-center gap-1">
-                    <Clock size={13} /> {t.urgency}
+                    <Clock size={13} /> {t("urgency")}
                   </span>
                 </label>
                 <select
@@ -470,16 +511,16 @@ export default function ServiceOrderModal({
                   }
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm bg-white"
                 >
-                  <option value="scheduled">{t.scheduled}</option>
-                  <option value="today">{t.today}</option>
-                  <option value="urgent_now">{t.urgent_now}</option>
+                  <option value="scheduled">{t("scheduled")}</option>
+                  <option value="today">{t("today")}</option>
+                  <option value="urgent_now">{t("urgent_now")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
                   <span className="inline-flex items-center gap-1">
-                    <Euro size={13} /> {t.budget}
+                    <Euro size={13} /> {t("budget")}
                   </span>
                 </label>
                 <input
@@ -498,7 +539,7 @@ export default function ServiceOrderModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  {t.contactName} *
+                  {t("contactName")} *
                 </label>
                 <input
                   type="text"
@@ -511,7 +552,7 @@ export default function ServiceOrderModal({
 
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  {t.contactPhone} *
+                  {t("contactPhone")} *
                 </label>
                 <input
                   type="tel"
@@ -525,7 +566,7 @@ export default function ServiceOrderModal({
 
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  {t.messenger}
+                  {t("messenger")}
                 </label>
                 <select
                   value={preferredMessenger}
@@ -535,7 +576,7 @@ export default function ServiceOrderModal({
                   <option value="whatsapp">WhatsApp</option>
                   <option value="telegram">Telegram</option>
                   <option value="viber">Viber</option>
-                  <option value="phone">Phone Call</option>
+                  <option value="phone">{t("phoneCall")}</option>
                 </select>
               </div>
             </div>
@@ -560,17 +601,14 @@ export default function ServiceOrderModal({
                   ) : (
                     <Info size={16} className="text-emerald-600" />
                   )}
-                  {t.termsTitle}
+                  {t("termsTitle")}
                 </span>
 
                 <div className="flex items-center gap-1.5">
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white text-slate-800 border border-slate-200">
                     {isPaidConsultation
-                      ? t.feePaidBadge.replace(
-                          "{fee}",
-                          String(effectiveCalloutFee),
-                        )
-                      : t.feeFreeBadge}
+                      ? t("feePaidBadge", { fee: effectiveCalloutFee })
+                      : t("feeFreeBadge")}
                   </span>
 
                   {isPaidConsultation && (
@@ -581,14 +619,16 @@ export default function ServiceOrderModal({
                           : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {termsConfirmed ? t.statusConfirmed : t.statusPending}
+                      {termsConfirmed
+                        ? t("statusConfirmed")
+                        : t("statusPending")}
                     </span>
                   )}
                 </div>
               </div>
 
               <p className="text-xs text-slate-600 leading-relaxed">
-                {t.agreementNote}
+                {t("agreementNote")}
               </p>
 
               {isPaidConsultation && (
@@ -600,10 +640,7 @@ export default function ServiceOrderModal({
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-ua-blue focus:ring-ua-blue cursor-pointer shrink-0"
                   />
                   <span className="text-xs text-slate-800 leading-relaxed font-semibold">
-                    {t.calloutPaidText.replace(
-                      "{fee}",
-                      String(effectiveCalloutFee),
-                    )}
+                    {t("calloutPaidText", { fee: effectiveCalloutFee })}
                   </span>
                 </label>
               )}
@@ -617,12 +654,12 @@ export default function ServiceOrderModal({
               {isLoading ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  <span>{t.submitting}</span>
+                  <span>{t("submitting")}</span>
                 </>
               ) : (
                 <>
                   <Send size={18} />
-                  <span>{t.submitBtn}</span>
+                  <span>{t("submitBtn")}</span>
                 </>
               )}
             </button>
