@@ -1,14 +1,14 @@
 # UAWay — Ukrainians in the Netherlands
 
-## Швидкий старт
+UAWay is a multilingual web platform designed to help Ukrainians living in the Netherlands discover local services, specialists, products, community events, and useful news in their native language. Organizers manage recurring schedules and ticket orders, while service providers receive direct bookings or automated local dispatch offers.
 
-UAWay допомагає українцям у Нідерландах знайти місцевих фахівців, надіслати заявку й забронювати місце на події рідною мовою. Організатори ведуть розклад і замовлення, а постачальники послуг отримують прямі заявки або пропозиції за місцем і категорією. Платформа також об’єднує товари та новини п’ятьма мовами.
+---
 
-**Стан** — перед запуском із реальними даними виконайте [план перевірки й міграції](CODE_REVIEW.md). Зміни API обмежують загальне читання замовлень адміністраторами. Організатор користується `/api/orders/organizer`. Для нових подій власником стає автор створення. Суму обчислює API.
+## Quick Start
 
-### Docker Compose v2 для розробки
+### Option 1: Docker Compose v2 (Recommended for Development)
 
-У корені проєкту виконайте в PowerShell з Node.js 22 або 24. Створюйте файл лише для нового середовища.
+From the project root in **PowerShell** (with Node.js 22 or 24 installed). Only generate a new `.env` file for a fresh environment:
 
 ```powershell
 if (!(Test-Path .env)) {
@@ -21,76 +21,116 @@ Invoke-RestMethod http://localhost:3030/health
 docker compose exec backend npm test
 ```
 
-Дочекайтесь `mongo=up`, `redis=up`. Інтерфейс відкривається на http://localhost:3000, пошта Mailpit на http://localhost:8025. Якщо API не готовий, виконайте `docker compose logs mongo backend` та `docker compose exec mongo mongosh --quiet --eval "rs.status().myState"`. Очікується 1 (PRIMARY). Healthcheck сам запускає rs0. Зупинка через `docker compose down` зберігає томи.
+Wait until `mongo=up` and `redis=up`.
 
-[.env.example](.env.example) містить адреси для Compose. SECRET_KEY підписує вхід, JWT_SECRET — пропозиції. Тримайте їх різними. SMTP_HOST/PORT використовує основна пошта, EMAIL_HOST/PORT — модерація. Для Mailpit залиште EMAIL_PASSWORD порожнім. Для завантажень заповніть обидва набори CLOUDINARY_NAME/KEY/SECRET і CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET однаковими даними відповідного акаунта. Для AI-модерації задайте GEMINI_API_KEY і GEMINI_MODEL. ENABLE_WORKER=false вимикає запуск обробників черг у процесі API. Клієнту передавайте тільки URL, без секретів.
+- **Frontend:** http://localhost:3000
+- **Backend API:** http://localhost:3030
+- **Mailpit (local SMTP UI):** http://localhost:8025
 
-### Локальні процеси без контейнерів застосунку
+If the API is not ready, inspect logs and MongoDB replica set state:
 
-Запустіть `docker compose up -d mongo redis mailpit`. Скопіюйте кореневий .env у backend/.env і замініть MONGODB_URI на `mongodb://127.0.0.1:27017/uaway?replicaSet=rs0&directConnection=true`, REDIS_URL на `redis://127.0.0.1:6379`, обидва поштові хости на 127.0.0.1. У frontend/.env.local додайте лише два NEXT_PUBLIC_* з прикладу і INTERNAL_API_URL=http://localhost:3030/api.
+```powershell
+docker compose logs mongo backend
+docker compose exec mongo mongosh --quiet --eval "rs.status().myState"
+```
 
-У двох терміналах перейдіть відповідно в backend і frontend. У кожному виконайте `npm ci`, потім `npm run dev`. Обидві папки мають власний package-lock.json. Тести backend/test запускаються також через `cd backend` і `node --test` без встановлення пакетів для поточних unit-тестів. Для frontend виконайте `npm run lint`, `npx tsc --noEmit`, `npm run build`. Окремого frontend test-скрипта поки немає.
+Expected state is `1` (`PRIMARY`). The Docker healthcheck initializes `rs0` automatically. Running `docker compose down` preserves data volumes.
 
-### Деплой
+#### Environment Variables Notes
 
-1. Підготуйте приватні MongoDB replica set і Redis із контролем доступу, резервну копію, SMTP і сховище медіа. Перевірте старі дані за CODE_REVIEW.md. Використовуйте секрети середовища виконання, NODE_ENV=production та HTTPS. Звірте origin у backend/src/index.js і FRONTEND_URL.
-2. У backend виконайте `npm ci`, `npm test`, запустіть `npm start` як довготривалий процес на PORT=3030 без VERCEL=1. Почніть з однієї репліки з ENABLE_WORKER=true через вбудований cron. Перевірте /health і доставку тестового листа.
-3. Для frontend перед збіркою встановіть публічні HTTPS URL і доступний серверу INTERNAL_API_URL з /api. Після перевірок вище запустіть `npm start` на 3000 за reverse proxy. Dockerfiles у репозиторії запускають dev-сервери.
-4. Пройдіть smoke-тести на staging. У разі регресії поверніть попередню сумісну пару збірок, залишаючи загальні GET замовлень закритими на proxy. Не відкочуйте нові бронювання разом із кодом.
+See [`.env.example`](.env.example) for default Compose addresses:
 
+- `SECRET_KEY` signs authentication sessions; `JWT_SECRET` signs email offer action links. Keep them distinct.
+- `SMTP_HOST` / `SMTP_PORT` handle primary transactional email; `EMAIL_HOST` / `EMAIL_PORT` handle moderation mail. Leave `EMAIL_PASSWORD` empty for Mailpit.
+- For media uploads, populate both `CLOUDINARY_NAME` / `CLOUDINARY_KEY` / `CLOUDINARY_SECRET` and `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` with matching account credentials.
+- For AI-assisted moderation, set `GEMINI_API_KEY` and `GEMINI_MODEL`.
+- Setting `ENABLE_WORKER=false` disables BullMQ background workers inside the API process.
+- Never expose secrets to the frontend — pass only public URLs (`NEXT_PUBLIC_*`).
 
+### Option 2: Local Processes (Without App Containers)
 
-UAWay is a multilingual web platform intended to help Ukrainians living in the Netherlands discover local services, specialists, products, community events, and useful news. It also provides account and profile management for users and service providers.
+Start only the infrastructure services:
 
+```powershell
+docker compose up -d mongo redis mailpit
+```
 
-## Product scope
+1. Copy the root `.env` to `backend/.env` and update:
+   - `MONGODB_URI=mongodb://127.0.0.1:27017/uaway?replicaSet=rs0&directConnection=true`
+   - `REDIS_URL=redis://127.0.0.1:6379`
+   - Both mail hosts to `127.0.0.1`.
+2. In `frontend/.env.local`, add the two `NEXT_PUBLIC_*` variables from `.env.example` and:
+   - `INTERNAL_API_URL=http://localhost:3030/api`
+3. In two separate terminals (`backend/` and `frontend/`), run:
+   ```powershell
+   npm ci
+   npm run dev
+   ```
+   Each directory maintains its own `package-lock.json`.
 
-The current implementation combines several product areas:
+**Checks & Tests:**
 
-- **Specialist directory:** public specialist/company profiles, categories, locations, languages, ratings, favorites, and profile management.
-- **Service-request marketplace:** clients can submit a request directly to a selected specialist or use automatic dispatch. Matching considers location, category, availability, budget/urgency and specialist metrics. Offers are sent by email, with reminders and timeout-based cascading to another candidate.
-- **Products catalogue:** sellers can publish and manage product listings.
-- **Events:** event publishing, recurring schedules, event instances, and seat reservations.
-- **News and categories:** multilingual news publishing and browsing.
-- **Accounts and administration:** registration, login, email verification, roles, profile editing, moderation, role requests, and administration screens.
-- **Internationalization:** frontend message files currently exist for Ukrainian, English, Dutch, German, and Polish.
+- Backend tests: `cd backend && node --test` (current unit tests run without extra installs).
+- Frontend checks: `cd frontend && npm run lint && npx tsc --noEmit && npm run build`. (A dedicated frontend unit-test script is not yet configured.)
 
-The codebase currently represents a **community portal plus a local-services marketplace**, rather than a single narrowly scoped product.
+---
 
-## Technology stack
+## Deployment Checklist
+
+1. Provision a private **MongoDB replica set** and **Redis** instance with access control, automated backups, SMTP, and media storage. Validate legacy data against `CODE_REVIEW.md`. Set runtime secrets, `NODE_ENV=production`, and HTTPS. Verify allowed origins in `backend/src/index.js` and `FRONTEND_URL`.
+2. In `backend/`: run `npm ci`, `npm test`, and start the server with `npm start` as a long-running process on `PORT=3030` (without `VERCEL=1`). Start with a single replica with `ENABLE_WORKER=true` due to the built-in cron scheduler. Verify `/health` and test email delivery.
+3. In `frontend/`: set public HTTPS URLs and a server-accessible `INTERNAL_API_URL` (including `/api`) before building. Run lint/typecheck/build, then start with `npm start` on port `3000` behind a reverse proxy. _(Note: repository Dockerfiles run dev servers.)_
+4. Execute smoke tests on staging. If rolling back, restore the previous compatible frontend/backend build pair while keeping global order `GET` endpoints restricted at the proxy. Do not roll back new booking records alongside application code.
+
+---
+
+## Product Scope
+
+UAWay currently combines a **community portal** with a **local-services marketplace**:
+
+- **Specialist Directory:** Public specialist and company profiles, categories, locations, spoken languages, ratings, favorites, and profile management.
+- **Service-Request Marketplace:** Direct bookings to a chosen specialist or automated dispatch based on geospatial distance, category, availability, budget/urgency, and specialist metrics. Email offers include reminders and timeout-based cascading to the next candidate.
+- **Products Catalogue:** Sellers can publish and manage product listings.
+- **Events & Ticketing:** Event publishing, recurring schedules (RRULE), materialized event instances, and seat reservations.
+- **News & Categories:** Multilingual news publishing and browsing.
+- **Accounts & Administration:** Registration, login, email verification, role-based access control (`user`, `seller`, `admin`), profile editing, AI/manual moderation, role requests, and management dashboards.
+- **Internationalization:** Full frontend localization in **5 languages** (`uk`, `en`, `nl`, `de`, `pl`).
+
+---
+
+## Technology Stack
 
 ### Frontend
 
-- Next.js App Router
-- React 19
+- Next.js (App Router) & React 19
 - TypeScript
 - `next-intl` for localization
 - Axios for API communication
 - Tailwind CSS 4
 - React Hook Form
 - Radix UI components
-- Framer Motion and Swiper
+- Framer Motion & Swiper
 
 ### Backend
 
-- Node.js (ES modules)
-- Express 5
-- MongoDB with Mongoose
-- Redis with ioredis
-- BullMQ for background dispatch and moderation jobs
-- JWT authentication and bcrypt password hashing
+- Node.js (ES modules) & Express 5
+- MongoDB with Mongoose (with replica-set transactions)
+- Redis with `ioredis` & BullMQ (background dispatch and moderation jobs)
+- JWT authentication & `bcrypt` password hashing
 - Cloudinary for image storage
-- Nodemailer for email delivery
+- Nodemailer for transactional email delivery
 - `node-cron` for scheduled event archival
-- Gemini-based AI moderation helper
+- Gemini API for AI-assisted content moderation
 
-## Repository layout
+---
+
+## Repository Layout
 
 ```text
-uaway-capstone-main/
+uaway-capstone/
 ├── backend/
 │   ├── src/
-│   │   ├── config/          # Mongo/Redis-related integrations, mail, Cloudinary, moderation config
+│   │   ├── config/          # Mongo, Redis, mail, Cloudinary, moderation config
 │   │   ├── controllers/     # HTTP request handlers
 │   │   ├── helper/          # Shared helpers, moderation, ranking, scheduling, cron
 │   │   ├── middlewares/     # Authentication, ownership checks, uploads
@@ -111,73 +151,82 @@ uaway-capstone-main/
 │   ├── messages/            # uk, en, nl, de, pl translations
 │   └── package.json
 ├── docker-compose.yml
+├── .env.example
+├── CODE_REVIEW.md
 └── README.md
 ```
 
-## Main workflows
+---
 
-### Client service request
+## Main Workflows
 
-1. A registered client selects a specialist or chooses automatic dispatch.
-2. The client submits a service request with category, description, contact details, location, urgency, and optional budget/attachments.
-3. The backend checks the client's account status and request data.
-4. Matching finds eligible specialists using geospatial distance and matching/risk metrics.
-5. The dispatch queue sends an offer to one specialist.
-6. A specialist accepts or declines through the cabinet or a signed email action link.
-7. A reminder and expiry job manage unanswered offers; the system can cascade to the next candidate.
-8. The client and specialist proceed with the service; completion and review data update marketplace metrics.
+### Client Service Request
 
-### Event booking
+1. A registered client selects a specific specialist or chooses automatic dispatch.
+2. The client submits a request with category, description, contact details, location, urgency, and optional budget/attachments.
+3. The backend validates the client's account status and request payload.
+4. Matching identifies eligible specialists using geospatial distance and ranking/risk metrics.
+5. The dispatch queue sends an email offer to a candidate specialist.
+6. The specialist accepts or declines via the dashboard or a signed email action link.
+7. Reminder and expiry jobs handle unanswered offers, cascading to the next candidate if needed.
+8. Upon completion, review and completion data update marketplace metrics.
 
-1. Sellers/admins create events and schedules.
-2. Schedule dates can be materialized as active event instances.
-3. A client creates an order for a number of seats.
-4. The backend updates booking/vacancy counters and creates an order in a MongoDB transaction.
+### Event Booking
 
-The current order model records a booking and total price, but repository code does not show integration with a payment provider, payment confirmation webhook, refunds, or a payment ledger. Do not describe this as online payment processing until that lifecycle is implemented and tested.
+1. Sellers or admins create base events and recurring schedules.
+2. Schedule dates are materialized into active event instances.
+3. A client reserves a number of seats.
+4. Inside a MongoDB transaction, the backend updates booking/vacancy counters, computes the total price server-side, and creates the order.
 
-## API overview
+> **Payment Integration Note:** The current order model records bookings and server-computed totals, but does not yet integrate a payment provider, payment confirmation webhook, refund flow, or payment ledger. Online payment processing should not be advertised until that lifecycle is implemented and tested.
 
-The backend exposes route groups under `/api`, including:
+---
 
-- `/auth`
-- `/profile`
-- `/users`
-- `/specialists`
-- `/service-requests`
-- `/public/services`
-- `/service-categories`
-- `/products`
-- `/product-categories`
-- `/events`
-- `/event-schedules`
-- `/active-events`
-- `/orders`
-- `/news`
-- `/categories`
-- `/role-requests`
-- `/verification`
-- `/testimonials`
-- `/stats`
-- `/public`
-- `/sitemap-data`
+## API Overview
 
-For exact request and response contracts, inspect the route and controller files. A formal OpenAPI specification and automated API tests are not currently included.
+Route groups mounted under `/api`:
 
-## Product and business model
+`/auth` · `/profile` · `/users` · `/specialists` · `/service-requests` · `/public/services` · `/service-categories` · `/products` · `/product-categories` · `/events` · `/event-schedules` · `/active-events` · `/orders` · `/news` · `/categories` · `/role-requests` · `/verification` · `/testimonials` · `/stats` · `/public` · `/sitemap-data`
 
-The current product has two connected value propositions:
+For exact request and response contracts, inspect the respective route and controller files. A formal OpenAPI specification and full automated API integration test suite are planned for future iterations.
 
-1. **Community utility:** news, events, useful products, and multilingual information for Ukrainians in the Netherlands.
-2. **Local-services marketplace:** help clients find and contact local specialists and help specialists receive qualified local requests.
+---
 
-Potential monetization models to validate (not yet implemented as a complete billing system):
+## Product & Business Model
+
+UAWay delivers two connected value propositions:
+
+1. **Community Utility:** News, events, useful products, and multilingual guidance for Ukrainians in the Netherlands.
+2. **Local-Services Marketplace:** Connecting residents with verified local specialists and giving providers qualified local leads.
+
+### Potential Monetization Models (To Validate)
 
 - Provider subscription for a verified business profile and lead management.
 - Pay-per-qualified-lead or paid contact unlock.
 - Commission on completed and confirmed service bookings.
-- Featured placement or promoted profiles, clearly labeled as advertising.
-- Paid business tools such as analytics, team profiles, and request management.
+- Featured placement or promoted profiles (clearly labeled as advertising).
+- Paid business tools (analytics, team profiles, advanced request management).
 
-For an initial commercial MVP, choose one primary revenue model and test willingness to pay with a small group of providers. Avoid building all monetization options before measuring demand, repeat usage, lead conversion, and provider retention.
+_Recommendation for commercial MVP:_ Focus on **one** primary revenue model first and validate willingness to pay with a small pilot group of providers before building full billing infrastructure.
 
+---
+
+## Future Development & Roadmap
+
+### Short-Term (Next Sprints)
+
+- **Ticket Orders Enhancements:** Add optional `userPhone` field to ticket bookings and replace manual `activeEventID` input with a dynamic dropdown of available event dates.
+- **Automated Pricing & Validation:** Recalculate `priceTotal` server-side when seat counts are edited in the cabinet.
+- **Testing & Documentation:** Introduce OpenAPI/Swagger specs and automated API integration tests alongside frontend component/E2E tests.
+
+### Mid-Term
+
+- **Online Payments & Ledger:** Integrate a payment provider (e.g., iDEAL / Mollie / Stripe) with webhook confirmation, automated refunds, and an auditable transaction ledger.
+- **Real-Time Notifications:** Add WebSocket / push notifications for instant dispatch offers, order status changes, and in-app chat between clients and specialists.
+- **Observability & Scaling:** Decouple cron and BullMQ workers into dedicated services to allow horizontal scaling of the API, paired with structured logging and metrics.
+
+### Long-Term
+
+- **Geographic Expansion:** Scale the marketplace beyond the Netherlands into additional European regions (e.g., Germany, Poland).
+- **Provider Analytics & CRM:** Offer conversion funnels, repeat-customer tracking, multi-staff team accounts, and automated invoicing tailored for Dutch ZZP freelancers.
+- **Mobile Experience:** Package core dispatch and ticket-scanning workflows as a dedicated mobile app or PWA.
