@@ -131,6 +131,18 @@ const ServiceRequestSchema = new Schema(
     description: { type: String, required: true, trim: true, maxlength: 2000 },
     attachments: [{ type: String }], // Photos of the issue / object
 
+    clonedFromRequest: {
+      type: Schema.Types.ObjectId,
+      ref: "ServiceRequest",
+      default: null,
+    },
+    notificationStatus: {
+      type: String,
+      enum: ["pending", "sent", "failed"],
+      default: "pending",
+    },
+    notificationError: { type: String, trim: true },
+
     // Client contacts for operational communication after order confirmation
     clientContact: {
       name: { type: String, required: true, trim: true },
@@ -193,7 +205,10 @@ const ServiceRequestSchema = new Schema(
     },
 
     cancellation: {
-      cancelledBy: { type: String, enum: ["client", "specialist", "system"] },
+      cancelledBy: {
+        type: String,
+        enum: ["client", "specialist", "system", "user", "seller", "admin"],
+      },
       reason: { type: String, trim: true },
       cancelledAt: { type: Date },
     },

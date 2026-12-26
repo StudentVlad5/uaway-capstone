@@ -188,6 +188,18 @@ export const Sidebar = () => {
             label: t("activate_event"),
             icon: <IconActivateEvent />,
           },
+          {
+            href: "/profile/orders",
+            matchPath: "/profile/orders",
+            label: t("incoming_orders"),
+            icon: <IconOrders />,
+          },
+          {
+            href: "/profile/tickets",
+            matchPath: "/profile/tickets",
+            label: t("ticket_orders"),
+            icon: <IconOrders />,
+          },
         ],
       });
 
@@ -239,6 +251,18 @@ export const Sidebar = () => {
             matchPath: "/role_requests",
             label: t("role_requests"),
             icon: <IconShieldCheck />,
+          },
+          {
+            href: "/admin/orders",
+            matchPath: "/admin/orders",
+            label: t("admin_all_orders"),
+            icon: <IconOrders />,
+          },
+          {
+            href: "/admin/tickets",
+            matchPath: "/admin/tickets",
+            label: t("admin_all_tickets"),
+            icon: <IconOrders />,
           },
         ],
       });

@@ -38,3 +38,48 @@ export async function sendRegistrationEmail(to, confirmLink) {
     `,
   });
 }
+
+export async function sendServiceRequestStatusEmail(
+  to,
+  { requestCode, title, status, reason, agreedPrice },
+) {
+  await transporter.sendMail({
+    from: `"Support ukrainians in the Europe (UaWay.EU)" <${process.env.EMAIL_SEND}>`,
+    to,
+    subject: `Order ${requestCode}: status changed to ${status}`,
+    html: `
+      <h2>Your order status has been updated</h2>
+      <p>Order: <b>${requestCode}</b> (${title})</p>
+      <p>New status: <b>${status}</b></p>
+      ${agreedPrice ? `<p>Agreed price: <b>€${agreedPrice}</b></p>` : ""}
+      ${reason ? `<p>Reason: ${reason}</p>` : ""}
+      <br/>
+      <h2>Статус вашого замовлення змінено</h2>
+      <p>Замовлення: <b>${requestCode}</b> (${title})</p>
+      <p>Новий статус: <b>${status}</b></p>
+      ${agreedPrice ? `<p>Узгоджена ціна: <b>€${agreedPrice}</b></p>` : ""}
+      ${reason ? `<p>Причина: ${reason}</p>` : ""}
+    `,
+  });
+}
+
+export async function sendTicketOrderStatusEmail(
+  to,
+  { orderId, userName, status, bookingSeats, priceTotal },
+) {
+  const shortId = String(orderId).slice(-6).toUpperCase();
+  await transporter.sendMail({
+    from: `"Support ukrainians in the Europe (UaWay.EU)" <${process.env.EMAIL_SEND}>`,
+    to,
+    subject: `Ticket order #${shortId}: ${status}`,
+    html: `
+      <h2>Hello ${userName}!</h2>
+      <p>Your ticket order <b>#${shortId}</b> status has been updated to: <b>${status}</b></p>
+      <p>Seats: <b>${bookingSeats}</b> · Total: <b>€${priceTotal}</b></p>
+      <br/>
+      <h2>Вітаємо, ${userName}!</h2>
+      <p>Статус вашого замовлення квитків <b>#${shortId}</b> змінено на: <b>${status}</b></p>
+      <p>Місць: <b>${bookingSeats}</b> · Разом: <b>€${priceTotal}</b></p>
+    `,
+  });
+}

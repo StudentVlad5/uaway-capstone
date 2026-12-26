@@ -7,7 +7,7 @@ import {
   deleteEventById,
 } from "../controllers/events.controller.js";
 import { requireRole, verifyToken } from "../middlewares/auth.middleware.js";
-import { uploadEvents } from "../middlewares/uploadMiddleware.js";
+import { uploadEvents } from "../middlewares/uploadMiddleware.middleware.js";
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ router.post(
   verifyToken,
   requireRole(["seller", "admin"]),
   uploadEvents.array("images", 3),
-  addEvent
+  addEvent,
 );
 
 router.put(
@@ -28,14 +28,14 @@ router.put(
   verifyToken,
   requireRole(["seller", "admin"]),
   uploadEvents.array("images", 3),
-  updateEventById
+  updateEventById,
 );
 
 router.delete(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  deleteEventById
+  deleteEventById,
 );
 
 export default router;

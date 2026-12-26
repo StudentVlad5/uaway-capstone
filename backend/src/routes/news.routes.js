@@ -6,7 +6,7 @@ import {
   updateNews,
   getNewsBySlugOrId,
 } from "../controllers/news.controller.js";
-import { uploadNews } from "../middlewares/uploadMiddleware.js";
+import { uploadNews } from "../middlewares/uploadMiddleware.middleware.js";
 import { requireRole, verifyToken } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
@@ -18,14 +18,14 @@ router.post(
   verifyToken,
   requireRole(["admin"]),
   uploadNews.single("image"),
-  createNews
+  createNews,
 );
 router.put(
   "/:id",
   verifyToken,
   requireRole(["admin"]),
   uploadNews.single("image"),
-  updateNews
+  updateNews,
 );
 router.delete("/:id", verifyToken, requireRole(["admin"]), deleteNews);
 

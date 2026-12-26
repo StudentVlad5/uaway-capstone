@@ -1,4 +1,4 @@
-import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.js";
+import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.middleware.js";
 import User from "../models/user.model.js";
 
 const FORBIDDEN_OBJECT_KEYS = new Set([

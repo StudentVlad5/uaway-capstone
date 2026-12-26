@@ -8,7 +8,7 @@ import {
   moderateSpecialist,
 } from "../controllers/specialist.controller.js";
 import { verifyToken, requireRole } from "../middlewares/auth.middleware.js";
-import { uploadSpecialistImages } from "../middlewares/uploadMiddleware.js";
+import { uploadSpecialistImages } from "../middlewares/uploadMiddleware.middleware.js";
 import { isSpecialistOwner } from "../middlewares/isSpecialistOwner.middleware.js";
 const router = express.Router();
 

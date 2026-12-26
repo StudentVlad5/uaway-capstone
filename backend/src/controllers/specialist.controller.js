@@ -1,4 +1,4 @@
-import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.js";
+import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.middleware.js";
 import Specialist from "../models/specialist.model.js";
 import parseIfString from "../helper/parseIfString.js";
 import { checkBlacklist } from "../helper/moderationUtils.js";

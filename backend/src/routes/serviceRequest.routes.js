@@ -10,7 +10,16 @@ import {
   toggleBlacklistEntry,
   getSpecialistReviews,
 } from "../controllers/serviceRequest.controller.js";
-import { verifyToken } from "../middlewares/auth.middleware.js";
+import {
+  getIncomingServiceRequests,
+  getAllServiceRequestsAdmin,
+  updateServiceRequestStatus,
+  cloneServiceRequestToSpecialist,
+  updateServiceRequestDetails,
+  searchSpecialistsForClone,
+} from "../controllers/serviceRequestCabinet.controller.js";
+import { verifyToken, requireRole } from "../middlewares/auth.middleware.js";
+import { requireSpecialist } from "../middlewares/requireSpecialist.middleware.js";
 import {
   serviceRequestCreateLimiter,
   quickRespondLimiter,
@@ -23,7 +32,7 @@ const router = Router();
 router.post("/quick-respond", quickRespondLimiter, quickRespondToOffer);
 router.get("/specialist/:specialistId/reviews", getSpecialistReviews);
 
-// Authenticated client & specialist endpoints
+// Authenticated client endpoints
 router.post(
   "/",
   verifyToken,
@@ -31,6 +40,45 @@ router.post(
   createServiceRequest,
 );
 router.get("/my", verifyToken, getMyServiceRequests);
+
+// --- NEW: Cabinet endpoints (Seller / Admin) ---
+router.get(
+  "/incoming",
+  verifyToken,
+  requireRole(["seller", "admin"]),
+  requireSpecialist,
+  getIncomingServiceRequests,
+);
+router.get(
+  "/admin/all",
+  verifyToken,
+  requireRole(["admin"]),
+  getAllServiceRequestsAdmin,
+);
+router.patch("/specialist/availability", verifyToken, updateAvailabilityStatus);
+router.post("/blacklist", verifyToken, toggleBlacklistEntry);
+
+// --- Dynamic /:id endpoints ---
+router.get(
+  "/admin/specialists",
+  verifyToken,
+  requireRole(["admin"]),
+  searchSpecialistsForClone,
+);
+
+router.post(
+  "/:id/clone",
+  verifyToken,
+  requireRole(["admin"]),
+  cloneServiceRequestToSpecialist,
+);
+router.patch(
+  "/:id/status",
+  verifyToken,
+  requireRole(["seller", "admin"]),
+  requireSpecialist,
+  updateServiceRequestStatus,
+);
 router.patch("/:id/respond", verifyToken, respondFromCabinet);
 router.patch("/:id/complete", verifyToken, completeServiceRequest);
 router.post(
@@ -39,7 +87,12 @@ router.post(
   reviewSubmitLimiter,
   submitServiceReview,
 );
-router.patch("/specialist/availability", verifyToken, updateAvailabilityStatus);
-router.post("/blacklist", verifyToken, toggleBlacklistEntry);
+router.patch(
+  "/:id",
+  verifyToken,
+  requireRole(["seller", "admin"]),
+  requireSpecialist,
+  updateServiceRequestDetails,
+);
 
 export default router;

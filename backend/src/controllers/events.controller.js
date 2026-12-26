@@ -1,5 +1,5 @@
 import { Events } from "../models/event.model.js";
-import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.js";
+import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.middleware.js";
 
 // --- CREATE ---
 export const addEvent = async (req, res) => {

@@ -1,4 +1,4 @@
-import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.js";
+import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.middleware.js";
 import { News } from "../models/news.model.js";
 import mongoose from "mongoose";
 

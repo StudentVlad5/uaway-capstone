@@ -1,5 +1,5 @@
 import express from "express";
-import { uploadGoods } from "../middlewares/uploadMiddleware.js";
+import { uploadGoods } from "../middlewares/uploadMiddleware.middleware.js";
 import { verifyToken, requireRole } from "../middlewares/auth.middleware.js";
 
 import {
@@ -18,7 +18,7 @@ router.post(
   verifyToken,
   requireRole(["seller", "admin"]),
   uploadGoods.array("images", 3),
-  createProduct
+  createProduct,
 );
 
 router.get("/", getProducts);
@@ -26,7 +26,7 @@ router.get(
   "/stats",
   verifyToken,
   requireRole(["seller", "admin"]),
-  getProductsStats
+  getProductsStats,
 );
 router.get("/:id", getProductById);
 
@@ -35,14 +35,14 @@ router.put(
   verifyToken,
   requireRole(["seller", "admin"]),
   uploadGoods.array("images", 3),
-  updateProduct
+  updateProduct,
 );
 
 router.delete(
   "/:id",
   verifyToken,
   requireRole(["seller", "admin"]),
-  deleteProduct
+  deleteProduct,
 );
 
 export default router;

@@ -1,6 +1,6 @@
 import express from "express";
 import { verifyToken } from "../middlewares/auth.middleware.js";
-import { uploadAvatar } from "../middlewares/uploadMiddleware.js";
+import { uploadAvatar } from "../middlewares/uploadMiddleware.middleware.js";
 import {
   getMyProfile,
   updateMyProfile,

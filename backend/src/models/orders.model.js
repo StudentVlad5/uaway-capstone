@@ -26,7 +26,10 @@ const ordersSchema = new Schema(
       default: "new",
     },
   },
-  { timestamps: true, versionKey: false }
+  { timestamps: true, versionKey: false },
 );
+
+ordersSchema.index({ eventId: 1, status: 1, createdAt: -1 });
+ordersSchema.index({ createdAt: -1 });
 
 export default mongoose.model("Order", ordersSchema);
