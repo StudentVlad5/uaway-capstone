@@ -999,6 +999,7 @@
     "successTitle": "Aanvraag verzonden!",
     "successDesc": "De vakman heeft uw aanvraag ontvangen. U krijgt bericht zodra deze is geaccepteerd.",
     "closeBtn": "Sluiten",
-    "authRequired": "Log eerst in om een dienst aan te vragen."
+    "authRequired": "Log eerst in om een dienst aan te vragen.",
+    "invalidPhone": "Voer een geldig telefoonnummer in (8–15 cijfers)"
   }
 }

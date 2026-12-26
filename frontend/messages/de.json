@@ -999,6 +999,7 @@
     "successTitle": "Anfrage erfolgreich gesendet!",
     "successDesc": "Die Fachkraft wurde benachrichtigt. Sie erhalten eine E-Mail, sobald die Anfrage angenommen wurde.",
     "closeBtn": "Schließen",
-    "authRequired": "Bitte melden Sie sich an, um eine Anfrage zu senden."
+    "authRequired": "Bitte melden Sie sich an, um eine Anfrage zu senden.",
+    "invalidPhone": "Bitte geben Sie eine gültige Telefonnummer ein (8–15 Ziffern)"
   }
 }

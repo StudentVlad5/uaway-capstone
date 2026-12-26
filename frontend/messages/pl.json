@@ -1001,6 +1001,7 @@
     "successTitle": "Zlecenie zostało wysłane!",
     "successDesc": "Specjalista został powiadomiony. Otrzymasz e-mail, gdy tylko zlecenie zostanie zaakceptowane.",
     "closeBtn": "Zamknij",
-    "authRequired": "Zaloguj się, aby złożyć zamówienie."
+    "authRequired": "Zaloguj się, aby złożyć zamówienie.",
+    "invalidPhone": "Wprowadź poprawny numer telefonu (8–15 cyfr)"
   }
 }

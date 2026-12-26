@@ -999,6 +999,7 @@
     "successTitle": "Service Request Sent!",
     "successDesc": "The specialist has been notified. You will receive an email once accepted.",
     "closeBtn": "Close",
-    "authRequired": "Please log in to your account to submit a service request."
+    "authRequired": "Please log in to your account to submit a service request.",
+    "invalidPhone": "Please enter a valid phone number (8–15 digits)"
   }
 }

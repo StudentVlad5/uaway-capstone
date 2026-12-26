@@ -59,6 +59,18 @@ interface NominatimPlace {
   };
 }
 
+const sanitizePhoneInput = (value: string): string => {
+  // Залишаємо лише цифри, +, пробіли, дужки та дефіс
+  let cleaned = value.replace(/[^\d+\s()-]/g, "");
+  // Дозволяємо + тільки на самому початку
+  if (cleaned.includes("+")) {
+    const startsWithPlus = cleaned.startsWith("+");
+    cleaned = cleaned.replace(/\+/g, "");
+    if (startsWithPlus) cleaned = "+" + cleaned;
+  }
+  return cleaned.slice(0, 20);
+};
+
 const extractCity = (place: NominatimPlace): string => {
   const addr = place.address;
   if (addr) {
@@ -255,7 +267,30 @@ export default function ServiceOrderModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    const isValidPhone = (phone: string): boolean => {
+      const digits = phone.replace(/\D/g, "");
+      return digits.length >= 8 && digits.length <= 15;
+    };
 
+    if (!isValidPhone(contactPhone)) {
+      setErrorMsg(t("invalidPhone")); // напр. "Введіть коректний номер телефону (8–15 цифр)"
+      return;
+    }
+
+    if (title.trim().length < 3) {
+      setErrorMsg(t("invalidTitle"));
+      return;
+    }
+
+    if (description.trim().length < 10) {
+      setErrorMsg(t("invalidDescription"));
+      return;
+    }
+
+    if (contactName.trim().length < 2) {
+      setErrorMsg(t("invalidName"));
+      return;
+    }
     if (isPaidConsultation && !termsConfirmed) {
       setErrorMsg(t("confirmRequired"));
       return;
@@ -556,10 +591,14 @@ export default function ServiceOrderModal({
                 </label>
                 <input
                   type="tel"
+                  inputMode="tel"
                   required
+                  maxLength={20}
                   value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  placeholder="+31 6 ..."
+                  onChange={(e) =>
+                    setContactPhone(sanitizePhoneInput(e.target.value))
+                  }
+                  placeholder="+31 6 12345678"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
                 />
               </div>
