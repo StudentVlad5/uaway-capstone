@@ -63,7 +63,7 @@ export function EventScheduleForm({
   const initialEventId =
     typeof schedule?.eventId === "string"
       ? schedule.eventId
-      : schedule?.eventId?._id || "";
+      : schedule?.eventId?._id || baseEvents[0]?._id || "";
 
   const [eventId, setEventId] = useState<string>(initialEventId);
 
