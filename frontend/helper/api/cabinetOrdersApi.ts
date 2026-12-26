@@ -107,7 +107,6 @@ export const updateTicketOrderDetails = async (
   id: string,
   payload: {
     bookingSeats?: number;
-    priceTotal?: number;
     activeEventID?: string;
     userName?: string;
     userEmail?: string;

@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
-const JWT_SECRET = process.env.SECRET_KEY || "supersecretjwt";
+const JWT_SECRET = process.env.SECRET_KEY;
+if (!JWT_SECRET?.trim()) throw new Error("Missing SECRET_KEY");
 
 export const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -9,7 +10,8 @@ export const verifyToken = (req, res, next) => {
   const token = authHeader.split(" ")[1];
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
+    if (typeof decoded.id !== "string" || !/^[a-f\d]{24}$/i.test(decoded.id)) return res.sendStatus(403);
+    req.user = { ...decoded, _id: decoded.id };
     next();
   } catch (err) {
     res.status(403).json({ message: "Invalid token" });

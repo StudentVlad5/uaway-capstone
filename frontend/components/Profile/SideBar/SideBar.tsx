@@ -252,18 +252,18 @@ export const Sidebar = () => {
             label: t("role_requests"),
             icon: <IconShieldCheck />,
           },
-          {
-            href: "/admin/orders",
-            matchPath: "/admin/orders",
-            label: t("admin_all_orders"),
-            icon: <IconOrders />,
-          },
-          {
-            href: "/admin/tickets",
-            matchPath: "/admin/tickets",
-            label: t("admin_all_tickets"),
-            icon: <IconOrders />,
-          },
+          // {
+          //   href: "/admin/orders",
+          //   matchPath: "/admin/orders",
+          //   label: t("admin_all_orders"),
+          //   icon: <IconOrders />,
+          // },
+          // {
+          //   href: "/admin/tickets",
+          //   matchPath: "/admin/tickets",
+          //   label: t("admin_all_tickets"),
+          //   icon: <IconOrders />,
+          // },
         ],
       });
     }

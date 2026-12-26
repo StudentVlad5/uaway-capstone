@@ -1,71 +1,5 @@
 import Product from "../models/product.model.js";
 
-// export const createProduct = async (req, res) => {
-//   try {
-//     const { user } = req;
-//     const { data } = req.body;
-
-//     if (!data) {
-//       return res.status(400).json({ error: "Missing 'data' field in body" });
-//     } else {
-//       const parsedData = JSON.parse(data);
-
-//       const {
-//         title,
-//         description,
-//         price,
-//         category,
-//         tags,
-//         location,
-//         deliveryOptions,
-//         condition,
-//       } = parsedData;
-
-//       if (!title || !description || !location || !price || !category) {
-//         return res.status(400).json({
-//           error:
-//             "Missing required fields (title, description, price, category or location)",
-//         });
-//       }
-//       const images = req.files ? req.files.map((f) => f.path) : [];
-
-//       const productData = {
-//         user: user.id,
-//         price,
-//         category,
-//         condition,
-//         images,
-//         title: { uk: title.uk, nl: title.nl, de: title.de, en: title.en },
-//         description: {
-//           uk: description.uk,
-//           nl: description.nl,
-//           de: description.de,
-//           en: description.en,
-//         },
-//         location: {
-//           address: location.address,
-//           lat: location.lat,
-//           lng: location.lng,
-//         },
-//         tags: Array.isArray(tags) ? tags.join(",") : "",
-//         deliveryOptions: deliveryOptions || { pickup: false, shipping: true },
-//       };
-//       const product = await Product.create(productData);
-
-//       res.status(201).json(product);
-//     }
-//   } catch (err) {
-//     console.error("Create product error:", err);
-//     if (err instanceof SyntaxError) {
-//       return res
-//         .status(400)
-//         .json({ error: "Invalid JSON format in form data" });
-//     }
-
-//     return res.status(500).json({ error: "Cannot create product" });
-//   }
-// };
-
 export const createProduct = async (req, res) => {
   try {
     const { user } = req;
@@ -113,53 +47,6 @@ export const createProduct = async (req, res) => {
     res.status(500).json({ error: "Internal server error" });
   }
 };
-
-// export const getProducts = async (req, res) => {
-//   try {
-//     const {
-//       search,
-//       address,
-//       category,
-//       status,
-//       tag,
-//       page = 1,
-//       limit = 10,
-//     } = req.query;
-
-//     const filter = {};
-
-//     if (search) filter.$text = { $search: search };
-//     if (address) filter["location.address"] = address;
-//     if (category) filter.category = category;
-//     if (status) filter.status = status;
-//     if (tag) filter.tags = { $regex: tag, $options: "i" };
-
-//     const skip = (page - 1) * limit;
-
-//     const [docs, total] = await Promise.all([
-//       Product.find(filter)
-//         .skip(skip)
-//         .limit(Number(limit))
-//         .sort({ createdAt: -1 })
-//         .lean(), // .lean() повертає JS об'єкти, а не Mongoose документи
-//       Product.countDocuments(filter),
-//     ]);
-
-//     const items = docs.map((item) => ({
-//       ...item,
-//       tags: item.tags ? item.tags.split(",") : [],
-//     }));
-
-//     res.json({
-//       page: Number(page),
-//       pages: Math.ceil(total / limit),
-//       total,
-//       items,
-//     });
-//   } catch (err) {
-//     res.status(500).json({ error: "Cannot get products" });
-//   }
-// };
 
 export const getProducts = async (req, res) => {
   try {

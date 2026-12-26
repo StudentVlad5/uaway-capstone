@@ -1,4 +1,7 @@
+import { Events } from "../models/event.model.js";
+import { canManageEvent } from "../helper/orderPolicy.js";
 import { EventSchedule } from "../models/eventSchedule.js";
+import { normalizeLanguages } from "../helper/normalizeLanguages.js";
 
 /**
  * Get all event schedules (optionally filtered by eventId or isActive).
@@ -61,8 +64,10 @@ export const createEventSchedule = async (req, res, next) => {
       });
     }
 
-    const authorId =
-      req.user?._id || req.user?.id || req.user?.userId || req.body.author;
+    const parent = await Events.findById(eventId).select("author");
+    if (!parent || !canManageEvent(req.user, parent))
+      return res.sendStatus(403);
+    const authorId = req.user.id;
 
     if (!authorId) {
       return res
@@ -127,7 +132,12 @@ export const updateEventSchedule = async (req, res, next) => {
     } = req.body;
 
     const updatePayload = {};
-    if (eventId !== undefined) updatePayload.eventId = eventId;
+    if (eventId !== undefined) {
+      const parent = await Events.findById(eventId).select("author");
+      if (!parent || !canManageEvent(req.user, parent))
+        return res.sendStatus(403);
+      updatePayload.eventId = eventId;
+    }
     if (specialist !== undefined) updatePayload.specialist = specialist;
     if (rrule !== undefined) updatePayload.rrule = rrule;
     if (time !== undefined) updatePayload.time = time;

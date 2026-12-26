@@ -1,8 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { getPublicNewsBySlug } from "@/helper/api/viewProductData";
 import { INews } from "@/helper/types/news";
 import { useLocale, useTranslations } from "next-intl";
 import { Lang } from "@/helper/types/common";

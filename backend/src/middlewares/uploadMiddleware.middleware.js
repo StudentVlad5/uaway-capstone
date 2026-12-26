@@ -114,12 +114,6 @@ export const uploadSpecialistImages = multer({
   { name: "portfolio", maxCount: 10 },
 ]);
 
-// export const deleteFromCloudinary = async (url) => {
-//   if (!url) return;
-
-//   const publicId = url.split("/").pop().split(".")[0];
-//   await cloudinary.uploader.destroy(publicId);
-// };
 export const deleteFromCloudinary = async (url) => {
   if (!url) return;
 

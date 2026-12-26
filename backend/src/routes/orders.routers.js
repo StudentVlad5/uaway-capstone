@@ -18,7 +18,7 @@ import { requireSpecialist } from "../middlewares/requireSpecialist.middleware.j
 const router = express.Router();
 
 // Публічні / загальні маршрути
-router.get("/", getAllOrders);
+router.get("/", verifyToken, requireRole(["admin"]), getAllOrders);
 router.post("/", createOrder);
 
 // Cabinet endpoints
@@ -45,7 +45,7 @@ router.patch(
 );
 
 // --- Dynamic /:id endpoints ---
-router.get("/:id", getOrderById);
+router.get("/:id", verifyToken, requireRole(["admin"]), getOrderById);
 router.patch(
   "/:id/status",
   verifyToken,

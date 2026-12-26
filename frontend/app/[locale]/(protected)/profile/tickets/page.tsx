@@ -59,7 +59,6 @@ interface EditTicketForm {
   userName: string;
   userEmail: string;
   bookingSeats: string;
-  priceTotal: string;
   activeEventID: string;
 }
 
@@ -77,6 +76,7 @@ export default function TicketOrdersTable() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [isModalOpen, setModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<TicketOrderItem | null>(
@@ -88,7 +88,6 @@ export default function TicketOrdersTable() {
     userName: "",
     userEmail: "",
     bookingSeats: "1",
-    priceTotal: "0",
     activeEventID: "",
   });
 
@@ -171,11 +170,20 @@ export default function TicketOrdersTable() {
     orderId: string,
     newStatus: "new" | "accept" | "reject",
   ) => {
+    setUpdatingId(orderId);
     try {
       await updateTicketOrderStatus(orderId, newStatus);
-      await fetchData();
+
+      setItems((prev) =>
+        prev.map((order) =>
+          order._id === orderId ? { ...order, status: newStatus } : order,
+        ),
+      );
+
       if (selectedOrder && selectedOrder._id === orderId) {
-        setSelectedOrder({ ...selectedOrder, status: newStatus });
+        setSelectedOrder((prev) =>
+          prev ? { ...prev, status: newStatus } : prev,
+        );
       }
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -183,6 +191,8 @@ export default function TicketOrdersTable() {
       } else {
         alert(t("Failed to update status"));
       }
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -193,13 +203,17 @@ export default function TicketOrdersTable() {
       userName: item.userName || "",
       userEmail: item.userEmail || "",
       bookingSeats: String(item.bookingSeats ?? 1),
-      priceTotal: String(item.priceTotal ?? 0),
       activeEventID:
         typeof item.activeEventID === "string"
           ? item.activeEventID
           : item.activeEventID?._id || "",
     });
     setModalOpen(true);
+  };
+
+  const openEdit = (item: TicketOrderItem) => {
+    openDetails(item);
+    setIsEditing(true);
   };
 
   const handleSaveDetails = async (e: React.FormEvent) => {
@@ -212,33 +226,35 @@ export default function TicketOrdersTable() {
         userName: editForm.userName.trim(),
         userEmail: editForm.userEmail.trim(),
         bookingSeats: Number(editForm.bookingSeats),
-        priceTotal: Number(editForm.priceTotal),
         activeEventID: editForm.activeEventID.trim() || undefined,
       };
 
       const res = await updateTicketOrderDetails(selectedOrder._id, payload);
       const updated = res.order;
 
-      setSelectedOrder((prev) =>
-        prev
+      const updatedFields: Partial<TicketOrderItem> = {
+        userName: updated?.userName ?? payload.userName,
+        userEmail: updated?.userEmail ?? payload.userEmail,
+        bookingSeats: updated?.bookingSeats ?? payload.bookingSeats,
+        priceTotal: updated?.priceTotal ?? selectedOrder.priceTotal,
+        activeEventID: selectedOrder.activeEventID
           ? {
-              ...prev,
-              userName: updated?.userName ?? payload.userName,
-              userEmail: updated?.userEmail ?? payload.userEmail,
-              bookingSeats: updated?.bookingSeats ?? payload.bookingSeats,
-              priceTotal: updated?.priceTotal ?? payload.priceTotal,
-              activeEventID: prev.activeEventID
-                ? {
-                    ...prev.activeEventID,
-                    _id: payload.activeEventID || prev.activeEventID._id,
-                  }
-                : undefined,
+              ...selectedOrder.activeEventID,
+              _id: payload.activeEventID || selectedOrder.activeEventID._id,
             }
-          : prev,
+          : undefined,
+      };
+
+      setSelectedOrder((prev) => (prev ? { ...prev, ...updatedFields } : prev));
+      setItems((prev) =>
+        prev.map((order) =>
+          order._id === selectedOrder._id
+            ? { ...order, ...updatedFields }
+            : order,
+        ),
       );
 
       setIsEditing(false);
-      await fetchData();
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         alert(err.response?.data?.message || t("Failed to save changes"));
@@ -323,7 +339,7 @@ export default function TicketOrdersTable() {
         )}
 
         {/* Table */}
-        {isLoading ? (
+        {isLoading && items.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-slate-500 text-sm font-semibold">
             <Loader2 size={20} className="animate-spin mr-2 text-blue-600" />
             {t("Loading")}
@@ -347,109 +363,128 @@ export default function TicketOrdersTable() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {items.map((order, idx) => (
-                  <tr
-                    key={order._id}
-                    className={`transition-colors hover:bg-blue-50/40 ${
-                      idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
-                    }`}
-                  >
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="font-mono text-xs font-bold text-slate-900">
-                        #{order._id.slice(-6).toUpperCase()}
-                      </div>
-                      <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
-                        {new Date(order.createdAt).toLocaleDateString(locale)}
-                      </div>
-                    </td>
+                {items.map((order, idx) => {
+                  const isRowUpdating = updatingId === order._id;
 
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="font-bold text-slate-900 line-clamp-2">
-                        {order.eventId?.title?.[locale] ||
-                          order.eventId?.title?.uk ||
-                          order.eventId?.title?.en ||
-                          t("N/A")}
-                      </div>
-                      {order.activeEventID?.date && (
-                        <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
-                          {new Date(
-                            order.activeEventID.date,
-                          ).toLocaleDateString(locale)}
+                  return (
+                    <tr
+                      key={order._id}
+                      className={`transition-colors hover:bg-blue-50/40 ${
+                        idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
+                      }`}
+                    >
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="font-mono text-xs font-bold text-slate-900">
+                          #{order._id.slice(-6).toUpperCase()}
                         </div>
-                      )}
-                    </td>
+                        <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                          {new Date(order.createdAt).toLocaleDateString(locale)}
+                        </div>
+                      </td>
 
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="font-semibold text-slate-800">
-                        {order.userName}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {order.userEmail}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5 align-middle text-right font-bold text-slate-700 tabular-nums">
-                      {order.bookingSeats}
-                    </td>
-
-                    <td className="px-4 py-3.5 align-middle text-right font-black text-slate-900 tabular-nums">
-                      €{order.priceTotal}
-                    </td>
-
-                    <td className="px-4 py-3.5 align-middle">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border ${
-                          STATUS_BADGE[order.status]
-                        }`}
-                      >
-                        {t(order.status)}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3.5 align-middle text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        {order.status === "new" && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleStatusChange(order._id, "accept")
-                              }
-                              title={t("accept")}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer"
-                            >
-                              <CheckCircle2 size={14} />
-                              <span className="hidden xl:inline">
-                                {t("accept")}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleStatusChange(order._id, "reject")
-                              }
-                              title={t("reject")}
-                              className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-red-200 text-red-600 hover:bg-red-50 transition cursor-pointer"
-                            >
-                              <XCircle size={15} />
-                            </button>
-                          </>
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="font-bold text-slate-900 line-clamp-2">
+                          {order.eventId?.title?.[locale] ||
+                            order.eventId?.title?.uk ||
+                            order.eventId?.title?.en ||
+                            t("N/A")}
+                        </div>
+                        {order.activeEventID?.date && (
+                          <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                            {new Date(
+                              order.activeEventID.date,
+                            ).toLocaleDateString(locale)}
+                          </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => openDetails(order)}
-                          title={t("View Details")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
+                      </td>
+
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="font-semibold text-slate-800">
+                          {order.userName}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {order.userEmail}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 align-middle text-right font-bold text-slate-700 tabular-nums">
+                        {order.bookingSeats}
+                      </td>
+
+                      <td className="px-4 py-3.5 align-middle text-right font-black text-slate-900 tabular-nums">
+                        €{order.priceTotal}
+                      </td>
+
+                      <td className="px-4 py-3.5 align-middle">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border ${
+                            STATUS_BADGE[order.status]
+                          }`}
                         >
-                          <Eye size={14} />
-                          <span className="hidden xl:inline">
-                            {t("View Details")}
-                          </span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {t(order.status)}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3.5 align-middle text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {order.status === "new" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isRowUpdating}
+                                onClick={() =>
+                                  handleStatusChange(order._id, "accept")
+                                }
+                                title={t("accept")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
+                              >
+                                {isRowUpdating ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <CheckCircle2 size={14} />
+                                )}
+                                <span className="hidden xl:inline">
+                                  {t("accept")}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isRowUpdating}
+                                onClick={() =>
+                                  handleStatusChange(order._id, "reject")
+                                }
+                                title={t("reject")}
+                                className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-60 transition cursor-pointer"
+                              >
+                                {isRowUpdating ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <XCircle size={15} />
+                                )}
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openDetails(order)}
+                            title={t("View Details")}
+                            className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
+                          >
+                            <Eye size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(order)}
+                            title={t("Edit")}
+                            className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -580,24 +615,34 @@ export default function TicketOrdersTable() {
                   {selectedOrder.status !== "accept" && (
                     <button
                       type="button"
+                      disabled={updatingId === selectedOrder._id}
                       onClick={() =>
                         handleStatusChange(selectedOrder._id, "accept")
                       }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
                     >
-                      <CheckCircle2 size={15} />
+                      {updatingId === selectedOrder._id ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <CheckCircle2 size={15} />
+                      )}
                       {t("accept")}
                     </button>
                   )}
                   {selectedOrder.status !== "reject" && (
                     <button
                       type="button"
+                      disabled={updatingId === selectedOrder._id}
                       onClick={() =>
                         handleStatusChange(selectedOrder._id, "reject")
                       }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl border border-red-200 text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-60 transition cursor-pointer"
                     >
-                      <XCircle size={15} />
+                      {updatingId === selectedOrder._id ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <XCircle size={15} />
+                      )}
                       {t("reject")}
                     </button>
                   )}
@@ -659,22 +704,6 @@ export default function TicketOrdersTable() {
                         ...p,
                         bookingSeats: e.target.value,
                       }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("Total")} (€)
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    step="0.01"
-                    value={editForm.priceTotal}
-                    onChange={(e) =>
-                      setEditForm((p) => ({ ...p, priceTotal: e.target.value }))
                     }
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
                   />

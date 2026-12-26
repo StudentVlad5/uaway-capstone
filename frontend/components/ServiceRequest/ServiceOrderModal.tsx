@@ -150,7 +150,7 @@ export default function ServiceOrderModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
 
-  const skipSearchRef = useRef(false);
+  const skipSearchRef = useRef(true);
 
   // Debounced city search via OpenStreetMap Nominatim
   useEffect(() => {
@@ -455,6 +455,7 @@ export default function ServiceOrderModal({
                     required
                     value={cityQuery}
                     onChange={(e) => {
+                      skipSearchRef.current = false;
                       setCityQuery(e.target.value);
                       setCity(e.target.value);
                     }}

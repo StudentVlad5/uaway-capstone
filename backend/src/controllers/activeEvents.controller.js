@@ -1,10 +1,11 @@
+import { Events } from "../models/event.model.js";
+import { canManageEvent } from "../helper/orderPolicy.js";
 import mongoose from "mongoose";
 import { ActiveEvents } from "../models/activeEvents.model.js";
 import { EventSchedule } from "../models/eventSchedule.js";
 import {
   mergeRealAndVirtualEvents,
   parseVirtualEventId,
-  toDateKey,
 } from "../helper/scheduleHelpers.js";
 import { normalizeLanguages } from "../helper/normalizeLanguages.js";
 
@@ -217,19 +218,15 @@ export const getActiveEventById = async (req, res) => {
 
 /**
  * POST /active-events
- * Create a new standalone session (computes dateKey if scheduleId is provided).
+ * Create a new standalone session.
  */
 export const addActiveEvent = async (req, res) => {
   try {
-    const payload = {
-      ...req.body,
-      languages: normalizeLanguages(req.body.languages),
-    };
-
-    if (payload.scheduleId && payload.date && !payload.dateKey) {
-      payload.dateKey = toDateKey(payload.date);
-    }
-
+    const { eventId, date, time, price, seats, location, status, type, languages } = req.body;
+    const parent = await Events.findById(eventId).select("author");
+    if (!parent || !canManageEvent(req.user, parent)) return res.sendStatus(403);
+    if (!Number.isSafeInteger(Number(seats))) return res.sendStatus(400);
+    const payload = { eventId, date, time, price, seats, location, status, type, languages: normalizeLanguages(languages) };
     const newEvent = await ActiveEvents.create(payload);
     res.status(201).json(newEvent);
   } catch (error) {
@@ -244,23 +241,17 @@ export const addActiveEvent = async (req, res) => {
 export const updateActiveEventById = async (req, res) => {
   try {
     const { id } = req.params;
-    const payload = { ...req.body };
-
-    // Only overwrite languages if the field was actually sent in the request
-    if (payload.languages !== undefined) {
-      payload.languages = normalizeLanguages(payload.languages);
+    const slot = await ActiveEvents.findById(id);
+    if (!slot) return res.sendStatus(404);
+    const parent = await Events.findById(slot.eventId).select("author");
+    if (!canManageEvent(req.user, parent)) return res.sendStatus(403);
+    for (const key of ["date", "time", "price", "seats", "location", "status", "type", "languages"]) {
+      if (req.body[key] !== undefined) slot.set(key, req.body[key]);
     }
-
-    const updated = await ActiveEvents.findByIdAndUpdate(id, payload, {
-      new: true,
-      runValidators: true,
-    });
-
-    if (!updated) {
-      return res.status(404).json({ message: "Active event not found" });
-    }
-
-    res.json(updated);
+    if (!Number.isSafeInteger(slot.seats) || slot.seats < slot.booking) return res.sendStatus(400);
+    slot.vacancies = slot.seats - slot.booking;
+    slot.$where = { booking: slot.booking };
+    res.json(await slot.save());
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
@@ -278,8 +269,8 @@ export const deleteActiveEventById = async (req, res) => {
     const virtualParts = parseVirtualEventId(id);
     if (virtualParts) {
       const { scheduleId, dateKey } = virtualParts;
-      const updatedSchedule = await EventSchedule.findByIdAndUpdate(
-        scheduleId,
+      const updatedSchedule = await EventSchedule.findOneAndUpdate(
+        { _id: scheduleId, ...(req.user.role === "admin" ? {} : { author: req.user.id }) },
         { $addToSet: { excludedDates: dateKey } },
         { new: true },
       );
@@ -294,6 +285,10 @@ export const deleteActiveEventById = async (req, res) => {
       });
     }
 
+    const slot = await ActiveEvents.findById(id).select("eventId");
+    if (!slot) return res.sendStatus(404);
+    const parent = await Events.findById(slot.eventId).select("author");
+    if (!canManageEvent(req.user, parent)) return res.sendStatus(403);
     const deleted = await ActiveEvents.findByIdAndUpdate(
       id,
       { status: "archived" },

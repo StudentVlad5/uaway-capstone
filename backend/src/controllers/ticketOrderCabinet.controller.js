@@ -1,3 +1,4 @@
+import { canManageEvent, orderQuery, seatCount, adjustSeats } from "../helper/orderPolicy.js";
 import Order from "../models/orders.model.js";
 import { Events } from "../models/event.model.js";
 
@@ -7,9 +8,11 @@ import { Events } from "../models/event.model.js";
  */
 export const getOrganizerTicketOrders = async (req, res, next) => {
   try {
-    const { status, eventId, search, page = 1, limit = 20 } = req.query;
+    const query = orderQuery(req.query);
+    if (!query) return res.sendStatus(400);
+    const { page, limit, rx } = query;
+    const { status, eventId } = req.query;
 
-    // author / owner / userId / specialist
     const myEvents = await Events.find({ author: req.user._id })
       .select("_id")
       .lean();
@@ -20,8 +23,7 @@ export const getOrganizerTicketOrders = async (req, res, next) => {
       filter.eventId = eventId;
     }
     if (status && status !== "all") filter.status = status;
-    if (search) {
-      const rx = new RegExp(search.trim(), "i");
+    if (rx) {
       filter.$or = [{ userName: rx }, { userEmail: rx }];
     }
 
@@ -57,13 +59,15 @@ export const getOrganizerTicketOrders = async (req, res, next) => {
  */
 export const getAllTicketOrdersAdmin = async (req, res, next) => {
   try {
-    const { status, eventId, search, page = 1, limit = 20 } = req.query;
+    const query = orderQuery(req.query);
+    if (!query) return res.sendStatus(400);
+    const { page, limit, rx } = query;
+    const { status, eventId } = req.query;
 
     const filter = {};
     if (eventId) filter.eventId = eventId;
     if (status && status !== "all") filter.status = status;
-    if (search) {
-      const rx = new RegExp(search.trim(), "i");
+    if (rx) {
       filter.$or = [{ userName: rx }, { userEmail: rx }];
     }
 
@@ -109,8 +113,7 @@ export const updateTicketOrderStatus = async (req, res, next) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    const isAdmin = req.user.role === "admin";
-    if (!isAdmin && String(order.eventId?.author) !== String(req.user._id)) {
+    if (!canManageEvent(req.user, order.eventId)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -140,48 +143,41 @@ import { ActiveEvents } from "../models/activeEvents.model.js";
 import { sendTicketOrderStatusEmail } from "../helper/email_notifications.js";
 
 export const updateTicketOrderDetails = async (req, res, next) => {
+  const { bookingSeats, activeEventID, userName, userEmail } = req.body;
+  const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
   try {
-    const { id } = req.params;
-    const { bookingSeats, priceTotal, activeEventID, userName, userEmail } =
-      req.body;
+    const order = await Order.db.transaction(async session => {
+      const current = await Order.findById(req.params.id).session(session).populate("eventId", "author title");
+      if (!current) fail(404, "Order not found");
+      if (!canManageEvent(req.user, current.eventId)) fail(403, "Forbidden");
+      if (!current.eventId) fail(409, "Missing event");
 
-    const order = await Order.findById(id).populate("eventId", "author title");
-    if (!order) {
-      return res.status(404).json({ message: "Order not found" });
-    }
+      const old = await ActiveEvents.findById(current.activeEventID).session(session);
+      const moving = activeEventID && String(activeEventID) !== String(current.activeEventID);
+      const target = moving ? await ActiveEvents.findById(activeEventID).session(session) : old;
+      if (!old || !target || !old.eventId.equals(current.eventId._id) ||
+          !target.eventId.equals(current.eventId._id)) fail(409, "Invalid event slot");
 
-    const isAdmin = req.user.role === "admin";
-    if (!isAdmin && String(order.eventId?.author) !== String(req.user._id)) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
-
-    if (activeEventID) {
-      const targetSlot = await ActiveEvents.findById(activeEventID).lean();
-      if (!targetSlot) {
-        return res.status(404).json({ message: "Event date slot not found" });
+      let count;
+      try {
+        count = seatCount(bookingSeats ?? current.bookingSeats);
+        if (moving) adjustSeats(old, -current.bookingSeats);
+        adjustSeats(target, moving ? count : count - current.bookingSeats);
+      } catch (error) {
+        fail(400, error.message);
       }
-      order.activeEventID = activeEventID;
-    }
-
-    if (bookingSeats !== undefined && Number(bookingSeats) >= 1) {
-      order.bookingSeats = Number(bookingSeats);
-    }
-
-    if (priceTotal !== undefined && Number(priceTotal) >= 0) {
-      order.priceTotal = Number(priceTotal);
-    }
-
-    if (typeof userName === "string" && userName.trim().length >= 2) {
-      order.userName = userName.trim();
-    }
-
-    if (typeof userEmail === "string" && userEmail.trim()) {
-      order.userEmail = userEmail.trim();
-    }
-
-    await order.save();
+      if (moving) await old.save({ session });
+      await target.save({ session });
+      current.activeEventID = target._id;
+      if (moving || count !== current.bookingSeats) current.priceTotal = count * target.price;
+      current.bookingSeats = count;
+      if (typeof userName === "string") current.userName = userName.trim();
+      if (typeof userEmail === "string") current.userEmail = userEmail.trim();
+      return current.save({ session });
+    });
     res.json({ order });
   } catch (err) {
+    if (err.name === "CastError" || err.name === "ValidationError") return res.sendStatus(400);
     next(err);
   }
 };

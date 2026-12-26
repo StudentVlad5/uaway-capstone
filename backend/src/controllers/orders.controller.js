@@ -1,8 +1,9 @@
+import { seatCount, adjustSeats, orderQuery } from "../helper/orderPolicy.js";
 import mongoose from "mongoose";
 import Order from "../models/orders.model.js";
 import { ActiveEvents } from "../models/activeEvents.model.js";
 import { EventSchedule } from "../models/eventSchedule.js";
-import { parseVirtualEventId } from "../helper/scheduleHelpers.js";
+import { parseVirtualEventId, expandScheduleInRange } from "../helper/scheduleHelpers.js";
 
 /**
  * POST /orders
@@ -15,12 +16,7 @@ export const createOrder = async (req, res) => {
 
   try {
     const { activeEventID, bookingSeats, userName, userEmail } = req.body;
-    const seatsToBook = Number(bookingSeats);
-
-    if (!Number.isFinite(seatsToBook) || seatsToBook < 1) {
-      throw new Error("Invalid bookingSeats value");
-    }
-
+    const seatsToBook = seatCount(bookingSeats);
     let activeEvent = null;
 
     // 1. Check if the booking targets a virtual schedule occurrence
@@ -46,8 +42,11 @@ export const createOrder = async (req, res) => {
           throw new Error("Active event not found");
         }
 
-        if ((schedule.excludedDates || []).includes(dateKey)) {
-          throw new Error("Selected event date is cancelled");
+        const start = new Date(dateKey + "T00:00:00.000Z");
+        const end = new Date(start.getTime() + 86399999);
+        if (!Number.isFinite(+start) || start.toISOString().slice(0, 10) !== dateKey ||
+            !expandScheduleInRange(schedule, start, end).length) {
+          throw new Error("Date outside schedule");
         }
 
         const [materialized] = await ActiveEvents.create(
@@ -85,14 +84,7 @@ export const createOrder = async (req, res) => {
       throw new Error("Active event not found");
     }
 
-    // 2. Check available seats
-    if (activeEvent.vacancies < seatsToBook) {
-      throw new Error("Not enough available seats");
-    }
-
-    // 3. Update booking counters
-    activeEvent.booking += seatsToBook;
-    activeEvent.vacancies = activeEvent.seats - activeEvent.booking;
+    adjustSeats(activeEvent, seatsToBook);
     await activeEvent.save({ session });
 
     // 4. Create the order referencing the real materialized ObjectId
@@ -128,10 +120,12 @@ export const createOrder = async (req, res) => {
 
 // Retrieving all orders with pagination
 export const getAllOrders = async (req, res) => {
-  const { page = 1, limit = 10 } = req.query;
+  const query = orderQuery({ limit: 10, ...req.query });
+  if (!query) return res.sendStatus(400);
+  const { page, limit } = query;
   const skip = (page - 1) * limit;
 
-  const data = await Order.find()
+  const data = await Order.find().sort({ createdAt: -1, _id: -1 })
     .skip(parseInt(skip))
     .limit(parseInt(limit))
     .populate("eventId activeEventID"); // Adding data from related collections
@@ -174,22 +168,15 @@ export const updateOrder = async (req, res) => {
 
     if (!activeEvent) throw new Error("Active event not found");
 
-    const diff = bookingSeats - order.bookingSeats;
-
-    // If we increase the number of tickets
-    if (diff > 0 && activeEvent.vacancies < diff) {
-      throw new Error("Not enough available seats");
-    }
-
-    // We are correcting the event
-    activeEvent.booking += diff;
-    activeEvent.vacancies = activeEvent.seats - activeEvent.booking;
+    const previousCount = order.bookingSeats;
+    const count = seatCount(bookingSeats ?? order.bookingSeats);
+    adjustSeats(activeEvent, count - order.bookingSeats);
     await activeEvent.save({ session });
 
     // Updating order
 
-    order.bookingSeats = bookingSeats;
-    order.priceTotal = bookingSeats * (order.pricePerSeat || 0);
+    order.bookingSeats = count;
+    if (count !== previousCount) order.priceTotal = count * activeEvent.price;
 
     if (req.body.userName) order.userName = req.body.userName;
     if (req.body.userEmail) order.userEmail = req.body.userEmail;
@@ -224,10 +211,7 @@ export const deleteOrder = async (req, res) => {
 
     if (!activeEvent) throw new Error("Active event not found");
 
-    activeEvent.booking -= order.bookingSeats;
-    if (activeEvent.booking < 0) activeEvent.booking = 0;
-
-    activeEvent.vacancies = activeEvent.seats - activeEvent.booking;
+    adjustSeats(activeEvent, -order.bookingSeats);
     await activeEvent.save({ session });
 
     await order.deleteOne({ session });

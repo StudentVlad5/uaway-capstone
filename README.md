@@ -1,8 +1,47 @@
 # UAWay — Ukrainians in the Netherlands
 
+## Швидкий старт
+
+UAWay допомагає українцям у Нідерландах знайти місцевих фахівців, надіслати заявку й забронювати місце на події рідною мовою. Організатори ведуть розклад і замовлення, а постачальники послуг отримують прямі заявки або пропозиції за місцем і категорією. Платформа також об’єднує товари та новини п’ятьма мовами.
+
+**Стан** — перед запуском із реальними даними виконайте [план перевірки й міграції](CODE_REVIEW.md). Зміни API обмежують загальне читання замовлень адміністраторами. Організатор користується `/api/orders/organizer`. Для нових подій власником стає автор створення. Суму обчислює API.
+
+### Docker Compose v2 для розробки
+
+У корені проєкту виконайте в PowerShell з Node.js 22 або 24. Створюйте файл лише для нового середовища.
+
+```powershell
+if (!(Test-Path .env)) {
+  Copy-Item .env.example .env
+  node -e "const f=require('fs'),c=require('crypto');f.writeFileSync('.env',f.readFileSync('.env','utf8').replace(/^(SECRET_KEY|JWT_SECRET)=$/gm,(_,k)=>k+'='+c.randomBytes(48).toString('hex')))"
+}
+docker compose up --build -d
+docker compose ps
+Invoke-RestMethod http://localhost:3030/health
+docker compose exec backend npm test
+```
+
+Дочекайтесь `mongo=up`, `redis=up`. Інтерфейс відкривається на http://localhost:3000, пошта Mailpit на http://localhost:8025. Якщо API не готовий, виконайте `docker compose logs mongo backend` та `docker compose exec mongo mongosh --quiet --eval "rs.status().myState"`. Очікується 1 (PRIMARY). Healthcheck сам запускає rs0. Зупинка через `docker compose down` зберігає томи.
+
+[.env.example](.env.example) містить адреси для Compose. SECRET_KEY підписує вхід, JWT_SECRET — пропозиції. Тримайте їх різними. SMTP_HOST/PORT використовує основна пошта, EMAIL_HOST/PORT — модерація. Для Mailpit залиште EMAIL_PASSWORD порожнім. Для завантажень заповніть обидва набори CLOUDINARY_NAME/KEY/SECRET і CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET однаковими даними відповідного акаунта. Для AI-модерації задайте GEMINI_API_KEY і GEMINI_MODEL. ENABLE_WORKER=false вимикає запуск обробників черг у процесі API. Клієнту передавайте тільки URL, без секретів.
+
+### Локальні процеси без контейнерів застосунку
+
+Запустіть `docker compose up -d mongo redis mailpit`. Скопіюйте кореневий .env у backend/.env і замініть MONGODB_URI на `mongodb://127.0.0.1:27017/uaway?replicaSet=rs0&directConnection=true`, REDIS_URL на `redis://127.0.0.1:6379`, обидва поштові хости на 127.0.0.1. У frontend/.env.local додайте лише два NEXT_PUBLIC_* з прикладу і INTERNAL_API_URL=http://localhost:3030/api.
+
+У двох терміналах перейдіть відповідно в backend і frontend. У кожному виконайте `npm ci`, потім `npm run dev`. Обидві папки мають власний package-lock.json. Тести backend/test запускаються також через `cd backend` і `node --test` без встановлення пакетів для поточних unit-тестів. Для frontend виконайте `npm run lint`, `npx tsc --noEmit`, `npm run build`. Окремого frontend test-скрипта поки немає.
+
+### Деплой
+
+1. Підготуйте приватні MongoDB replica set і Redis із контролем доступу, резервну копію, SMTP і сховище медіа. Перевірте старі дані за CODE_REVIEW.md. Використовуйте секрети середовища виконання, NODE_ENV=production та HTTPS. Звірте origin у backend/src/index.js і FRONTEND_URL.
+2. У backend виконайте `npm ci`, `npm test`, запустіть `npm start` як довготривалий процес на PORT=3030 без VERCEL=1. Почніть з однієї репліки з ENABLE_WORKER=true через вбудований cron. Перевірте /health і доставку тестового листа.
+3. Для frontend перед збіркою встановіть публічні HTTPS URL і доступний серверу INTERNAL_API_URL з /api. Після перевірок вище запустіть `npm start` на 3000 за reverse proxy. Dockerfiles у репозиторії запускають dev-сервери.
+4. Пройдіть smoke-тести на staging. У разі регресії поверніть попередню сумісну пару збірок, залишаючи загальні GET замовлень закритими на proxy. Не відкочуйте нові бронювання разом із кодом.
+
+
+
 UAWay is a multilingual web platform intended to help Ukrainians living in the Netherlands discover local services, specialists, products, community events, and useful news. It also provides account and profile management for users and service providers.
 
-> **Project status:** The repository contains a substantial feature set and a working-looking marketplace workflow, but the code has not been fully verified end-to-end. Several production-readiness and security issues listed in `CODE_REVIEW.md` should be resolved before accepting real users, personal data, bookings, or payments.
 
 ## Product scope
 
@@ -75,114 +114,6 @@ uaway-capstone-main/
 └── README.md
 ```
 
-## Local development
-
-### Prerequisites
-
-- Node.js 20 or later
-- npm
-- Docker and Docker Compose
-- A MongoDB replica set for transaction-based booking flows
-- Redis
-- Mailpit (provided by Docker Compose)
-- Cloudinary and an email provider for features that require external services
-- A Gemini API key if AI moderation is enabled
-
-### Environment variables
-
-Create a root `.env` file. Do not commit real credentials. The application reads the following variables in different modules:
-
-| Variable | Purpose |
-|---|---|
-| `PORT` | Backend HTTP port. Use `3030` with the supplied Compose port mapping. |
-| `STATUS` | Runtime mode used by logging and mail configuration. |
-| `MONGODB_URI` | MongoDB connection string. |
-| `REDIS_URL` | Redis connection string. |
-| `SECRET_KEY` | JWT signing and verification secret for user authentication. |
-| `JWT_SECRET` | JWT secret used by service-offer magic links. |
-| `FRONTEND_URL` | Frontend base URL used by notification links, where configured. |
-| `NEXT_PUBLIC_API_URL` | Browser-side API base URL, including `/api`. |
-| `INTERNAL_API_URL` | Server-side frontend API base URL, including `/api`. |
-| `NEXT_PUBLIC_SITE_URL` | Public canonical site URL. |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name. |
-| `CLOUDINARY_API_KEY` | Cloudinary API key. |
-| `CLOUDINARY_API_SECRET` | Cloudinary API secret. |
-| `SMTP_HOST` | SMTP host; use `mailpit` inside Compose for local development. |
-| `SMTP_PORT` | SMTP port; Mailpit uses `1025`. |
-| `EMAIL_SEND` | Production SMTP username/address. |
-| `EMAIL_PASSWORD` | Production SMTP password. |
-| `GEMINI_API_KEY` | Gemini API key for AI moderation. |
-| `GEMINI_MODEL` | Gemini model identifier. |
-
-Example local values (replace placeholders; do not use these as production secrets):
-
-```dotenv
-STATUS=development
-PORT=3030
-
-MONGODB_URI=mongodb://mongo:27017/uaway?replicaSet=rs0
-REDIS_URL=redis://redis:6379
-
-SECRET_KEY=replace-with-a-long-random-auth-secret
-JWT_SECRET=replace-with-a-different-long-random-offer-secret
-
-NEXT_PUBLIC_API_URL=http://localhost:3030/api
-INTERNAL_API_URL=http://backend:3030/api
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-FRONTEND_URL=http://localhost:3000
-
-SMTP_HOST=mailpit
-SMTP_PORT=1025
-EMAIL_SEND=
-EMAIL_PASSWORD=
-
-CLOUDINARY_CLOUD_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
-
-GEMINI_API_KEY=
-GEMINI_MODEL=
-```
-
-The application currently contains fallback JWT secrets in source code. Those fallbacks must be removed and the server should refuse to start if required secrets are absent. The values above are placeholders only.
-
-### Start infrastructure
-
-```bash
-docker compose up --build
-```
-
-The supplied Compose file starts MongoDB, Redis, Mailpit, backend, and frontend. Mailpit's web interface is available at `http://localhost:8025`.
-
-**MongoDB replica set note:** the Compose file starts `mongod` with `--replSet rs0`, but does not initialize the replica set. Transaction-based event booking requires a replica set. Initialize it once (or add a dedicated one-shot init service) before testing transactions:
-
-```javascript
-rs.initiate()
-```
-
-Run that command in `mongosh` connected to the MongoDB container, then verify with `rs.status()`.
-
-**Port note:** the backend currently defaults to port `4000`, while Compose maps `3030:3030` and both Dockerfiles expose `3030`. Set `PORT=3030` in `.env`, or standardize the application and Compose configuration on another single port.
-
-### Run without Docker
-
-Start MongoDB and Redis separately, configure `.env` for their local addresses, then run:
-
-```bash
-# Terminal 1
-cd backend
-npm install
-npm run dev
-
-# Terminal 2
-cd frontend
-npm install
-npm run dev
-```
-
-Frontend: `http://localhost:3000`  
-Backend API: `http://localhost:3030/api` when `PORT=3030` is configured.
-
 ## Main workflows
 
 ### Client service request
@@ -214,7 +145,7 @@ The backend exposes route groups under `/api`, including:
 - `/users`
 - `/specialists`
 - `/service-requests`
-- `/services`
+- `/public/services`
 - `/service-categories`
 - `/products`
 - `/product-categories`
@@ -250,8 +181,3 @@ Potential monetization models to validate (not yet implemented as a complete bil
 
 For an initial commercial MVP, choose one primary revenue model and test willingness to pay with a small group of providers. Avoid building all monetization options before measuring demand, repeat usage, lead conversion, and provider retention.
 
-## Quality, security, and production readiness
-
-See [`CODE_REVIEW.md`](./CODE_REVIEW.md) for a static review of architecture, security, functional gaps, performance, and a prioritized remediation plan.
-
-Important: the repository was inspected statically. No end-to-end test suite, load test, security test, production deployment check, or complete local run was performed as part of this review. A successful build or working UI alone would not prove the marketplace lifecycle is reliable.

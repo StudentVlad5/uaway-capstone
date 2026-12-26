@@ -1,3 +1,4 @@
+import { canManageEvent } from "../helper/orderPolicy.js";
 import { Events } from "../models/event.model.js";
 import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.middleware.js";
 
@@ -11,7 +12,7 @@ export const addEvent = async (req, res) => {
       data.images = req.files.map((file) => file.path);
     }
 
-    const newEvent = await Events.create(data);
+    const newEvent = await Events.create({ ...data, author: req.user.id });
     res.status(201).json(newEvent);
   } catch (error) {
     if (error.name === "ValidationError")
@@ -53,7 +54,8 @@ export const updateEventById = async (req, res) => {
     if (!existingEvent)
       return res.status(404).json({ message: "Event not found" });
 
-    // 🔥 якщо прийшли нові файли — ПОВНА ЗАМІНА
+    if (!canManageEvent(req.user, existingEvent)) return res.sendStatus(403);
+    delete data.author;
     if (req.files && req.files.length > 0) {
       if (existingEvent.images?.length) {
         await Promise.all(
@@ -83,6 +85,7 @@ export const deleteEventById = async (req, res) => {
     const event = await Events.findById(req.params.id);
     if (!event) return res.status(404).json({ message: "Not found" });
 
+    if (!canManageEvent(req.user, event)) return res.sendStatus(403);
     if (event.images?.length) {
       await Promise.all(event.images.map((img) => deleteFromCloudinary(img)));
     }

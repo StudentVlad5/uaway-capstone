@@ -38,6 +38,8 @@ function flattenValues(value: unknown, visited = new WeakSet()): string {
   return "";
 }
 
+const NO_FILTERS: never[] = [];
+
 export function DataTable<T>({
   data,
   columns,
@@ -47,20 +49,12 @@ export function DataTable<T>({
   pageSizeOptions = [10, 15, 25, 50, 100],
   searchPlaceholder,
   emptyMessage,
-  filters = [],
+  filters = NO_FILTERS,
   toolbarActions,
 }: DataTableProps<T>) {
   const t = useTranslations("dataTable");
-  if (searchPlaceholder) {
-    searchPlaceholder = searchPlaceholder;
-  } else {
-    searchPlaceholder = t("Search by any parameter...");
-  }
-  if (emptyMessage) {
-    emptyMessage = emptyMessage;
-  } else {
-    emptyMessage = t("No records found");
-  }
+  searchPlaceholder ||= t("Search by any parameter...");
+  emptyMessage ||= t("No records found");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>(

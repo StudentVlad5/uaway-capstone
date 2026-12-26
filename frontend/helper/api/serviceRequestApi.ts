@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3030/api";
+import { BASE_URL } from "../CONST";
 
 export interface CreateServiceRequestPayload {
   dispatchMode?: "direct" | "auto_dispatch";

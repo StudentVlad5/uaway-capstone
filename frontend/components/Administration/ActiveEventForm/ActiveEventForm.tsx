@@ -89,7 +89,7 @@ export const ActiveEventForm = ({
 
     return baseForm;
   });
-  const [languages, setLanguages] = useState<string[]>(
+  const [languages] = useState<string[]>(
     activeEvent?.languages?.length ? activeEvent.languages : ["en"],
   );
   const [customLang, setCustomLang] = useState("");

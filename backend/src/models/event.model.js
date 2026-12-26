@@ -12,6 +12,7 @@ const translatableStringSchema = {
 
 const EventsSchema = new Schema(
   {
+    author: { type: Schema.Types.ObjectId, ref: "User", immutable: true, index: true },
     title: translatableStringSchema,
     description: translatableStringSchema,
     article_event: {

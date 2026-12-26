@@ -14,12 +14,18 @@ function RespondContent() {
   const reason = searchParams.get("reason") || "other";
   const setBusy = searchParams.get("setBusy") === "true";
 
+  const isValidParams = Boolean(
+    token && (action === "accept" || action === "decline"),
+  );
+
   const calledRef = useRef(false);
 
   const [status, setStatus] = useState<"loading" | "success" | "error">(
-    "loading",
+    isValidParams ? "loading" : "error",
   );
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(
+    isValidParams ? "" : "Invalid or incomplete response link.",
+  );
   const [clientContact, setClientContact] = useState<{
     name?: string;
     phone?: string;
@@ -27,14 +33,15 @@ function RespondContent() {
   } | null>(null);
 
   useEffect(() => {
-    if (calledRef.current) return;
-    calledRef.current = true;
-
-    if (!token || (action !== "accept" && action !== "decline")) {
-      setStatus("error");
-      setMessage("Invalid or incomplete response link.");
+    if (
+      !isValidParams ||
+      !token ||
+      (action !== "accept" && action !== "decline")
+    ) {
       return;
     }
+    if (calledRef.current) return;
+    calledRef.current = true;
 
     quickRespondToOffer({
       token,
@@ -57,7 +64,7 @@ function RespondContent() {
           setMessage("Error processing response link");
         }
       });
-  }, [token, action, reason, setBusy]);
+  }, [isValidParams, token, action, reason, setBusy]);
 
   return (
     <div className="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-100 p-8 text-center space-y-5">

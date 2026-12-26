@@ -114,6 +114,7 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [specialistQuery, setSpecialistQuery] = useState("");
   const [specialistOptions, setSpecialistOptions] = useState<SpecialistRef[]>(
@@ -214,11 +215,16 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
   }, [loadOrders]);
 
   const handleStatusChange = async (id: string, status: string) => {
+    setUpdatingId(id);
     try {
       await updateServiceRequestStatus(id, { status });
-      await loadOrders();
+
+      setItems((prev) =>
+        prev.map((item) => (item._id === id ? { ...item, status } : item)),
+      );
+
       if (selectedOrder && selectedOrder._id === id) {
-        setSelectedOrder({ ...selectedOrder, status });
+        setSelectedOrder((prev) => (prev ? { ...prev, status } : prev));
       }
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -226,6 +232,8 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
       } else {
         alert(t("statusUpdateError"));
       }
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -253,6 +261,11 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
       preferredMessenger: order.clientContact?.preferredMessenger || "phone",
     });
     setIsDetailsOpen(true);
+  };
+
+  const openEditModal = (order: ServiceRequestItem) => {
+    openDetailsModal(order);
+    setIsEditing(true);
   };
 
   const handleSaveDetails = async (e: React.FormEvent) => {
@@ -288,7 +301,13 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
         ...res.serviceRequest,
       });
       setIsEditing(false);
-      await loadOrders();
+      setItems((prev) =>
+        prev.map((item) =>
+          item._id === selectedOrder._id
+            ? { ...item, ...res.serviceRequest }
+            : item,
+        ),
+      );
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         alert(err.response?.data?.message || t("saveError"));
@@ -311,6 +330,7 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
       });
       setCloneTarget(null);
       setNewSpecialistId("");
+      setSpecialistQuery("");
       await loadOrders();
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -397,8 +417,8 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
           </div>
         )}
 
-        {/* Table */}
-        {isLoading ? (
+        {/* Table: показуємо великий спінер лише при першому завантаженні */}
+        {isLoading && items.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-slate-500 text-sm font-semibold">
             <Loader2 size={20} className="animate-spin mr-2 text-blue-600" />
             {t("loading")}
@@ -426,6 +446,8 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                 {items.map((item, idx) => {
                   const spec =
                     item.assignedSpecialist || item.currentOfferSpecialist;
+                  const isRowUpdating = updatingId === item._id;
+
                   return (
                     <tr
                       key={item._id}
@@ -499,21 +521,35 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                             type="button"
                             onClick={() => openDetailsModal(item)}
                             title={t("actionDetails")}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
+                            className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
                           >
                             <Eye size={14} />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            title={t("actionEdit")}
+                            className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
+                          >
+                            <Pencil size={14} />
                           </button>
 
                           {item.status === "searching" && (
                             <button
                               type="button"
+                              disabled={isRowUpdating}
                               onClick={() =>
                                 handleStatusChange(item._id, "accepted")
                               }
                               title={t("actionAccept")}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
                             >
-                              <CheckCircle2 size={14} />
+                              {isRowUpdating ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : (
+                                <CheckCircle2 size={14} />
+                              )}
                               <span className="hidden xl:inline">
                                 {t("actionAccept")}
                               </span>
@@ -523,12 +559,16 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                           {item.status === "accepted" && (
                             <button
                               type="button"
+                              disabled={isRowUpdating}
                               onClick={() =>
                                 handleStatusChange(item._id, "completed")
                               }
-                              className="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition cursor-pointer"
                             >
-                              {t("actionComplete")}
+                              {isRowUpdating && (
+                                <Loader2 size={13} className="animate-spin" />
+                              )}
+                              <span>{t("actionComplete")}</span>
                             </button>
                           )}
 
@@ -536,22 +576,31 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                             item.status !== "completed" && (
                               <button
                                 type="button"
+                                disabled={isRowUpdating}
                                 onClick={() =>
                                   handleStatusChange(item._id, "cancelled")
                                 }
                                 title={t("actionCancel")}
-                                className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-red-200 text-red-600 hover:bg-red-50 transition cursor-pointer"
+                                className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-60 transition cursor-pointer"
                               >
-                                <XCircle size={15} />
+                                {isRowUpdating ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <XCircle size={15} />
+                                )}
                               </button>
                             )}
 
                           {mode === "admin" && (
                             <button
                               type="button"
-                              onClick={() => setCloneTarget(item)}
+                              onClick={() => {
+                                setCloneTarget(item);
+                                setNewSpecialistId("");
+                                setSpecialistQuery("");
+                              }}
                               title={t("actionCloneTitle")}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                              className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                             >
                               <Copy size={13} />
                             </button>
@@ -603,7 +652,13 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
       </div>
 
       {/* Details & Edit Dialog */}
-      <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
+      <Dialog
+        open={isDetailsOpen}
+        onOpenChange={(open) => {
+          setIsDetailsOpen(open);
+          if (!open) setIsEditing(false);
+        }}
+      >
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl">
           <DialogHeader>
             <div className="flex items-center justify-between pr-6">
@@ -955,7 +1010,7 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
               </button>
               <button
                 type="submit"
-                disabled={isCloning}
+                disabled={isCloning || !newSpecialistId}
                 className="px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
               >
                 {isCloning ? t("cloneSubmitting") : t("cloneSubmitBtn")}

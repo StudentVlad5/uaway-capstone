@@ -1,5 +1,5 @@
 import express from "express";
-import uploadCloud from "../middlewares/uploadMiddleware.js";
+import { uploadGoods as uploadCloud } from "../middlewares/uploadMiddleware.middleware.js";
 import { verifyToken, requireRole } from "../middlewares/auth.middleware.js";
 import {
   createService,
