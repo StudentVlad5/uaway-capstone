@@ -1,27 +1,26 @@
-export interface ITranslatableString {
-  uk: string;
-  nl: string;
-  de: string;
-  en: string;
-  pl: string;
-}
+import type {
+  IProduct as IBaseProduct,
+  ITranslatableString,
+  ProductStatus,
+} from "@/helper/types/product";
 
-export interface IProduct {
-  _id: string;
+export type { ITranslatableString, ProductStatus };
+
+export interface IProduct extends Omit<
+  IBaseProduct,
+  "title" | "description" | "price" | "tags" | "location" | "status"
+> {
   user: string;
   title: ITranslatableString;
   description: ITranslatableString;
   price: number;
-  category: string;
   tags: string[];
-  images: string[];
-  status: "active" | "blocked" | "archived";
+  status: ProductStatus;
   location?: {
     address?: string;
     lat?: number;
     lng?: number;
   };
-  condition: "new" | "used";
   createdAt: string;
   updatedAt: string;
 }
