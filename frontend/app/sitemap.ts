@@ -3,6 +3,7 @@ import { MetadataRoute } from "next";
 
 const locales = ["uk", "en", "nl", "de", "pl"] as const;
 const baseUrl = SEO_URL.replace(/\/$/, "");
+const apiBaseUrl = BASE_URL.replace(/\/$/, "");
 
 interface SitemapItem {
   id: string;
@@ -27,18 +28,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/privacy",
   ];
 
+  const now = new Date();
+
   const staticRoutes: MetadataRoute.Sitemap = staticPages.flatMap((page) =>
     locales.map((locale) => ({
       url: `${baseUrl}/${locale}${page}`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
+      lastModified: now,
+      changeFrequency: "daily" as const,
       priority: page === "" ? 1.0 : 0.8,
     })),
   );
 
   try {
-    const response = await fetch(`${BASE_URL}/sitemap-data`, {
-      next: { revalidate: 60 },
+    const response = await fetch(`${apiBaseUrl}/sitemap-data`, {
+      next: { revalidate: 3600 }, // 1 hour is usually enough for sitemaps
     });
 
     if (!response.ok) {
@@ -60,13 +63,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .flatMap((item) => {
           const parsedDate = item.lastModified
             ? new Date(item.lastModified)
-            : new Date();
+            : now;
           const lastModified = Number.isNaN(parsedDate.getTime())
-            ? new Date()
+            ? now
             : parsedDate;
+          const safeId = encodeURIComponent(item.id);
 
           return locales.map((locale) => ({
-            url: `${baseUrl}/${locale}/${path}/${item.id}`,
+            url: `${baseUrl}/${locale}/${path}/${safeId}`,
             lastModified,
             changeFrequency: "weekly" as const,
             priority,
