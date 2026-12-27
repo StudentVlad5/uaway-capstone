@@ -27,7 +27,9 @@ export default function NewsList({ initialNews, totalItems }: NewsListProps) {
     setIsLoading(true);
     try {
       const response = await getPublicNews(nextPage, limit);
-      const newItems = response?.news || response || [];
+      const newItems = Array.isArray(response)
+        ? response
+        : (response?.news ?? []);
 
       setNews((prev) => [...prev, ...newItems]);
       setPage(nextPage);

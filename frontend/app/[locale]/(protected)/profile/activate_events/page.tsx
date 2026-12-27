@@ -88,9 +88,11 @@ export default function ActiveEventsDashboard() {
     try {
       setIsLoading(true);
       const [profile, eventsRes, activeRes, schedulesRes] = await Promise.all([
-        refreshUserProfile(accessToken),
-        getEvents(accessToken, 1, 1000, ""),
-        getActiveEvents(accessToken, {
+        refreshUserProfile<{ role?: string }>(accessToken),
+        getEvents<IEvent[] | { events?: IEvent[] }>(accessToken, 1, 1000, ""),
+        getActiveEvents<
+          ActiveEventRow[] | { data?: ActiveEventRow[]; total?: number }
+        >(accessToken, {
           page: 1,
           limit: 1000,
           search: "",
@@ -113,7 +115,11 @@ export default function ActiveEventsDashboard() {
         ? activeRes
         : activeRes?.data || [];
       setItems(loadedItems);
-      setTotalItems(activeRes?.total ?? loadedItems.length);
+      setTotalItems(
+        Array.isArray(activeRes)
+          ? loadedItems.length
+          : (activeRes?.total ?? loadedItems.length),
+      );
 
       const loadedSchedules = Array.isArray(schedulesRes)
         ? schedulesRes

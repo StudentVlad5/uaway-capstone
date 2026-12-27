@@ -1,6 +1,24 @@
 "use client";
 
-interface IProductFull extends IProduct {
+import { useState } from "react";
+import Image from "next/image";
+import { useLocale, useTranslations } from "next-intl";
+import { Lang } from "@/helper/types/common";
+import {
+  MapPin,
+  Truck,
+  Phone,
+  Send,
+  MessageCircle,
+  Info,
+  Tag,
+  ArrowLeft,
+} from "lucide-react";
+import { IProduct } from "@/helper/types/product";
+import { Link } from "@/navigation";
+import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
+
+export interface IProductFull extends IProduct {
   user: {
     _id: string;
     email: string;
@@ -20,25 +38,7 @@ interface IProductFull extends IProduct {
   };
 }
 
-import { useState } from "react";
-import Image from "next/image";
-import { useLocale, useTranslations } from "next-intl";
-import { Lang } from "@/helper/types/common";
-import {
-  MapPin,
-  Truck,
-  Phone,
-  Send,
-  MessageCircle,
-  Info,
-  Tag,
-  ArrowLeft,
-} from "lucide-react";
-import { IProduct } from "@/helper/types/product";
-import { Link } from "@/navigation";
-import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
-
-export default function SingleProductClient({
+export function SingleProductClient({
   initialProduct,
 }: {
   initialProduct: IProductFull;
@@ -49,14 +49,14 @@ export default function SingleProductClient({
 
   const [mainImage, setMainImage] = useState(product.images[0]);
 
-  // Безпечне отримання перекладів
+  // Safely resolve localized title and description
   const title = product.title[locale] || product.title["en"] || "No title";
   const description =
     product.description[locale] ||
     product.description["en"] ||
     "No description";
 
-  // Очищення номера для посилань (WhatsApp/Telegram/Call)
+  // Strip non-digit characters for WhatsApp/Telegram/Call links
   const cleanPhone = product.user.phone.replace(/\D/g, "");
 
   return (
@@ -75,7 +75,7 @@ export default function SingleProductClient({
         <span>{t("Back to the products")}</span>
       </Link>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-        {/* ЛІВА КОЛОНКА: ГАЛЕРЕЯ */}
+        {/* LEFT COLUMN: GALLERY */}
         <div className="lg:col-span-7 space-y-4">
           <div className="relative h-[500px] w-full rounded-[32px] overflow-hidden border bg-white shadow-sm">
             <Image
@@ -124,7 +124,7 @@ export default function SingleProductClient({
           )}
         </div>
 
-        {/* ПРАВА КОЛОНКА: ІНФОРМАЦІЯ */}
+        {/* RIGHT COLUMN: PRODUCT DETAILS */}
         <div className="lg:col-span-5 space-y-8">
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-blue-600 font-bold text-sm uppercase tracking-widest">
@@ -138,7 +138,7 @@ export default function SingleProductClient({
             </div>
           </div>
 
-          {/* Параметри: Локація та Доставка */}
+          {/* Parameters: Location & Delivery */}
           <div className="grid grid-cols-1 gap-6 p-6 bg-gray-50 rounded-[32px] border border-gray-100">
             <div className="flex items-start gap-4">
               <MapPin className="text-blue-600 shrink-0" size={24} />
@@ -147,8 +147,9 @@ export default function SingleProductClient({
                   {t("location")}
                 </p>
                 <p className="font-bold text-gray-900">
-                  {product.location.city}
-                  {product.location.address && `${product.location.address}`}
+                  {[product.location.city, product.location.address]
+                    .filter(Boolean)
+                    .join(", ")}
                 </p>
               </div>
             </div>
@@ -175,7 +176,7 @@ export default function SingleProductClient({
             </div>
           </div>
 
-          {/* Опис */}
+          {/* Description */}
           <div className="space-y-4">
             <div className="flex items-center gap-2 font-black uppercase text-sm tracking-widest text-gray-900">
               <Info size={18} className="text-blue-600" />
@@ -186,7 +187,7 @@ export default function SingleProductClient({
             </p>
           </div>
 
-          {/* Контакти продавця */}
+          {/* Seller Contacts */}
           <div className="pt-6 border-t border-gray-100 space-y-6">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 bg-gray-900 rounded-2xl flex items-center justify-center text-white text-xl font-black shadow-xl">
@@ -214,6 +215,7 @@ export default function SingleProductClient({
                 <a
                   href={`https://wa.me/${cleanPhone}`}
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="flex items-center justify-center gap-2 bg-[#25D366] text-white py-4 rounded-2xl font-bold hover:opacity-90 transition shadow-md"
                 >
                   <MessageCircle size={20} /> WhatsApp
@@ -221,6 +223,7 @@ export default function SingleProductClient({
                 <a
                   href={`https://t.me/+${cleanPhone}`}
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="flex items-center justify-center gap-2 bg-[#229ED9] text-white py-4 rounded-2xl font-bold hover:opacity-90 transition shadow-md"
                 >
                   <Send size={20} /> Telegram
@@ -233,3 +236,5 @@ export default function SingleProductClient({
     </div>
   );
 }
+
+export default SingleProductClient;

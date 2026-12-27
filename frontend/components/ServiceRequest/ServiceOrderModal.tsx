@@ -5,7 +5,6 @@ import Cookies from "js-cookie";
 import axios from "axios";
 import { useTranslations } from "next-intl";
 import {
-  X,
   Send,
   MapPin,
   Clock,
@@ -18,6 +17,15 @@ import {
   Info,
   Search,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/UI/Dialog/dialog";
+import { Button } from "@/components/UI/Button/Button";
+import { Input } from "@/components/UI/Input/Input";
+import { Textarea } from "@/components/UI/Textarea/textarea";
 import { createServiceRequest } from "@/helper/api/serviceRequestApi";
 
 const DEFAULT_CONSULTATION_FEE = 37;
@@ -211,8 +219,6 @@ export default function ServiceOrderModal({
     };
   }, [cityQuery, isOpen, locale]);
 
-  if (!isOpen) return null;
-
   const handleSelectCity = (place: NominatimPlace) => {
     const resolvedCity = extractCity(place) || place.display_name;
     skipSearchRef.current = true;
@@ -310,7 +316,7 @@ export default function ServiceOrderModal({
     };
 
     if (!isValidPhone(contactPhone)) {
-      setErrorMsg(t("invalidPhone")); // напр. "Введіть коректний номер телефону (8–15 цифр)"
+      setErrorMsg(t("invalidPhone"));
       return;
     }
 
@@ -384,29 +390,23 @@ export default function ServiceOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-8">
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="max-w-xl p-0 rounded-3xl overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="bg-ua-blue text-white px-6 py-5 flex items-center justify-between">
-          <div>
-            <h3 className="text-xl font-black tracking-tight">
-              {t("modalTitle")}
-            </h3>
-            <p className="text-xs text-blue-100 mt-0.5">
-              {specialistName}{" "}
-              {specialist.specialistCode
-                ? `(${specialist.specialistCode})`
-                : ""}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition cursor-pointer"
-          >
-            <X size={20} />
-          </button>
-        </div>
+        <DialogHeader className="bg-ua-blue text-white px-6 py-5 space-y-0.5 text-left">
+          <DialogTitle className="text-xl font-black tracking-tight text-white">
+            {t("modalTitle")}
+          </DialogTitle>
+          <p className="text-xs text-blue-100">
+            {specialistName}{" "}
+            {specialist.specialistCode ? `(${specialist.specialistCode})` : ""}
+          </p>
+        </DialogHeader>
 
         {createdCode ? (
           <div className="p-8 text-center space-y-4">
@@ -422,18 +422,20 @@ export default function ServiceOrderModal({
             <p className="text-sm text-slate-600 max-w-md mx-auto">
               {t("successDesc")}
             </p>
-            <button
+            <Button
               type="button"
+              variant="primary"
+              fullWidth
               onClick={onClose}
-              className="mt-4 w-full py-3.5 bg-ua-blue text-white font-bold rounded-2xl hover:opacity-95 transition cursor-pointer"
+              className="mt-4 py-3.5 bg-ua-blue hover:bg-ua-blue/90 font-bold rounded-2xl"
             >
               {t("closeBtn")}
-            </button>
+            </Button>
           </div>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="p-6 space-y-4 max-h-[80vh] overflow-y-auto"
+            className="p-6 space-y-4 overflow-y-auto"
           >
             <p className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
               {t("subtitle")}
@@ -446,48 +448,46 @@ export default function ServiceOrderModal({
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                {t("taskTitle")} *
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={140}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={t("taskTitlePlaceholder")}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
-              />
-            </div>
+            <Input
+              id="service-order-title"
+              label={`${t("taskTitle")} *`}
+              type="text"
+              required
+              maxLength={140}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t("taskTitlePlaceholder")}
+              className="py-2.5 focus:border-ua-blue"
+            />
 
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                {t("description")} *
-              </label>
-              <textarea
-                required
-                rows={3}
-                maxLength={2000}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder={t("descriptionPlaceholder")}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
-              />
-            </div>
+            <Textarea
+              id="service-order-description"
+              label={`${t("description")} *`}
+              required
+              rows={3}
+              maxLength={2000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t("descriptionPlaceholder")}
+              className="focus:border-ua-blue"
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* City autocomplete via Nominatim */}
               <div className="relative">
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                <label
+                  htmlFor="service-order-city"
+                  className="block text-xs font-bold text-slate-600 mb-1"
+                >
                   {t("city")} *
                 </label>
                 <div className="relative">
                   <Search
                     size={14}
-                    className="absolute left-3 top-3 text-slate-400"
+                    className="absolute left-3 top-3 z-10 text-slate-400 pointer-events-none"
                   />
-                  <input
+                  <Input
+                    id="service-order-city"
                     type="text"
                     required
                     value={cityQuery}
@@ -503,7 +503,7 @@ export default function ServiceOrderModal({
                       setTimeout(() => setShowSuggestions(false), 180);
                     }}
                     placeholder={t("citySearchPlaceholder")}
-                    className="w-full pl-8 pr-8 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm bg-white"
+                    className="pl-8 pr-8 py-2.5 bg-white focus:border-ua-blue"
                   />
                   {isSearchingCity && (
                     <Loader2
@@ -533,49 +533,55 @@ export default function ServiceOrderModal({
 
               {/* Address + GPS detection */}
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                <label
+                  htmlFor="service-order-address"
+                  className="block text-xs font-bold text-slate-600 mb-1"
+                >
                   {t("address")} *
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <MapPin
                       size={16}
-                      className="absolute left-3 top-3 text-slate-400"
+                      className="absolute left-3 top-3 z-10 text-slate-400 pointer-events-none"
                     />
-                    <input
+                    <Input
+                      id="service-order-address"
                       type="text"
                       required
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder={t("addressPlaceholder")}
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
+                      className="pl-9 pr-3 py-2.5 focus:border-ua-blue"
                     />
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="icon"
+                    isLoading={isLocating}
                     onClick={handleDetectLocation}
-                    disabled={isLocating}
                     title={t("useMyLocation")}
-                    className="px-3 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer disabled:opacity-50"
+                    className="px-3 py-2.5 border-slate-300 text-slate-700"
                   >
-                    {isLocating ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : (
-                      <Navigation size={16} />
-                    )}
-                  </button>
+                    {!isLocating && <Navigation size={16} />}
+                  </Button>
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                <label
+                  htmlFor="service-order-urgency"
+                  className="block text-xs font-bold text-slate-600 mb-1"
+                >
                   <span className="inline-flex items-center gap-1">
                     <Clock size={13} /> {t("urgency")}
                   </span>
                 </label>
                 <select
+                  id="service-order-urgency"
                   value={urgency}
                   onChange={(e) =>
                     setUrgency(
@@ -591,12 +597,16 @@ export default function ServiceOrderModal({
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                <label
+                  htmlFor="service-order-budget"
+                  className="block text-xs font-bold text-slate-600 mb-1"
+                >
                   <span className="inline-flex items-center gap-1">
                     <Euro size={13} /> {t("budget")}
                   </span>
                 </label>
-                <input
+                <Input
+                  id="service-order-budget"
                   type="number"
                   min={0}
                   value={estimatedBudget}
@@ -604,48 +614,46 @@ export default function ServiceOrderModal({
                   placeholder={
                     specialist.minOrder ? `${specialist.minOrder}` : "100"
                   }
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
+                  className="py-2.5 focus:border-ua-blue"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  {t("contactName")} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
-                />
-              </div>
+              <Input
+                id="service-order-contact-name"
+                label={`${t("contactName")} *`}
+                type="text"
+                required
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                className="py-2.5 focus:border-ua-blue"
+              />
+
+              <Input
+                id="service-order-contact-phone"
+                label={`${t("contactPhone")} *`}
+                type="tel"
+                inputMode="tel"
+                required
+                maxLength={20}
+                value={contactPhone}
+                onChange={(e) =>
+                  setContactPhone(sanitizePhoneInput(e.target.value))
+                }
+                placeholder="+31 6 12345678"
+                className="py-2.5 focus:border-ua-blue"
+              />
 
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  {t("contactPhone")} *
-                </label>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  required
-                  maxLength={20}
-                  value={contactPhone}
-                  onChange={(e) =>
-                    setContactPhone(sanitizePhoneInput(e.target.value))
-                  }
-                  placeholder="+31 6 12345678"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                <label
+                  htmlFor="service-order-messenger"
+                  className="block text-xs font-bold text-slate-600 mb-1"
+                >
                   {t("messenger")}
                 </label>
                 <select
+                  id="service-order-messenger"
                   value={preferredMessenger}
                   onChange={(e) => setPreferredMessenger(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-ua-blue focus:outline-none text-sm bg-white"
@@ -723,26 +731,20 @@ export default function ServiceOrderModal({
               )}
             </div>
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              fullWidth
+              isLoading={isLoading}
               disabled={isLoading || (isPaidConsultation && !termsConfirmed)}
-              className="w-full py-3.5 bg-nl-red text-white font-black uppercase tracking-wide rounded-2xl shadow-lg shadow-nl-red/20 hover:opacity-95 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="py-3.5 bg-nl-red hover:bg-nl-red/90 font-black uppercase tracking-wide rounded-2xl shadow-lg shadow-nl-red/20"
             >
-              {isLoading ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" />
-                  <span>{t("submitting")}</span>
-                </>
-              ) : (
-                <>
-                  <Send size={18} />
-                  <span>{t("submitBtn")}</span>
-                </>
-              )}
-            </button>
+              {!isLoading && <Send size={18} />}
+              <span>{isLoading ? t("submitting") : t("submitBtn")}</span>
+            </Button>
           </form>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

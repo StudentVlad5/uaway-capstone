@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/navigation";
 import { ActiveTab, UserProfile } from "@/helper/types/userData";
 import { refreshUserProfile } from "@/helper/api/viewProfileData";
-import { checkToken } from "@/helper/api/checkTocken";
+import { checkToken } from "@/helper/api/checkToken";
 import { ContentArea } from "@/components/Profile/ContentArea/ContentArea";
 import Cookies from "js-cookie";
 

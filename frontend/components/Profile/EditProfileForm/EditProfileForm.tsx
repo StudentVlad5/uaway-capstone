@@ -20,6 +20,7 @@ import { Input } from "@/components/UI/Input/Input";
 import { Button } from "@/components/UI/Button/Button";
 import { LocationInput } from "@/components/UI/LocationAutocomplete/LocationInput";
 import { LocationValue } from "@/helper/types/locationInput";
+import StatusBadge from "@/components/UI/StatusBadge/StatusBadge";
 import defaultPhoto from "@/public/images/no-photo-available-icon.jpg";
 
 interface EditProfileFormProps {
@@ -236,10 +237,11 @@ export const EditProfileForm = ({
             </span>
 
             {currentLocation.lat !== 0 && currentLocation.lng !== 0 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                <CheckCircle2 size={12} />
-                <span>{t("coordinates_verified")}</span>
-              </span>
+              <StatusBadge
+                status="confirmed"
+                label={t("coordinates_verified")}
+                className="text-[11px] font-bold gap-1"
+              />
             )}
           </div>
 

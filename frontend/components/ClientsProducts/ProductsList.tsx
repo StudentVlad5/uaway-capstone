@@ -97,7 +97,10 @@ const ProductsList = () => {
 
         if (res && res.data) {
           setData(res.data);
-          setPagination(res.pagination);
+          setPagination({
+            currentPage: res.pagination.page,
+            totalPages: res.pagination.totalPages,
+          });
         } else if (Array.isArray(res)) {
           setData(res);
         }

@@ -13,94 +13,24 @@ import {
   AlertCircle,
   Eye,
   Pencil,
-  Save,
   ChevronLeft,
   ChevronRight,
   Wrench,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/UI/Dialog/dialog";
+import { Button } from "@/components/UI/Button/Button";
+import { Input } from "@/components/UI/Input/Input";
+import StatusBadge from "@/components/UI/StatusBadge/StatusBadge";
 import {
   getIncomingServiceRequests,
   getAllServiceRequestsAdmin,
   updateServiceRequestStatus,
-  updateServiceRequestDetails,
-  cloneServiceRequestToSpecialist,
-  searchSpecialistsForClone,
 } from "@/helper/api/cabinetOrdersApi";
-
-interface SpecialistRef {
-  _id: string;
-  specialistCode?: string;
-  name?: Record<string, string>;
-  email?: string;
-  phone?: string;
-}
-
-interface ServiceRequestItem {
-  _id: string;
-  requestCode: string;
-  title: string;
-  description: string;
-  status: string;
-  urgency: string;
-  scheduledDate?: string | null;
-  estimatedBudget?: number;
-  agreedPrice?: number;
-  createdAt: string;
-  notificationStatus?: "pending" | "sent" | "failed";
-  location?: {
-    city?: string;
-    address?: string;
-    postalCode?: string;
-  };
-  clientContact?: {
-    name?: string;
-    phone?: string;
-    preferredMessenger?: string;
-  };
-  assignedSpecialist?: SpecialistRef | null;
-  currentOfferSpecialist?: SpecialistRef | null;
-}
-
-interface EditFormState {
-  title: string;
-  description: string;
-  urgency: string;
-  scheduledDate: string;
-  estimatedBudget: string;
-  agreedPrice: string;
-  address: string;
-  city: string;
-  postalCode: string;
-  clientName: string;
-  clientPhone: string;
-  preferredMessenger: string;
-}
-
-const STATUS_BADGE: Record<string, string> = {
-  searching: "bg-amber-100 text-amber-800 border-amber-200",
-  accepted: "bg-blue-100 text-blue-800 border-blue-200",
-  in_progress: "bg-indigo-100 text-indigo-800 border-indigo-200",
-  completed: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  cancelled: "bg-slate-200 text-slate-700 border-slate-300",
-  no_masters: "bg-red-100 text-red-700 border-red-200",
-  disputed: "bg-rose-100 text-rose-800 border-rose-200",
-};
-
-const KNOWN_STATUSES = [
-  "searching",
-  "accepted",
-  "in_progress",
-  "completed",
-  "cancelled",
-  "no_masters",
-  "disputed",
-] as const;
+import {
+  KNOWN_STATUSES,
+  type ServiceRequestItem,
+} from "@/helper/types/ordersTable";
+import { OrderDetailsDialog } from "./OrderDetailsDialog";
+import { CloneOrderModal } from "./CloneOrderModal";
 
 export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
   const t = useTranslations("incomingOrders");
@@ -116,41 +46,14 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const [specialistQuery, setSpecialistQuery] = useState("");
-  const [specialistOptions, setSpecialistOptions] = useState<SpecialistRef[]>(
-    [],
-  );
-  const [isSearchingSpecs, setIsSearchingSpecs] = useState(false);
-
-  // Clone modal (admin)
   const [cloneTarget, setCloneTarget] = useState<ServiceRequestItem | null>(
     null,
   );
-  const [newSpecialistId, setNewSpecialistId] = useState("");
-  const [cancelOriginal, setCancelOriginal] = useState(true);
-  const [isCloning, setIsCloning] = useState(false);
-
-  // Details & Edit modal
   const [selectedOrder, setSelectedOrder] = useState<ServiceRequestItem | null>(
     null,
   );
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSavingDetails, setIsSavingDetails] = useState(false);
-  const [editForm, setEditForm] = useState<EditFormState>({
-    title: "",
-    description: "",
-    urgency: "scheduled",
-    scheduledDate: "",
-    estimatedBudget: "",
-    agreedPrice: "",
-    address: "",
-    city: "",
-    postalCode: "",
-    clientName: "",
-    clientPhone: "",
-    preferredMessenger: "phone",
-  });
+  const [openInEditMode, setOpenInEditMode] = useState(false);
 
   const limit = 10;
 
@@ -161,22 +64,6 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
     }, 350);
     return () => clearTimeout(timer);
   }, [search]);
-
-  useEffect(() => {
-    if (!cloneTarget) return;
-    const timer = setTimeout(async () => {
-      setIsSearchingSpecs(true);
-      try {
-        const data = await searchSpecialistsForClone(specialistQuery.trim());
-        setSpecialistOptions(data.items || []);
-      } catch {
-        setSpecialistOptions([]);
-      } finally {
-        setIsSearchingSpecs(false);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [cloneTarget, specialistQuery]);
 
   const getStatusLabel = (status: string) =>
     KNOWN_STATUSES.includes(status as (typeof KNOWN_STATUSES)[number])
@@ -218,12 +105,10 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
     setUpdatingId(id);
     try {
       await updateServiceRequestStatus(id, { status });
-
       setItems((prev) =>
         prev.map((item) => (item._id === id ? { ...item, status } : item)),
       );
-
-      if (selectedOrder && selectedOrder._id === id) {
+      if (selectedOrder?._id === id) {
         setSelectedOrder((prev) => (prev ? { ...prev, status } : prev));
       }
     } catch (err: unknown) {
@@ -237,110 +122,10 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
     }
   };
 
-  const openDetailsModal = (order: ServiceRequestItem) => {
+  const openModal = (order: ServiceRequestItem, edit: boolean) => {
     setSelectedOrder(order);
-    setIsEditing(false);
-    setEditForm({
-      title: order.title || "",
-      description: order.description || "",
-      urgency: order.urgency || "scheduled",
-      scheduledDate: order.scheduledDate
-        ? new Date(order.scheduledDate).toISOString().slice(0, 10)
-        : "",
-      estimatedBudget:
-        order.estimatedBudget !== undefined
-          ? String(order.estimatedBudget)
-          : "",
-      agreedPrice:
-        order.agreedPrice !== undefined ? String(order.agreedPrice) : "",
-      address: order.location?.address || "",
-      city: order.location?.city || "",
-      postalCode: order.location?.postalCode || "",
-      clientName: order.clientContact?.name || "",
-      clientPhone: order.clientContact?.phone || "",
-      preferredMessenger: order.clientContact?.preferredMessenger || "phone",
-    });
+    setOpenInEditMode(edit);
     setIsDetailsOpen(true);
-  };
-
-  const openEditModal = (order: ServiceRequestItem) => {
-    openDetailsModal(order);
-    setIsEditing(true);
-  };
-
-  const handleSaveDetails = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedOrder) return;
-    setIsSavingDetails(true);
-    try {
-      const payload = {
-        title: editForm.title.trim(),
-        description: editForm.description.trim(),
-        urgency: editForm.urgency,
-        scheduledDate: editForm.scheduledDate || null,
-        estimatedBudget: editForm.estimatedBudget
-          ? Number(editForm.estimatedBudget)
-          : undefined,
-        agreedPrice: editForm.agreedPrice
-          ? Number(editForm.agreedPrice)
-          : undefined,
-        location: {
-          address: editForm.address.trim(),
-          city: editForm.city.trim(),
-          postalCode: editForm.postalCode.trim(),
-        },
-        clientContact: {
-          name: editForm.clientName.trim(),
-          phone: editForm.clientPhone.trim(),
-          preferredMessenger: editForm.preferredMessenger,
-        },
-      };
-      const res = await updateServiceRequestDetails(selectedOrder._id, payload);
-      setSelectedOrder({
-        ...selectedOrder,
-        ...res.serviceRequest,
-      });
-      setIsEditing(false);
-      setItems((prev) =>
-        prev.map((item) =>
-          item._id === selectedOrder._id
-            ? { ...item, ...res.serviceRequest }
-            : item,
-        ),
-      );
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        alert(err.response?.data?.message || t("saveError"));
-      } else {
-        alert(t("saveError"));
-      }
-    } finally {
-      setIsSavingDetails(false);
-    }
-  };
-
-  const handleCloneSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!cloneTarget || !newSpecialistId.trim()) return;
-    setIsCloning(true);
-    try {
-      await cloneServiceRequestToSpecialist(cloneTarget._id, {
-        targetSpecialistId: newSpecialistId.trim(),
-        cancelOriginal,
-      });
-      setCloneTarget(null);
-      setNewSpecialistId("");
-      setSpecialistQuery("");
-      await loadOrders();
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        alert(err.response?.data?.message || t("cloneError"));
-      } else {
-        alert(t("cloneError"));
-      }
-    } finally {
-      setIsCloning(false);
-    }
   };
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -366,15 +151,16 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
             </div>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={loadOrders}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer disabled:opacity-50"
           >
             <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
             <span>{t("refresh")}</span>
-          </button>
+          </Button>
         </div>
 
         {/* Filters */}
@@ -382,14 +168,14 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
           <div className="relative flex-1 min-w-[220px] max-w-sm">
             <Search
               size={15}
-              className="absolute left-3.5 top-3 text-slate-400"
+              className="absolute left-3.5 top-2.5 z-10 text-slate-400 pointer-events-none"
             />
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("searchPlaceholder")}
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-600 transition"
+              className="pl-9 bg-slate-50 border-slate-200 focus:bg-white shadow-none"
             />
           </div>
 
@@ -417,7 +203,7 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
           </div>
         )}
 
-        {/* Table: показуємо великий спінер лише при першому завантаженні */}
+        {/* Table */}
         {isLoading && items.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-slate-500 text-sm font-semibold">
             <Loader2 size={20} className="animate-spin mr-2 text-blue-600" />
@@ -505,105 +291,97 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                       )}
 
                       <td className="px-4 py-3.5 align-middle">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border ${
-                            STATUS_BADGE[item.status] ||
-                            "bg-slate-100 text-slate-700 border-slate-200"
-                          }`}
-                        >
-                          {getStatusLabel(item.status)}
-                        </span>
+                        <StatusBadge
+                          status={item.status}
+                          label={getStatusLabel(item.status)}
+                          className="uppercase tracking-wide text-[11px] font-bold"
+                        />
                       </td>
 
                       <td className="px-4 py-3.5 align-middle text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
+                          <Button
                             type="button"
-                            onClick={() => openDetailsModal(item)}
+                            variant="outline"
+                            size="icon"
+                            onClick={() => openModal(item, false)}
                             title={t("actionDetails")}
-                            className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
                           >
                             <Eye size={14} />
-                          </button>
+                          </Button>
 
-                          <button
+                          <Button
                             type="button"
-                            onClick={() => openEditModal(item)}
+                            variant="outline"
+                            size="icon"
+                            onClick={() => openModal(item, true)}
                             title={t("actionEdit")}
-                            className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
                           >
                             <Pencil size={14} />
-                          </button>
+                          </Button>
 
                           {item.status === "searching" && (
-                            <button
+                            <Button
                               type="button"
-                              disabled={isRowUpdating}
+                              variant="primary"
+                              size="sm"
+                              isLoading={isRowUpdating}
                               onClick={() =>
                                 handleStatusChange(item._id, "accepted")
                               }
                               title={t("actionAccept")}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
+                              className="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500 px-2.5"
                             >
-                              {isRowUpdating ? (
-                                <Loader2 size={14} className="animate-spin" />
-                              ) : (
-                                <CheckCircle2 size={14} />
-                              )}
+                              {!isRowUpdating && <CheckCircle2 size={14} />}
                               <span className="hidden xl:inline">
                                 {t("actionAccept")}
                               </span>
-                            </button>
+                            </Button>
                           )}
 
                           {item.status === "accepted" && (
-                            <button
+                            <Button
                               type="button"
-                              disabled={isRowUpdating}
+                              variant="primary"
+                              size="sm"
+                              isLoading={isRowUpdating}
                               onClick={() =>
                                 handleStatusChange(item._id, "completed")
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition cursor-pointer"
+                              className="px-2.5"
                             >
-                              {isRowUpdating && (
-                                <Loader2 size={13} className="animate-spin" />
-                              )}
                               <span>{t("actionComplete")}</span>
-                            </button>
+                            </Button>
                           )}
 
                           {item.status !== "cancelled" &&
                             item.status !== "completed" && (
-                              <button
+                              <Button
                                 type="button"
-                                disabled={isRowUpdating}
+                                variant="outline"
+                                size="icon"
+                                isLoading={isRowUpdating}
                                 onClick={() =>
                                   handleStatusChange(item._id, "cancelled")
                                 }
                                 title={t("actionCancel")}
-                                className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-60 transition cursor-pointer"
+                                className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 focus:ring-red-400"
                               >
-                                {isRowUpdating ? (
-                                  <Loader2 size={14} className="animate-spin" />
-                                ) : (
-                                  <XCircle size={15} />
-                                )}
-                              </button>
+                                {!isRowUpdating && <XCircle size={15} />}
+                              </Button>
                             )}
 
                           {mode === "admin" && (
-                            <button
+                            <Button
                               type="button"
-                              onClick={() => {
-                                setCloneTarget(item);
-                                setNewSpecialistId("");
-                                setSpecialistQuery("");
-                              }}
+                              variant="outline"
+                              size="icon"
+                              onClick={() => setCloneTarget(item)}
                               title={t("actionCloneTitle")}
-                              className="inline-flex items-center justify-center p-1.5 text-xs font-bold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                              className="border-slate-300 hover:bg-slate-100 hover:text-slate-900"
                             >
                               <Copy size={13} />
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </td>
@@ -623,402 +401,54 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
             </span>
 
             <div className="inline-flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 disabled={page === 1 || isLoading}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
               >
                 <ChevronLeft size={15} />
                 {t("prev")}
-              </button>
+              </Button>
 
-              <span className="px-3 py-2 text-xs font-black rounded-xl bg-blue-600 text-white tabular-nums min-w-[36px] text-center shadow-sm shadow-blue-600/20">
+              <span className="px-3 py-1.5 text-xs font-black rounded-xl bg-blue-600 text-white tabular-nums min-w-[36px] text-center shadow-sm shadow-blue-600/20">
                 {page}
               </span>
 
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 disabled={page >= totalPages || isLoading}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
               >
                 {t("next")}
                 <ChevronRight size={15} />
-              </button>
+              </Button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Details & Edit Dialog */}
-      <Dialog
+      <OrderDetailsDialog
+        order={selectedOrder}
         open={isDetailsOpen}
-        onOpenChange={(open) => {
-          setIsDetailsOpen(open);
-          if (!open) setIsEditing(false);
+        initialEditMode={openInEditMode}
+        onOpenChange={setIsDetailsOpen}
+        onUpdated={(updated) => {
+          setSelectedOrder(updated);
+          setItems((prev) =>
+            prev.map((item) => (item._id === updated._id ? updated : item)),
+          );
         }}
-      >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl">
-          <DialogHeader>
-            <div className="flex items-center justify-between pr-6">
-              <DialogTitle className="text-xl font-black text-slate-900">
-                {selectedOrder?.requestCode}
-              </DialogTitle>
-              {!isEditing && (
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-blue-600 cursor-pointer"
-                >
-                  <Pencil size={13} />
-                  {t("actionEdit")}
-                </button>
-              )}
-            </div>
-          </DialogHeader>
+      />
 
-          {selectedOrder && !isEditing && (
-            <div className="space-y-5 text-sm">
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-                <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                  {t("fieldDescription")}
-                </p>
-                <p className="font-bold text-slate-900">
-                  {selectedOrder.title}
-                </p>
-                <p className="text-slate-700 whitespace-pre-wrap">
-                  {selectedOrder.description}
-                </p>
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1">
-                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    {t("colClient")}
-                  </p>
-                  <p className="font-bold text-slate-900">
-                    {selectedOrder.clientContact?.name || "—"}
-                  </p>
-                  <p className="text-slate-600 tabular-nums">
-                    {selectedOrder.clientContact?.phone || "—"}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {selectedOrder.clientContact?.preferredMessenger || "phone"}
-                  </p>
-                </div>
-
-                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-1">
-                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    {t("fieldAddress")}
-                  </p>
-                  <p className="font-bold text-slate-900">
-                    {selectedOrder.location?.address || "—"}
-                  </p>
-                  <p className="text-slate-600">
-                    {[
-                      selectedOrder.location?.postalCode,
-                      selectedOrder.location?.city,
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || "—"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                <div>
-                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    {t("fieldBudget")}
-                  </p>
-                  <p className="font-black text-slate-900 tabular-nums">
-                    {selectedOrder.estimatedBudget
-                      ? `€${selectedOrder.estimatedBudget}`
-                      : "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    {t("fieldAgreedPrice")}
-                  </p>
-                  <p className="font-black text-emerald-700 tabular-nums">
-                    {selectedOrder.agreedPrice
-                      ? `€${selectedOrder.agreedPrice}`
-                      : "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    {t("fieldScheduledDate")}
-                  </p>
-                  <p className="font-bold text-slate-900 tabular-nums">
-                    {selectedOrder.scheduledDate
-                      ? new Date(
-                          selectedOrder.scheduledDate,
-                        ).toLocaleDateString(locale)
-                      : "—"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {selectedOrder && isEditing && (
-            <form onSubmit={handleSaveDetails} className="space-y-4 text-sm">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  {t("fieldTitle")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.title}
-                  onChange={(e) =>
-                    setEditForm((p) => ({ ...p, title: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  {t("fieldDescription")}
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={editForm.description}
-                  onChange={(e) =>
-                    setEditForm((p) => ({ ...p, description: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                />
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("fieldAddress")}
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.address}
-                    onChange={(e) =>
-                      setEditForm((p) => ({ ...p, address: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("fieldCity")}
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.city}
-                    onChange={(e) =>
-                      setEditForm((p) => ({ ...p, city: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("fieldClientName")}
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.clientName}
-                    onChange={(e) =>
-                      setEditForm((p) => ({ ...p, clientName: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("fieldClientPhone")}
-                  </label>
-                  <input
-                    type="tel"
-                    value={editForm.clientPhone}
-                    onChange={(e) =>
-                      setEditForm((p) => ({
-                        ...p,
-                        clientPhone: e.target.value.replace(/[^\d+\s()-]/g, ""),
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("fieldBudget")}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.estimatedBudget}
-                    onChange={(e) =>
-                      setEditForm((p) => ({
-                        ...p,
-                        estimatedBudget: e.target.value,
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("fieldAgreedPrice")}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.agreedPrice}
-                    onChange={(e) =>
-                      setEditForm((p) => ({
-                        ...p,
-                        agreedPrice: e.target.value,
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    {t("fieldScheduledDate")}
-                  </label>
-                  <input
-                    type="date"
-                    value={editForm.scheduledDate}
-                    onChange={(e) =>
-                      setEditForm((p) => ({
-                        ...p,
-                        scheduledDate: e.target.value,
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t("cloneCancelBtn")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingDetails}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
-                >
-                  <Save size={14} />
-                  {isSavingDetails ? t("saving") : t("saveBtn")}
-                </button>
-              </div>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Clone modal (admin only) */}
-      {cloneTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <form
-            onSubmit={handleCloneSubmit}
-            className="w-full max-w-md bg-white rounded-3xl shadow-xl p-6 space-y-4"
-          >
-            <h3 className="text-lg font-black text-slate-900">
-              {t("cloneModalTitle", { code: cloneTarget.requestCode })}
-            </h3>
-            <div className="space-y-2">
-              <label className="block text-xs font-bold uppercase text-slate-600">
-                {t("cloneSpecialistSearchLabel")}
-              </label>
-              <input
-                type="text"
-                value={specialistQuery}
-                onChange={(e) => setSpecialistQuery(e.target.value)}
-                placeholder={t("cloneSpecialistSearchPlaceholder")}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
-              />
-
-              <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
-                {isSearchingSpecs ? (
-                  <div className="p-3 text-xs text-slate-500 flex items-center gap-2">
-                    <Loader2 size={14} className="animate-spin" />
-                    {t("loading")}
-                  </div>
-                ) : specialistOptions.length === 0 ? (
-                  <div className="p-3 text-xs text-slate-500">{t("empty")}</div>
-                ) : (
-                  specialistOptions.map((spec) => {
-                    const displayName =
-                      spec.name?.[locale] ||
-                      spec.name?.uk ||
-                      spec.name?.en ||
-                      spec.email;
-                    const selected = newSpecialistId === spec._id;
-                    return (
-                      <button
-                        key={spec._id}
-                        type="button"
-                        onClick={() => setNewSpecialistId(spec._id)}
-                        className={`w-full text-left px-3 py-2 text-xs transition cursor-pointer ${
-                          selected
-                            ? "bg-blue-50 border-l-4 border-blue-600"
-                            : "hover:bg-slate-50"
-                        }`}
-                      >
-                        <div className="font-bold text-slate-900">
-                          {displayName}
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-mono">
-                          {spec.specialistCode}
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={cancelOriginal}
-                onChange={(e) => setCancelOriginal(e.target.checked)}
-              />
-              {t("cloneCancelOriginal")}
-            </label>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setCloneTarget(null)}
-                className="px-4 py-2 text-sm font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"
-              >
-                {t("cloneCancelBtn")}
-              </button>
-              <button
-                type="submit"
-                disabled={isCloning || !newSpecialistId}
-                className="px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
-              >
-                {isCloning ? t("cloneSubmitting") : t("cloneSubmitBtn")}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <CloneOrderModal
+        target={cloneTarget}
+        onClose={() => setCloneTarget(null)}
+        onCloned={loadOrders}
+      />
     </div>
   );
 }

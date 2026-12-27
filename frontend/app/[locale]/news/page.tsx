@@ -18,7 +18,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const t = await getTranslations({ locale: currentLocale, namespace: "news" });
 
   const res = await getPublicNews(1, 100);
-  const news: INews[] = res?.news || res || [];
+  const news: INews[] = Array.isArray(res) ? res : (res?.news ?? []);
   const count = res?.totalNews || news.length;
 
   const firstNewsImage = news[0]?.imageUrl || "/no-photo-available-icon.jpg";
@@ -66,7 +66,7 @@ export default async function NewsPage(props: Props) {
   const langKey = (locale || "uk") as LanguageKey;
 
   const res = await getPublicNews(1, 10);
-  const initialNews: INews[] = res?.news || res || [];
+  const initialNews: INews[] = Array.isArray(res) ? res : (res?.news ?? []);
   const totalItems = res?.totalNews || initialNews.length;
 
   // JSON-LD для списку новин (ItemList)

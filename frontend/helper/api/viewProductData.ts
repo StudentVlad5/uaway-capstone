@@ -1,38 +1,67 @@
+import axios, { AxiosRequestConfig } from "axios";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
 import { BASE_URL } from "../CONST";
 import api from "./axios";
+import { IProduct, IProductsResponse } from "@/helper/types/product";
+import { INews } from "@/helper/types/news";
+
+interface ApiErrorPayload {
+  message?: string;
+  error?: string;
+}
+
+interface ProductRef {
+  _id?: string;
+}
+
+export type ProductsListResponse = IProductsResponse & {
+  items?: IProduct[];
+  total?: number;
+};
+
+export type PublicNewsResponse = {
+  news?: INews[];
+  totalNews?: number;
+};
 
 /**
  * Builds auth header config if a token is explicitly provided.
  * Falls back to the cookie token via the axios request interceptor.
  */
-const getAuthConfig = (token) =>
+const getAuthConfig = (token?: string | null): AxiosRequestConfig =>
   token ? { headers: { Authorization: `Bearer ${token}` } } : {};
 
 /**
  * Extracts a readable error message from an Axios error response.
  */
-const extractErrorMessage = (error, fallbackMessage) => {
-  const status = error?.response?.status;
-  const serverMessage =
-    error?.response?.data?.message || error?.response?.data?.error;
+const extractErrorMessage = (
+  error: unknown,
+  fallbackMessage: string,
+): string => {
+  if (axios.isAxiosError<ApiErrorPayload>(error)) {
+    const status = error.response?.status;
+    const serverMessage =
+      error.response?.data?.message || error.response?.data?.error;
 
-  if (serverMessage) return serverMessage;
-  return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+    if (serverMessage) return serverMessage;
+    return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+  }
+
+  return fallbackMessage;
 };
 
 /* ===================== PRODUCTS (CLIENT / AXIOS) ===================== */
 
-export const SaveDataProduct = async (
-  token,
-  product,
-  formData,
+export const SaveDataProduct = async <T = IProduct>(
+  token: string | undefined | null,
+  product: ProductRef | null | undefined,
+  formData: FormData,
   successMessage = "Saved successfully",
-  errorMessage,
-) => {
+  errorMessage?: string,
+): Promise<T> => {
   const isUpdate = Boolean(product?._id);
   const url = isUpdate
-    ? `/products/${encodeURIComponent(product._id)}`
+    ? `/products/${encodeURIComponent(String(product!._id))}`
     : "/products";
   const fallbackError =
     errorMessage ||
@@ -42,8 +71,8 @@ export const SaveDataProduct = async (
     // Let axios set multipart/form-data boundary automatically for FormData
     const config = getAuthConfig(token);
     const { data } = isUpdate
-      ? await api.put(url, formData, config)
-      : await api.post(url, formData, config);
+      ? await api.put<T>(url, formData, config)
+      : await api.post<T>(url, formData, config);
 
     if (data) onSuccess(successMessage);
     return data;
@@ -52,8 +81,8 @@ export const SaveDataProduct = async (
   }
 };
 
-export const getProducts = async (
-  token,
+export const getProducts = async <T = ProductsListResponse>(
+  token?: string | null,
   page = 1,
   search = "",
   category = "",
@@ -61,9 +90,9 @@ export const getProducts = async (
   address = "",
   limit = 10,
   errorMessage = "Failed to fetch products.",
-) => {
+): Promise<T> => {
   try {
-    const { data } = await api.get("/products", {
+    const { data } = await api.get<T>("/products", {
       ...getAuthConfig(token),
       params: {
         page: page ?? 1,
@@ -80,19 +109,19 @@ export const getProducts = async (
   }
 };
 
-export const DeleteDataProduct = async (
-  token,
-  id,
+export const DeleteDataProduct = async <T = Record<string, unknown>>(
+  token: string | undefined | null,
+  id: string,
   successMessage = "Deleted successfully",
   errorMessage = "Failed to delete product.",
-) => {
+): Promise<T> => {
   try {
-    const { data } = await api.delete(
+    const { data } = await api.delete<T>(
       `/products/${encodeURIComponent(id)}`,
       getAuthConfig(token),
     );
     if (data) onSuccess(successMessage);
-    return data ?? {};
+    return (data ?? {}) as T;
   } catch (error) {
     throw new Error(extractErrorMessage(error, errorMessage));
   }
@@ -101,29 +130,36 @@ export const DeleteDataProduct = async (
 /* ===================== PUBLIC NEWS ===================== */
 
 // Kept on native fetch to preserve Next.js ISR caching (next.revalidate)
-export async function getPublicNews(page = 1, limit = 10) {
+export async function getPublicNews<T = PublicNewsResponse>(
+  page = 1,
+  limit = 10,
+): Promise<T> {
   try {
     const res = await fetch(`${BASE_URL}/news?page=${page}&limit=${limit}`, {
-      next: { revalidate: 3600 },
+      next: { revalidate: 86400 },
     });
 
     if (!res.ok) {
       throw new Error("Failed to fetch news");
     }
 
-    return await res.json();
+    return (await res.json()) as T;
   } catch (error) {
     console.error("Error in getPublicNews:", error);
-    return [];
+    return { news: [], totalNews: 0 } as T;
   }
 }
 
-export async function getPublicNewsBySlug(slug) {
+export async function getPublicNewsBySlug<T = INews>(
+  slug: string,
+): Promise<T | null> {
   try {
-    const { data } = await api.get(`/news/${encodeURIComponent(slug)}`);
+    const { data } = await api.get<T>(`/news/${encodeURIComponent(slug)}`);
     return data;
   } catch (error) {
-    if (error?.response?.status === 404) return null;
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
+      return null;
+    }
     console.error("Failed to fetch news by slug:", error);
     return null;
   }

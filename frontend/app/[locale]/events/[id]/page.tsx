@@ -25,7 +25,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   if (!res || !res?.data?.parentEvent?.title) {
     notFound();
   }
-  const event = res?.data || res || null;
+  const event = res?.data;
+  if (!event || !event.parentEvent?.title) {
+    notFound();
+  }
   const lang = locale as keyof typeof event.parentEvent.title;
   const title = event.parentEvent.title[lang] || event.parentEvent.title.en;
   const description =
@@ -79,7 +82,7 @@ export default async function SingleEventPage(props: Props) {
   }
 
   // Обробляємо випадок, якщо даних немає
-  const event = res?.data || res || null;
+  const event = res?.data;
 
   if (!event || !event.parentEvent) {
     notFound();

@@ -16,7 +16,7 @@ import activeEventsRouter from "./routes/activeEvents.routes.js";
 import newsCategoriesRouter from "./routes/newsCategories.routes.js";
 import serviceCategoriesRouter from "./routes/serviceCategories.routes.js";
 import productCategoriesRouter from "./routes/productCategories.routes.js";
-import ordersRouter from "./routes/orders.routers.js";
+import ordersRouter from "./routes/orders.routes.js";
 import testimonialsRouter from "./routes/testimonial.routes.js";
 import roleRequestRouter from "./routes/roleRequest.routes.js";
 import usersRouter from "./routes/users.routes.js";

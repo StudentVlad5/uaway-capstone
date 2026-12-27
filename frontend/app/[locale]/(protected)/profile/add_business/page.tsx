@@ -7,7 +7,7 @@ import { Briefcase, ShieldCheck, CheckCircle2, ArrowLeft } from "lucide-react";
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 import { createRoleRequests } from "@/helper/api/viewRolesData";
 import { useRouter } from "@/navigation";
-import { checkToken } from "@/helper/api/checkTocken";
+import { checkToken } from "@/helper/api/checkToken";
 import { Button } from "@/components/UI/Button/Button";
 
 interface RoleRequestFormProps {

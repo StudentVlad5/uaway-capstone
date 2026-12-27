@@ -1,15 +1,6 @@
-import cloudinary from "cloudinary";
 import { CloudinaryStorage } from "multer-storage-cloudinary";
 import multer from "multer";
-import dotenv from "dotenv";
-
-dotenv.config();
-
-cloudinary.v2.config({
-  cloud_name: process.env.CLOUDINARY_NAME,
-  api_key: process.env.CLOUDINARY_KEY,
-  api_secret: process.env.CLOUDINARY_SECRET,
-});
+import cloudinary from "../config/cloudinary.js";
 
 const ALLOWED_IMAGE_MIME = new Set([
   "image/jpeg",
@@ -39,7 +30,7 @@ const multiImageLimits = {
 
 export const uploadAvatar = multer({
   storage: new CloudinaryStorage({
-    cloudinary: cloudinary.v2,
+    cloudinary,
     params: {
       folder: "users/avatars",
       resource_type: "image",
@@ -57,7 +48,7 @@ export const uploadAvatar = multer({
 
 export const uploadPortfolio = multer({
   storage: new CloudinaryStorage({
-    cloudinary: cloudinary.v2,
+    cloudinary,
     params: {
       folder: "specialists/portfolio",
       resource_type: "image",
@@ -74,7 +65,7 @@ export const uploadPortfolio = multer({
 
 export const uploadGoods = multer({
   storage: new CloudinaryStorage({
-    cloudinary: cloudinary.v2,
+    cloudinary,
     params: {
       folder: "specialists/goods",
       resource_type: "image",
@@ -91,7 +82,7 @@ export const uploadGoods = multer({
 
 export const uploadNews = multer({
   storage: new CloudinaryStorage({
-    cloudinary: cloudinary.v2,
+    cloudinary,
     params: {
       folder: "news",
       resource_type: "image",
@@ -107,7 +98,7 @@ export const uploadNews = multer({
 });
 
 const storage = new CloudinaryStorage({
-  cloudinary: cloudinary.v2,
+  cloudinary,
   params: (req, file) => {
     if (file.fieldname === "imageUrl") {
       return {
@@ -149,7 +140,7 @@ export const uploadSpecialistImages = multer({
 
 export const uploadEvents = multer({
   storage: new CloudinaryStorage({
-    cloudinary: cloudinary.v2,
+    cloudinary,
     params: {
       folder: "events/",
       resource_type: "image",
@@ -178,7 +169,7 @@ export const deleteFromCloudinary = async (url) => {
     const publicId = pathAfterUpload.replace(/\.[^/.]+$/, "");
 
     if (!publicId) return;
-    await cloudinary.v2.uploader.destroy(publicId);
+    await cloudinary.uploader.destroy(publicId);
   } catch (err) {
     console.error("Cloudinary delete error:", err.message);
   }

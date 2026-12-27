@@ -1,40 +1,50 @@
 import React, { useState } from "react";
+import { cn } from "@/lib/utils";
 
-type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
-  id: string;
+export type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  label?: string;
+  id?: string;
+  error?: string;
+  containerClassName?: string;
 };
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, id, type, ...props }, ref) => {
+  (
+    { label, id, type, error, className, containerClassName, ...props },
+    ref,
+  ) => {
     const [showPassword, setShowPassword] = useState(false);
 
     const inputType =
       type === "password" ? (showPassword ? "text" : "password") : type;
 
-    const togglePasswordVisibility = () => {
-      setShowPassword((prevShow) => !prevShow);
-    };
-
     return (
-      <div>
-        <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-          {label}
-        </label>
-        <div className="mt-1 relative">
+      <div className={containerClassName}>
+        {label && (
+          <label
+            htmlFor={id}
+            className="block text-xs font-bold text-slate-600 mb-1"
+          >
+            {label}
+          </label>
+        )}
+        <div className="relative">
           <input
             id={id}
             ref={ref}
             type={inputType}
             {...props}
-            className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400
-                       focus:outline-none focus:ring-blue-500 focus:border-blue-500 
-                       sm:text-sm"
+            className={cn(
+              "block w-full px-3 py-2 border border-slate-300 rounded-xl shadow-sm placeholder:text-slate-400",
+              "text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition",
+              error && "border-red-400 focus:border-red-500 focus:ring-red-200",
+              className,
+            )}
           />
           {type === "password" && (
             <button
               type="button"
-              onClick={togglePasswordVisibility}
+              onClick={() => setShowPassword((prev) => !prev)}
               className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700 focus:outline-none"
               aria-label={showPassword ? "Приховати пароль" : "Показати пароль"}
             >
@@ -77,9 +87,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             </button>
           )}
         </div>
+        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
       </div>
     );
-  }
+  },
 );
 
 Input.displayName = "Input";

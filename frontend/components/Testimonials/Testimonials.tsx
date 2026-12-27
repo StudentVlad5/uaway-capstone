@@ -7,7 +7,7 @@ import { MessageSquareQuote } from "lucide-react";
 import { ITestimonial } from "@/helper/types/testimonial";
 import { getPubliTestimonials } from "@/helper/api/getPublicData";
 import { TestimonialCard } from "./TestimonialCard";
-import { TestimonialsSceleton } from "./TestimonialSceleton";
+import { TestimonialsSceleton } from "./TestimonialSkeleton";
 import { container } from "@/helper/CONST";
 
 export const TestimonialsSection: React.FC = () => {

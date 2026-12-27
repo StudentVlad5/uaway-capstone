@@ -12,7 +12,7 @@ import {
   updateUserProfile,
   uploadUserAvatar,
 } from "@/helper/api/viewProfileData";
-import { checkTokenWithStay } from "@/helper/api/checkTocken";
+import { checkTokenWithStay } from "@/helper/api/checkToken";
 import { onFetchError, onSuccess } from "@/lib/Messages/NotifyMessages";
 import { ActiveTab, UserProfile } from "@/helper/types/userData";
 

@@ -19,6 +19,9 @@ import {
   History,
   Briefcase,
 } from "lucide-react";
+import { Button } from "@/components/UI/Button/Button";
+import { Textarea } from "@/components/UI/Textarea/textarea";
+import StatusBadge from "@/components/UI/StatusBadge/StatusBadge";
 import {
   getMyServiceRequests,
   respondFromCabinet,
@@ -102,6 +105,26 @@ interface SpecialistProfileSummary {
   name: Record<string, string>;
   availability?: { status: "available" | "busy" | "vacation" | "offline" };
 }
+
+const CLIENT_STATUS_LABELS: Record<ClientOrderItem["status"], string> = {
+  searching: "Очікує підтвердження",
+  accepted: "Прийнято виконавцем",
+  in_progress: "Прийнято виконавцем",
+  completed: "Виконано",
+  no_masters: "Вільних майстрів не знайдено",
+  cancelled: "Скасовано",
+};
+
+const SPECIALIST_OUTCOME_LABELS: Record<
+  SpecialistOrderItem["myOutcome"],
+  string
+> = {
+  pending: "Очікує вашої відповіді",
+  accepted: "Ви прийняли",
+  completed: "Завершено",
+  declined: "Ви відхилили",
+  expired: "Час відповіді вийшов",
+};
 
 export default function MyServiceRequestsPanel() {
   const locale = useLocale();
@@ -261,32 +284,34 @@ export default function MyServiceRequestsPanel() {
       {/* Top Role Switcher Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex gap-2">
-          <button
+          <Button
             type="button"
+            variant={activeTab === "client" ? "primary" : "secondary"}
             onClick={() => setActiveTab("client")}
-            className={`px-5 py-2.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition cursor-pointer ${
+            className={`px-5 py-2.5 rounded-2xl font-bold ${
               activeTab === "client"
-                ? "bg-ua-blue text-white shadow-md"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-ua-blue hover:bg-ua-blue/90 shadow-md"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 shadow-none"
             }`}
           >
             <UserCheck size={18} />
             <span>Мої замовлення ({asClient.length})</span>
-          </button>
+          </Button>
 
           {specialistProfiles.length > 0 && (
-            <button
+            <Button
               type="button"
+              variant={activeTab === "specialist" ? "danger" : "secondary"}
               onClick={() => setActiveTab("specialist")}
-              className={`px-5 py-2.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition cursor-pointer ${
+              className={`px-5 py-2.5 rounded-2xl font-bold ${
                 activeTab === "specialist"
-                  ? "bg-nl-red text-white shadow-md"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  ? "bg-nl-red hover:bg-nl-red/90 shadow-md"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 shadow-none"
               }`}
             >
               <Briefcase size={18} />
               <span>Заявки виконавця ({asSpecialist.length})</span>
-            </button>
+            </Button>
           )}
         </div>
 
@@ -298,17 +323,23 @@ export default function MyServiceRequestsPanel() {
               const current =
                 specialistProfiles[0].availability?.status || "available";
               return (
-                <button
+                <Button
                   key={st}
                   type="button"
+                  size="sm"
+                  variant={current === st ? "primary" : "ghost"}
+                  isLoading={
+                    actionLoadingId === specialistProfiles[0]._id &&
+                    current === st
+                  }
                   onClick={() =>
                     handleAvailabilityChange(specialistProfiles[0]._id, st)
                   }
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  className={`font-bold ${
                     current === st
                       ? st === "available"
-                        ? "bg-emerald-600 text-white"
-                        : "bg-amber-500 text-white"
+                        ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                        : "bg-amber-500 hover:bg-amber-600 text-white"
                       : "text-slate-600 hover:bg-slate-200"
                   }`}
                 >
@@ -317,7 +348,7 @@ export default function MyServiceRequestsPanel() {
                     : st === "busy"
                       ? "Зайнятий"
                       : "Відпустка"}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -370,28 +401,11 @@ export default function MyServiceRequestsPanel() {
                       </h3>
                     </div>
 
-                    {/* Status Badge */}
-                    <span
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-black uppercase ${
-                        order.status === "accepted" ||
-                        order.status === "in_progress"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : order.status === "completed"
-                            ? "bg-blue-100 text-blue-800"
-                            : order.status === "searching"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-200 text-slate-700"
-                      }`}
-                    >
-                      {order.status === "searching" && "Очікує підтвердження"}
-                      {(order.status === "accepted" ||
-                        order.status === "in_progress") &&
-                        "Прийнято виконавцем"}
-                      {order.status === "completed" && "Виконано"}
-                      {order.status === "no_masters" &&
-                        "Вільних майстрів не знайдено"}
-                      {order.status === "cancelled" && "Скасовано"}
-                    </span>
+                    <StatusBadge
+                      status={order.status}
+                      label={CLIENT_STATUS_LABELS[order.status]}
+                      className="px-3.5 py-1.5 text-xs font-black uppercase"
+                    />
                   </div>
 
                   <p className="text-sm text-slate-600">{order.description}</p>
@@ -442,14 +456,15 @@ export default function MyServiceRequestsPanel() {
 
                         {order.status !== "completed" && (
                           <div className="pt-2">
-                            <button
+                            <Button
                               type="button"
-                              disabled={actionLoadingId === order._id}
+                              size="sm"
+                              isLoading={actionLoadingId === order._id}
                               onClick={() => handleCompleteOrder(order._id)}
-                              className="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800 transition cursor-pointer"
+                              className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
                             >
                               Підтвердити виконання робіт
-                            </button>
+                            </Button>
                           </div>
                         )}
                       </div>
@@ -510,7 +525,7 @@ export default function MyServiceRequestsPanel() {
                           </button>
                         ))}
                       </div>
-                      <textarea
+                      <Textarea
                         rows={2}
                         placeholder="Короткий відгук про якість та пунктуальність..."
                         value={reviewDraft.comment}
@@ -523,16 +538,17 @@ export default function MyServiceRequestsPanel() {
                             },
                           }))
                         }
-                        className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm"
+                        className="border-amber-300 bg-white focus:border-amber-500 focus:ring-amber-200"
                       />
-                      <button
+                      <Button
                         type="button"
-                        disabled={actionLoadingId === order._id}
+                        size="sm"
+                        isLoading={actionLoadingId === order._id}
                         onClick={() => handleReviewSubmit(order._id)}
-                        className="px-4 py-2 bg-amber-600 text-white rounded-xl text-xs font-bold hover:bg-amber-700 transition cursor-pointer"
+                        className="bg-amber-600 hover:bg-amber-700 text-white font-bold"
                       >
                         Надіслати відгук
-                      </button>
+                      </Button>
                     </div>
                   )}
 
@@ -587,22 +603,24 @@ export default function MyServiceRequestsPanel() {
                 })`,
               },
             ].map((f) => (
-              <button
+              <Button
                 key={f.id}
                 type="button"
+                size="sm"
+                variant={specFilter === f.id ? "primary" : "secondary"}
                 onClick={() =>
                   setSpecFilter(
                     f.id as "all" | "pending" | "accepted" | "declined",
                   )
                 }
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                className={`font-bold ${
                   specFilter === f.id
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-slate-900 hover:bg-slate-800 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 shadow-none"
                 }`}
               >
                 {f.label}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -615,6 +633,7 @@ export default function MyServiceRequestsPanel() {
               const isAccepted =
                 job.myOutcome === "accepted" || job.myOutcome === "completed";
               const isPending = job.myOutcome === "pending";
+              const isJobLoading = actionLoadingId === job._id;
 
               return (
                 <div
@@ -638,21 +657,11 @@ export default function MyServiceRequestsPanel() {
                       </h3>
                     </div>
 
-                    <span
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-black uppercase ${
-                        isAccepted
-                          ? "bg-emerald-100 text-emerald-800"
-                          : isPending
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-200 text-slate-700"
-                      }`}
-                    >
-                      {job.myOutcome === "pending" && "Очікує вашої відповіді"}
-                      {job.myOutcome === "accepted" && "Ви прийняли"}
-                      {job.myOutcome === "completed" && "Завершено"}
-                      {job.myOutcome === "declined" && "Ви відхилили"}
-                      {job.myOutcome === "expired" && "Час відповіді вийшов"}
-                    </span>
+                    <StatusBadge
+                      status={job.myOutcome}
+                      label={SPECIALIST_OUTCOME_LABELS[job.myOutcome]}
+                      className="px-3.5 py-1.5 text-xs font-black uppercase"
+                    />
                   </div>
 
                   <p className="text-sm text-slate-600">{job.description}</p>
@@ -693,14 +702,15 @@ export default function MyServiceRequestsPanel() {
 
                       {job.myOutcome === "accepted" && (
                         <div className="pt-2">
-                          <button
+                          <Button
                             type="button"
-                            disabled={actionLoadingId === job._id}
+                            size="sm"
+                            isLoading={isJobLoading}
                             onClick={() => handleCompleteOrder(job._id)}
-                            className="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800 transition cursor-pointer"
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
                           >
                             Позначити як виконане
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -712,38 +722,43 @@ export default function MyServiceRequestsPanel() {
                         заявки.
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        <button
+                        <Button
                           type="button"
-                          disabled={actionLoadingId === job._id}
+                          size="sm"
+                          isLoading={isJobLoading}
                           onClick={() =>
                             handleSpecialistRespond(job._id, "accept")
                           }
-                          className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase hover:bg-emerald-700 transition inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase"
                         >
-                          <CheckCircle2 size={16} />
+                          {!isJobLoading && <CheckCircle2 size={16} />}
                           Прийняти замовлення
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
-                          disabled={actionLoadingId === job._id}
+                          variant="danger"
+                          size="sm"
+                          isLoading={isJobLoading}
                           onClick={() =>
                             handleSpecialistRespond(job._id, "decline", false)
                           }
-                          className="px-4 py-2.5 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 transition inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-2.5 font-bold"
                         >
-                          <XCircle size={16} />
+                          {!isJobLoading && <XCircle size={16} />}
                           Відхилити
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
-                          disabled={actionLoadingId === job._id}
+                          variant="secondary"
+                          size="sm"
+                          isLoading={isJobLoading}
                           onClick={() =>
                             handleSpecialistRespond(job._id, "decline", true)
                           }
-                          className="px-4 py-2.5 bg-slate-700 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                          className="px-4 py-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold"
                         >
                           На об&apos;єкті (відхилити та статус «Зайнятий»)
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ) : (

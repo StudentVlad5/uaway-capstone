@@ -14,7 +14,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const locale = params.locale || "uk";
   const t = await getTranslations({ locale, namespace: "events" });
   const res = await getPublicActiveEvents(1, 100, "active");
-  const events: IActiveEvent[] = res?.data || res || [];
+  const events = Array.isArray(res) ? res : res?.data || [];
   const count = events.length;
 
   const firstEventImage =
@@ -66,7 +66,7 @@ export default async function EventsPage(props: Props) {
   const { locale } = await props.params;
   const res = await getPublicActiveEvents(1, 10000, "active");
   const t = await getTranslations({ locale, namespace: "nav" });
-  const events: IActiveEvent[] = res?.data || res || [];
+  const events = Array.isArray(res) ? res : res?.data || [];
   const langKey = (locale === "uk" ? "uk" : locale) as
     | "uk"
     | "en"

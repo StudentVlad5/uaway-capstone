@@ -184,8 +184,8 @@ export const ActiveEventForm = ({
     setIsLoading(true);
     try {
       await saveActiveEvent(
-        token,
-        activeEvent?._id,
+        token ?? "",
+        activeEvent?._id ?? "",
         { ...form, languages },
         t("saved_success"),
       );

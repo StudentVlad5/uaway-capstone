@@ -122,7 +122,9 @@ const ActiveEvents = ({
     const fetchCategories = async () => {
       try {
         const accessToken = Cookies.get("accessToken") || "";
-        const data = await getCategories(accessToken);
+        const data = await getCategories<ICategory[] | { data?: ICategory[] }>(
+          accessToken,
+        );
         setCategoriesList(Array.isArray(data) ? data : data?.data || []);
       } catch (error) {
         console.error("Failed to fetch categories:", error);

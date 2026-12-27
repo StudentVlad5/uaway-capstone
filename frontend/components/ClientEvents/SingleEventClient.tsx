@@ -71,8 +71,13 @@ const SingleEventClient = ({
   const refreshEventData = async () => {
     try {
       const updatedEvent = await getPublicActiveEventsById(id);
-      if (updatedEvent) {
-        setEvent(updatedEvent?.data || updatedEvent || null);
+      const nextEvent =
+        updatedEvent && "data" in updatedEvent && updatedEvent.data
+          ? updatedEvent.data
+          : undefined;
+
+      if (nextEvent) {
+        setEvent(nextEvent);
       }
     } catch (error) {
       console.error("Failed to refresh event data:", error);

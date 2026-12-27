@@ -1,6 +1,9 @@
 import { Metadata } from "next";
 import { getPublicProductsById } from "@/helper/api/getPublicData";
-import SingleProductClient from "@/components/ClientsProducts/SingleProductClient";
+import {
+  SingleProductClient,
+  IProductFull,
+} from "@/components/ClientsProducts/SingleProductClient";
 import { notFound } from "next/navigation";
 import { SEO_URL } from "@/helper/CONST";
 import { getTranslations } from "next-intl/server";
@@ -16,7 +19,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   let product = null;
 
   try {
-    product = await getPublicProductsById(id);
+    product = await getPublicProductsById<IProductFull>(id);
   } catch (error) {
     console.error("SEO metadata fetch error:", error);
     return { title: "Product | Ukrainians in NL" };
@@ -55,7 +58,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function SingleProductPage(props: Props) {
   const { id, locale } = await props.params;
-  const product = await getPublicProductsById(id);
+  const product = await getPublicProductsById<IProductFull>(id);
   const t = await getTranslations({ locale, namespace: "nav" });
 
   if (!product) notFound();

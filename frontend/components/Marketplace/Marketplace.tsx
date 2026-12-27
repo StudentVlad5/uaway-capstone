@@ -30,26 +30,32 @@ export const MarketplaceSection: React.FC = () => {
         setIsLoading(true);
 
         const [resProducts, resServices] = await Promise.all([
-          getPublicProductssWithLimits(10),
+          getPublicProductssWithLimits({ limit: 10 }),
           getPublicServicesWithLimits(10),
         ]);
 
         if (Array.isArray(resProducts?.data)) {
-          const mappedProducts: IMarketItem[] = resProducts.data.map(
-            (p: ProductApi) => ({
-              id: p._id,
-              type: "product",
-              title: p.title[locale] ?? p.title.en,
-              imageUrl: p.images[0],
-              price: p.price,
-              location: p.location?.address || "—",
-            }),
-          );
+          const mappedProducts: IMarketItem[] = resProducts.data.map((p) => ({
+            id: p._id,
+            type: "product",
+            title: p.title[locale] ?? p.title.en,
+            subtitle: t("products"),
+            imageUrl: p.images[0],
+            price: Number(p.price),
+            location:
+              typeof p.location === "string"
+                ? p.location
+                : p.location?.address || "—",
+          }));
           setProducts(mappedProducts);
         }
 
-        if (Array.isArray(resServices?.data)) {
-          const mappedServices: IMarketItem[] = resServices.data.map(
+        const servicesList = Array.isArray(resServices)
+          ? resServices
+          : resServices?.data;
+
+        if (Array.isArray(servicesList)) {
+          const mappedServices: IMarketItem[] = servicesList.map(
             (s: ServiceApi) => ({
               id: s.id,
               type: "service",

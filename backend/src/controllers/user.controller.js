@@ -1,5 +1,9 @@
 import { deleteFromCloudinary } from "../middlewares/uploadMiddleware.middleware.js";
 import User from "../models/user.model.js";
+import {
+  parsePagination,
+  buildSafeSearchRegex,
+} from "../helper/queryHelpers.js";
 
 const FORBIDDEN_OBJECT_KEYS = new Set([
   "__proto__",
@@ -139,23 +143,23 @@ export async function uplAvatar(req, res) {
 
 export const getAllUsers = async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
-    const search =
-      typeof req.query.search === "string"
-        ? req.query.search.trim().slice(0, 80)
-        : "";
-    const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const { page, limit, skip } = parsePagination(req.query, 10, 100);
+    const { regex: searchRegex, error } = buildSafeSearchRegex(
+      req.query.search,
+    );
+    if (error) {
+      return res.status(400).json({ code: "INVALID_SEARCH", message: error });
+    }
     const role = typeof req.query.role === "string" ? req.query.role : "";
 
     const query = {
       $and: [
-        search
+        searchRegex
           ? {
               $or: [
-                { firstName: new RegExp(safeSearch, "i") },
-                { lastName: new RegExp(safeSearch, "i") },
-                { email: new RegExp(safeSearch) },
+                { firstName: searchRegex },
+                { lastName: searchRegex },
+                { email: searchRegex },
               ],
             }
           : {},
@@ -166,7 +170,7 @@ export const getAllUsers = async (req, res) => {
     const users = await User.find(query)
       .select("-password")
       .limit(limit)
-      .skip((page - 1) * limit)
+      .skip(skip)
       .exec();
 
     const count = await User.countDocuments(query);

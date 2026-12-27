@@ -16,7 +16,7 @@ import {
 } from "@/helper/types/dataTable";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
-import { checkToken } from "@/helper/api/checkTocken";
+import { checkToken } from "@/helper/api/checkToken";
 import { useRouter } from "@/navigation";
 import { refreshUserProfile } from "@/helper/api/viewProfileData";
 import Cookies from "js-cookie";
@@ -68,17 +68,26 @@ export default function ProductsDashboardPage() {
     try {
       setIsLoading(true);
       const [productsData, catsData] = await Promise.all([
-        getProducts(token, 1, "", "", "", "", 1000),
+        getProducts<{ items?: IProduct[]; total?: number } | IProduct[]>(
+          token,
+          1,
+          "",
+          "",
+          "",
+          "",
+          1000,
+        ),
         getProductCategories(token),
       ]);
 
       if (catsData) setCategoriesList(catsData);
-      if (productsData?.items) {
-        setProducts(productsData.items);
-        setTotalItems(productsData.total ?? productsData.items.length);
-      } else if (Array.isArray(productsData)) {
+      if (catsData) setCategoriesList(catsData);
+      if (Array.isArray(productsData)) {
         setProducts(productsData);
         setTotalItems(productsData.length);
+      } else if (productsData?.items) {
+        setProducts(productsData.items);
+        setTotalItems(productsData.total ?? productsData.items.length);
       }
     } catch (err) {
       console.error("Failed to fetch products data:", err);

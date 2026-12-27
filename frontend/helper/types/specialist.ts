@@ -44,4 +44,6 @@ export interface ISpecialist {
   };
   category: string;
   secondaryCategories?: string[];
+  bayesianScore?: number;
+  reviewsCount?: number;
 }

@@ -1,12 +1,27 @@
+import axios, { AxiosRequestConfig } from "axios";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
 import api from "./axios";
+import { ICategory } from "@/helper/types/category";
+
+interface ApiErrorPayload {
+  message?: string;
+  error?: string;
+}
+
+export interface CategoryPayload extends Record<string, unknown> {
+  _id?: string;
+  id?: string;
+}
 
 /**
  * Builds auth header config if a token is explicitly provided.
  * Falls back to the cookie token via the axios request interceptor.
  */
-const getAuthConfig = (token, extraHeaders = {}) => {
-  const headers = { ...extraHeaders };
+const getAuthConfig = (
+  token?: string | null,
+  extraHeaders: Record<string, string> = {},
+): AxiosRequestConfig => {
+  const headers: Record<string, string> = { ...extraHeaders };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -16,22 +31,29 @@ const getAuthConfig = (token, extraHeaders = {}) => {
 /**
  * Extracts a readable error message from an Axios error response.
  */
-const extractErrorMessage = (error, fallbackMessage) => {
-  const status = error?.response?.status;
-  const serverMessage =
-    error?.response?.data?.message || error?.response?.data?.error;
+const extractErrorMessage = (
+  error: unknown,
+  fallbackMessage: string,
+): string => {
+  if (axios.isAxiosError<ApiErrorPayload>(error)) {
+    const status = error.response?.status;
+    const serverMessage =
+      error.response?.data?.message || error.response?.data?.error;
 
-  if (serverMessage) return serverMessage;
-  return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+    if (serverMessage) return serverMessage;
+    return status ? `${fallbackMessage} (HTTP ${status})` : fallbackMessage;
+  }
+
+  return fallbackMessage;
 };
 
 /* ===================== GET ALL ===================== */
-export async function getCategories(
-  token,
+export async function getCategories<T = ICategory[]>(
+  token?: string | null,
   errorMessage = "Failed to fetch categories",
-) {
+): Promise<T> {
   try {
-    const { data } = await api.get(
+    const { data } = await api.get<T>(
       "/categories",
       getAuthConfig(token, { "Cache-Control": "no-store" }),
     );
@@ -42,16 +64,16 @@ export async function getCategories(
 }
 
 /* ===================== CREATE / UPDATE ===================== */
-export async function saveCategory(
-  token,
-  payload,
+export async function saveCategory<T = ICategory>(
+  token: string | undefined | null,
+  payload: CategoryPayload,
   successMessage = "Saved successfully",
-  errorMessage,
-) {
+  errorMessage?: string,
+): Promise<T> {
   const categoryId = payload?._id || payload?.id;
   const isUpdate = Boolean(categoryId);
   const url = isUpdate
-    ? `/categories/${encodeURIComponent(categoryId)}`
+    ? `/categories/${encodeURIComponent(String(categoryId))}`
     : "/categories";
   const fallbackError =
     errorMessage ||
@@ -60,8 +82,8 @@ export async function saveCategory(
   try {
     const config = getAuthConfig(token);
     const { data } = isUpdate
-      ? await api.put(url, payload, config)
-      : await api.post(url, payload, config);
+      ? await api.put<T>(url, payload, config)
+      : await api.post<T>(url, payload, config);
 
     if (data) {
       onSuccess(successMessage);
@@ -73,19 +95,19 @@ export async function saveCategory(
 }
 
 /* ===================== DELETE ===================== */
-export async function deleteCategory(
-  token,
-  id,
+export async function deleteCategory<T = Record<string, unknown>>(
+  token: string | undefined | null,
+  id: string,
   successMessage = "Deleted successfully",
   errorMessage = "Failed to delete category",
-) {
+): Promise<T> {
   try {
-    const { data } = await api.delete(
+    const { data } = await api.delete<T>(
       `/categories/${encodeURIComponent(id)}`,
       getAuthConfig(token),
     );
     onSuccess(successMessage);
-    return data ?? {};
+    return (data ?? {}) as T;
   } catch (error) {
     throw new Error(extractErrorMessage(error, errorMessage));
   }

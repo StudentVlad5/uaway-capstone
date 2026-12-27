@@ -26,9 +26,10 @@ import {
   IconProducts,
 } from "@/helper/images/icon";
 import { refreshUserProfile } from "@/helper/api/viewProfileData";
-import { checkToken } from "@/helper/api/checkTocken";
+import { checkToken } from "@/helper/api/checkToken";
 import api from "@/helper/api/axios";
 import { useState, useEffect, useMemo, ReactNode } from "react";
+import StatusBadge from "@/components/UI/StatusBadge/StatusBadge";
 import defaultPhoto from "@/public/images/no-photo-available-icon.jpg";
 
 interface NavItem {
@@ -252,18 +253,6 @@ export const Sidebar = () => {
             label: t("role_requests"),
             icon: <IconShieldCheck />,
           },
-          // {
-          //   href: "/admin/orders",
-          //   matchPath: "/admin/orders",
-          //   label: t("admin_all_orders"),
-          //   icon: <IconOrders />,
-          // },
-          // {
-          //   href: "/admin/tickets",
-          //   matchPath: "/admin/tickets",
-          //   label: t("admin_all_tickets"),
-          //   icon: <IconOrders />,
-          // },
         ],
       });
     }
@@ -322,9 +311,11 @@ export const Sidebar = () => {
             <h3 className="font-bold text-sm text-slate-900 truncate">
               {formData?.fullName || t("welcome")}
             </h3>
-            <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
-              {formData?.role}
-            </span>
+            <StatusBadge
+              status="new"
+              label={formData?.role}
+              className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5"
+            />
           </div>
         </div>
 
@@ -372,9 +363,11 @@ export const Sidebar = () => {
             <h3 className="font-black text-slate-900 leading-tight truncate">
               {formData?.fullName || t("welcome")}
             </h3>
-            <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] uppercase tracking-widest font-extrabold">
-              {formData?.role}
-            </span>
+            <StatusBadge
+              status="new"
+              label={formData?.role}
+              className="mt-1.5 px-2.5 py-0.5 text-[10px] uppercase tracking-widest font-extrabold"
+            />
           </div>
         )}
       </div>
