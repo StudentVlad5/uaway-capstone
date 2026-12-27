@@ -2,43 +2,55 @@ import { sendServiceRequestStatusEmail } from "../helper/email_notifications.js"
 import ServiceRequest from "../models/serviceRequest.model.js";
 import Specialist from "../models/specialist.model.js";
 import crypto from "crypto";
+import {
+  SERVICE_REQUEST_STATUSES,
+  canTransitionServiceRequest,
+  parsePagination,
+  buildSafeSearchRegex,
+} from "../helper/serviceRequestState.js";
 
 /**
  * GET /api/service-requests/incoming
- * Для seller: all his oreders
+ * Для seller: all his orders
  */
 export const getIncomingServiceRequests = async (req, res, next) => {
   try {
-    const { status, search, page = 1, limit = 20 } = req.query;
+    const { status, search } = req.query;
+    const { page, limit, skip } = parsePagination(req.query);
+    const { regex: rx, error: searchErr } = buildSafeSearchRegex(search);
+    if (searchErr) return res.status(400).json({ message: searchErr });
+
     const specialistIds = req.specialistIds || [];
 
-    const filter = {
-      $or: [
-        { assignedSpecialist: { $in: specialistIds } },
-        { currentOfferSpecialist: { $in: specialistIds } },
-        { "dispatchHistory.specialist": { $in: specialistIds } },
-      ],
-    };
+    const andConditions = [
+      {
+        $or: [
+          { assignedSpecialist: { $in: specialistIds } },
+          { currentOfferSpecialist: { $in: specialistIds } },
+          { "dispatchHistory.specialist": { $in: specialistIds } },
+        ],
+      },
+    ];
 
     if (status && status !== "all") {
-      filter.status = status;
+      if (!SERVICE_REQUEST_STATUSES.includes(status)) {
+        return res.status(400).json({ message: "Invalid status filter" });
+      }
+      andConditions.push({ status });
     }
 
-    if (search) {
-      const rx = new RegExp(search.trim(), "i");
-      filter.$and = [
-        {
-          $or: [
-            { requestCode: rx },
-            { title: rx },
-            { "location.city": rx },
-            { "clientContact.name": rx },
-          ],
-        },
-      ];
+    if (rx) {
+      andConditions.push({
+        $or: [
+          { requestCode: rx },
+          { title: rx },
+          { "location.city": rx },
+          { "clientContact.name": rx },
+        ],
+      });
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const filter = { $and: andConditions };
 
     const [items, total, pendingCount] = await Promise.all([
       ServiceRequest.find(filter)
@@ -46,7 +58,7 @@ export const getIncomingServiceRequests = async (req, res, next) => {
         .populate("currentOfferSpecialist", "specialistCode name")
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(Number(limit))
+        .limit(limit)
         .lean(),
       ServiceRequest.countDocuments(filter),
       ServiceRequest.countDocuments({
@@ -62,8 +74,8 @@ export const getIncomingServiceRequests = async (req, res, next) => {
       items,
       total,
       pendingCount,
-      page: Number(page),
-      totalPages: Math.ceil(total / Number(limit)),
+      page,
+      totalPages: Math.ceil(total / limit),
     });
   } catch (err) {
     next(err);
@@ -76,37 +88,42 @@ export const getIncomingServiceRequests = async (req, res, next) => {
  */
 export const getAllServiceRequestsAdmin = async (req, res, next) => {
   try {
-    const {
-      status,
-      specialistId,
-      category,
-      search,
-      page = 1,
-      limit = 20,
-    } = req.query;
+    const { status, specialistId, category, search } = req.query;
+    const { page, limit, skip } = parsePagination(req.query);
+    const { regex: rx, error: searchErr } = buildSafeSearchRegex(search);
+    if (searchErr) return res.status(400).json({ message: searchErr });
 
-    const filter = {};
-    if (status && status !== "all") filter.status = status;
-    if (category) filter.category = category;
+    const andConditions = [];
+
+    if (status && status !== "all") {
+      if (!SERVICE_REQUEST_STATUSES.includes(status)) {
+        return res.status(400).json({ message: "Invalid status filter" });
+      }
+      andConditions.push({ status });
+    }
+    if (category) andConditions.push({ category });
     if (specialistId) {
-      filter.$or = [
-        { assignedSpecialist: specialistId },
-        { currentOfferSpecialist: specialistId },
-      ];
+      andConditions.push({
+        $or: [
+          { assignedSpecialist: specialistId },
+          { currentOfferSpecialist: specialistId },
+        ],
+      });
     }
 
-    if (search) {
-      const rx = new RegExp(search.trim(), "i");
-      filter.$or = [
-        { requestCode: rx },
-        { title: rx },
-        { "location.city": rx },
-        { "clientContact.name": rx },
-        { "clientContact.phone": rx },
-      ];
+    if (rx) {
+      andConditions.push({
+        $or: [
+          { requestCode: rx },
+          { title: rx },
+          { "location.city": rx },
+          { "clientContact.name": rx },
+          { "clientContact.phone": rx },
+        ],
+      });
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const filter = andConditions.length > 0 ? { $and: andConditions } : {};
 
     const [items, total] = await Promise.all([
       ServiceRequest.find(filter)
@@ -115,7 +132,7 @@ export const getAllServiceRequestsAdmin = async (req, res, next) => {
         .populate("currentOfferSpecialist", "specialistCode name email phone")
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(Number(limit))
+        .limit(limit)
         .lean(),
       ServiceRequest.countDocuments(filter),
     ]);
@@ -123,8 +140,8 @@ export const getAllServiceRequestsAdmin = async (req, res, next) => {
     res.json({
       items,
       total,
-      page: Number(page),
-      totalPages: Math.ceil(total / Number(limit)),
+      page,
+      totalPages: Math.ceil(total / limit),
     });
   } catch (err) {
     next(err);
@@ -140,16 +157,7 @@ export const updateServiceRequestStatus = async (req, res, next) => {
     const { id } = req.params;
     const { status, reason, agreedPrice } = req.body;
 
-    const allowedStatuses = [
-      "searching",
-      "accepted",
-      "in_progress",
-      "completed",
-      "cancelled",
-      "no_masters",
-      "disputed",
-    ];
-    if (!allowedStatuses.includes(status)) {
+    if (!SERVICE_REQUEST_STATUSES.includes(status)) {
       return res.status(400).json({ message: "Invalid status" });
     }
 
@@ -158,6 +166,7 @@ export const updateServiceRequestStatus = async (req, res, next) => {
       return res.status(404).json({ message: "Service request not found" });
     }
 
+    // 1. Окремий рівень: перевірка прав (ownership / role)
     const isAdmin = req.user.role === "admin";
     if (!isAdmin) {
       const myIds = (req.specialistIds || []).map(String);
@@ -169,31 +178,58 @@ export const updateServiceRequestStatus = async (req, res, next) => {
       }
     }
 
-    request.status = status;
+    // 2. Ідемпотентний повтор із тим самим статусом — не шлемо лист повторно
+    if (request.status === status) {
+      return res.json({ serviceRequest: request });
+    }
+
+    // 3. Окремий рівень: State Machine (перевірка допустимості переходу)
+    if (!canTransitionServiceRequest(request.status, status)) {
+      return res.status(409).json({
+        code: "INVALID_STATUS_TRANSITION",
+        message: `Cannot change status from ${request.status} to ${status}`,
+      });
+    }
+
+    const previousStatus = request.status;
+    const updateSet = { status };
 
     if (typeof agreedPrice === "number" && agreedPrice >= 0) {
-      request.agreedPrice = agreedPrice;
+      updateSet.agreedPrice = agreedPrice;
     }
 
     if (status === "accepted") {
-      request.acceptedAt = request.acceptedAt || new Date();
+      updateSet.acceptedAt = request.acceptedAt || new Date();
       if (!request.assignedSpecialist && request.currentOfferSpecialist) {
-        request.assignedSpecialist = request.currentOfferSpecialist;
+        updateSet.assignedSpecialist = request.currentOfferSpecialist;
       }
     } else if (status === "in_progress") {
-      request.startedAt = request.startedAt || new Date();
+      updateSet.startedAt = request.startedAt || new Date();
     } else if (status === "completed") {
-      request.completedAt = new Date();
+      updateSet.completedAt = new Date();
     } else if (status === "cancelled") {
-      request.cancellation = {
+      updateSet.cancellation = {
         cancelledBy: isAdmin ? "admin" : "specialist",
         reason: reason || "",
         cancelledAt: new Date(),
       };
     }
 
-    await request.save();
-    const populated = await ServiceRequest.findById(request._id)
+    // 4. Атомарне умовне оновлення, щоб паралельні запити не перезаписали статус
+    const updated = await ServiceRequest.findOneAndUpdate(
+      { _id: id, status: previousStatus },
+      { $set: updateSet },
+      { new: true },
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        code: "CONCURRENT_MODIFICATION",
+        message: "Order status was already changed",
+      });
+    }
+
+    const populated = await ServiceRequest.findById(updated._id)
       .populate("client", "email name")
       .lean();
 
@@ -207,16 +243,18 @@ export const updateServiceRequestStatus = async (req, res, next) => {
           reason,
           agreedPrice: populated.agreedPrice,
         });
-        request.notificationStatus = "sent";
-        request.notificationError = undefined;
+        updated.notificationStatus = "sent";
+        updated.notificationError = undefined;
       } catch (mailErr) {
-        request.notificationStatus = "failed";
-        request.notificationError = mailErr?.message || "SMTP error";
+        updated.notificationStatus = "failed";
+        updated.notificationError = mailErr?.message || "SMTP error";
       }
-      await request.save();
+      await updated.save();
     }
-    res.json({ serviceRequest: request });
+
+    res.json({ serviceRequest: updated });
   } catch (err) {
+    if (err.name === "CastError") return res.sendStatus(400);
     next(err);
   }
 };
@@ -249,7 +287,7 @@ export const cloneServiceRequestToSpecialist = async (req, res, next) => {
     }
 
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 60 * 60 * 1000); // 1 год
+    const expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
 
     const cloned = await ServiceRequest.create({
       client: original.client,
@@ -284,7 +322,10 @@ export const cloneServiceRequestToSpecialist = async (req, res, next) => {
       idempotencyKey: `clone_${id}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
     });
 
-    if (cancelOriginal && original.status !== "cancelled") {
+    if (
+      cancelOriginal &&
+      canTransitionServiceRequest(original.status, "cancelled")
+    ) {
       original.status = "cancelled";
       original.cancellation = {
         cancelledBy: "admin",
@@ -394,6 +435,7 @@ export const updateServiceRequestDetails = async (req, res, next) => {
     await request.save();
     res.json({ serviceRequest: request });
   } catch (err) {
+    if (err.name === "CastError") return res.sendStatus(400);
     next(err);
   }
 };
@@ -404,11 +446,14 @@ export const updateServiceRequestDetails = async (req, res, next) => {
  */
 export const searchSpecialistsForClone = async (req, res, next) => {
   try {
-    const search = String(req.query.search || "").trim();
+    const { regex: rx, error: searchErr } = buildSafeSearchRegex(
+      req.query.search,
+    );
+    if (searchErr) return res.status(400).json({ message: searchErr });
+
     const filter = { isActive: true };
 
-    if (search) {
-      const rx = new RegExp(search, "i");
+    if (rx) {
       filter.$or = [
         { specialistCode: rx },
         { email: rx },

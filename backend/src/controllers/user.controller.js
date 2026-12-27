@@ -140,8 +140,12 @@ export async function uplAvatar(req, res) {
 export const getAllUsers = async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.max(1, Number(req.query.limit) || 10);
-    const search = typeof req.query.search === "string" ? req.query.search : "";
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+    const search =
+      typeof req.query.search === "string"
+        ? req.query.search.trim().slice(0, 80)
+        : "";
+    const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const role = typeof req.query.role === "string" ? req.query.role : "";
 
     const query = {
@@ -149,9 +153,9 @@ export const getAllUsers = async (req, res) => {
         search
           ? {
               $or: [
-                { firstName: new RegExp(search, "i") },
-                { lastName: new RegExp(search, "i") },
-                { email: new RegExp(search, "i") },
+                { firstName: new RegExp(safeSearch, "i") },
+                { lastName: new RegExp(safeSearch, "i") },
+                { email: new RegExp(safeSearch) },
               ],
             }
           : {},
@@ -192,11 +196,18 @@ export const updateAnyUser = async (req, res) => {
       });
     }
 
-    const updatedUser = await User.findByIdAndUpdate(
-      req.params.id,
-      { $set: fieldsToUpdate },
-      { new: true, runValidators: true },
-    ).select("-password");
+    const update = { $set: fieldsToUpdate };
+    if (
+      fieldsToUpdate.role !== undefined ||
+      fieldsToUpdate.status !== undefined
+    ) {
+      update.$inc = { tokenVersion: 1 };
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(req.params.id, update, {
+      new: true,
+      runValidators: true,
+    }).select("-password");
 
     if (!updatedUser) {
       return res.status(404).json({

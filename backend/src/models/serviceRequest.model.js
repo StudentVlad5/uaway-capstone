@@ -125,6 +125,15 @@ const ServiceRequestSchema = new Schema(
       type: Date,
       default: null,
     },
+    dispatchLockUntil: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    dispatchLockOwner: {
+      type: String,
+      default: null,
+    },
 
     category: { type: String, required: true, index: true },
     title: { type: String, required: true, trim: true, maxlength: 140 },

@@ -11,14 +11,7 @@ import { redis } from "../config/redis.js";
 export function createRateLimiter({ prefix, windowSec, max }) {
   return async (req, res, next) => {
     try {
-      const forwarded = req.headers["x-forwarded-for"];
-      const ip =
-        (typeof forwarded === "string"
-          ? forwarded.split(",")[0].trim()
-          : null) ||
-        req.ip ||
-        req.socket?.remoteAddress ||
-        "unknown";
+      const ip = req.ip || req.socket?.remoteAddress || "unknown";
 
       const key = `ratelimit:${prefix}:${ip}`;
       const current = await redis.incr(key);
@@ -38,7 +31,6 @@ export function createRateLimiter({ prefix, windowSec, max }) {
 
       next();
     } catch (error) {
-      // Fail open if Redis is temporarily unavailable so legitimate traffic is not blocked
       console.error("Rate limiter Redis error:", error.message);
       next();
     }

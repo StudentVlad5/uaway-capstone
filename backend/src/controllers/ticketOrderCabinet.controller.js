@@ -1,10 +1,27 @@
-import { canManageEvent, orderQuery, seatCount, adjustSeats } from "../helper/orderPolicy.js";
+import {
+  canManageEvent,
+  orderQuery,
+  seatCount,
+  adjustSeats,
+} from "../helper/orderPolicy.js";
 import Order from "../models/orders.model.js";
 import { Events } from "../models/event.model.js";
+import { ActiveEvents } from "../models/activeEvents.model.js";
+import { sendTicketOrderStatusEmail } from "../helper/email_notifications.js";
+
+const TICKET_ORDER_TRANSITIONS = {
+  new: ["accept", "reject"],
+  accept: ["reject"],
+  reject: [], // фінальний стан: місця вже повернуто
+};
+
+function canTransitionTicketOrder(from, to) {
+  return TICKET_ORDER_TRANSITIONS[from]?.includes(to) ?? false;
+}
 
 /**
  * GET /api/orders/organizer
- * For seller: all his tikets
+ * For seller: all his tickets
  */
 export const getOrganizerTicketOrders = async (req, res, next) => {
   try {
@@ -55,7 +72,7 @@ export const getOrganizerTicketOrders = async (req, res, next) => {
 
 /**
  * GET /api/orders/admin/all
- * For admin: tikets from all sellers
+ * For admin: tickets from all sellers
  */
 export const getAllTicketOrdersAdmin = async (req, res, next) => {
   try {
@@ -97,29 +114,87 @@ export const getAllTicketOrdersAdmin = async (req, res, next) => {
 
 /**
  * PATCH /api/orders/:id/status
- * For seller and for admin
+ * Атомарна зміна статусу + повернення місць при переході в "reject"
  */
 export const updateTicketOrderStatus = async (req, res, next) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  if (!["new", "accept", "reject"].includes(status)) {
+    return res.status(400).json({ message: "Invalid status" });
+  }
+
+  const fail = (httpStatus, code, message) => {
+    throw Object.assign(new Error(message), { status: httpStatus, code });
+  };
+
   try {
-    const { id } = req.params;
-    const { status } = req.body;
+    let changed = false;
 
-    if (!["new", "accept", "reject"].includes(status)) {
-      return res.status(400).json({ message: "Invalid status" });
-    }
+    const order = await Order.db.transaction(async (session) => {
+      const current = await Order.findById(id)
+        .session(session)
+        .populate("eventId", "author");
 
-    const order = await Order.findById(id).populate("eventId", "author");
-    if (!order) {
-      return res.status(404).json({ message: "Order not found" });
-    }
+      if (!current) fail(404, "ORDER_NOT_FOUND", "Order not found");
+      if (!canManageEvent(req.user, current.eventId)) {
+        fail(403, "FORBIDDEN", "Forbidden");
+      }
 
-    if (!canManageEvent(req.user, order.eventId)) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
+      // Ідемпотентний повтор із тим самим статусом — не чіпаємо місця й не шлемо лист вдруге
+      if (current.status === status) {
+        return current;
+      }
 
-    order.status = status;
-    await order.save();
-    if (order.userEmail) {
+      if (!canTransitionTicketOrder(current.status, status)) {
+        fail(
+          409,
+          "INVALID_STATUS_TRANSITION",
+          `Cannot change order status from ${current.status} to ${status}`,
+        );
+      }
+
+      // Атомарне умовне оновлення статусу: гарантує, що два паралельні запити не пройдуть обидва
+      const updated = await Order.findOneAndUpdate(
+        { _id: id, status: current.status },
+        { $set: { status } },
+        { new: true, session },
+      );
+
+      if (!updated) {
+        fail(
+          409,
+          "CONCURRENT_MODIFICATION",
+          "Order status was already changed",
+        );
+      }
+
+      // Якщо переводимо в "reject" — атомарно повертаємо місця рівно один раз
+      if (status === "reject") {
+        const released = await ActiveEvents.findOneAndUpdate(
+          {
+            _id: updated.activeEventID,
+            booking: { $gte: updated.bookingSeats },
+          },
+          {
+            $inc: {
+              booking: -updated.bookingSeats,
+              vacancies: updated.bookingSeats,
+            },
+          },
+          { new: true, session },
+        );
+
+        if (!released) {
+          fail(409, "SEAT_RELEASE_CONFLICT", "Cannot release booked seats");
+        }
+      }
+
+      changed = true;
+      return updated;
+    });
+
+    if (changed && order.userEmail) {
       try {
         await sendTicketOrderStatusEmail(order.userEmail, {
           orderId: order._id,
@@ -135,49 +210,94 @@ export const updateTicketOrderStatus = async (req, res, next) => {
 
     res.json({ order });
   } catch (err) {
+    if (err.name === "CastError") return res.sendStatus(400);
+    if (err.status) {
+      return res
+        .status(err.status)
+        .json({ code: err.code, message: err.message });
+    }
     next(err);
   }
 };
 
-import { ActiveEvents } from "../models/activeEvents.model.js";
-import { sendTicketOrderStatusEmail } from "../helper/email_notifications.js";
-
+/**
+ * PATCH /api/orders/:id/details
+ * Заборонено змінювати місця/слот для вже відхиленого ("reject") замовлення
+ */
 export const updateTicketOrderDetails = async (req, res, next) => {
   const { bookingSeats, activeEventID, userName, userEmail } = req.body;
-  const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+  const fail = (status, message) => {
+    throw Object.assign(new Error(message), { status });
+  };
+
   try {
-    const order = await Order.db.transaction(async session => {
-      const current = await Order.findById(req.params.id).session(session).populate("eventId", "author title");
+    const order = await Order.db.transaction(async (session) => {
+      const current = await Order.findById(req.params.id)
+        .session(session)
+        .populate("eventId", "author title");
       if (!current) fail(404, "Order not found");
       if (!canManageEvent(req.user, current.eventId)) fail(403, "Forbidden");
       if (!current.eventId) fail(409, "Missing event");
 
-      const old = await ActiveEvents.findById(current.activeEventID).session(session);
-      const moving = activeEventID && String(activeEventID) !== String(current.activeEventID);
-      const target = moving ? await ActiveEvents.findById(activeEventID).session(session) : old;
-      if (!old || !target || !old.eventId.equals(current.eventId._id) ||
-          !target.eventId.equals(current.eventId._id)) fail(409, "Invalid event slot");
+      const moving =
+        activeEventID &&
+        String(activeEventID) !== String(current.activeEventID);
 
-      let count;
-      try {
-        count = seatCount(bookingSeats ?? current.bookingSeats);
-        if (moving) adjustSeats(old, -current.bookingSeats);
-        adjustSeats(target, moving ? count : count - current.bookingSeats);
-      } catch (error) {
-        fail(400, error.message);
+      if (
+        current.status === "reject" &&
+        (moving || bookingSeats !== undefined)
+      ) {
+        fail(409, "Cannot change seats or event slot of a rejected order");
       }
-      if (moving) await old.save({ session });
-      await target.save({ session });
-      current.activeEventID = target._id;
-      if (moving || count !== current.bookingSeats) current.priceTotal = count * target.price;
-      current.bookingSeats = count;
+
+      if (current.status !== "reject") {
+        const old = await ActiveEvents.findById(current.activeEventID).session(
+          session,
+        );
+        const target = moving
+          ? await ActiveEvents.findById(activeEventID).session(session)
+          : old;
+
+        if (
+          !old ||
+          !target ||
+          !old.eventId.equals(current.eventId._id) ||
+          !target.eventId.equals(current.eventId._id)
+        ) {
+          fail(409, "Invalid event slot");
+        }
+
+        let count;
+        try {
+          count = seatCount(bookingSeats ?? current.bookingSeats);
+          if (moving) adjustSeats(old, -current.bookingSeats);
+          adjustSeats(target, moving ? count : count - current.bookingSeats);
+        } catch (error) {
+          fail(400, error.message);
+        }
+
+        if (moving) await old.save({ session });
+        await target.save({ session });
+        current.activeEventID = target._id;
+        if (moving || count !== current.bookingSeats) {
+          current.priceTotal = count * target.price;
+        }
+        current.bookingSeats = count;
+      }
+
       if (typeof userName === "string") current.userName = userName.trim();
       if (typeof userEmail === "string") current.userEmail = userEmail.trim();
       return current.save({ session });
     });
+
     res.json({ order });
   } catch (err) {
-    if (err.name === "CastError" || err.name === "ValidationError") return res.sendStatus(400);
+    if (err.name === "CastError" || err.name === "ValidationError") {
+      return res.sendStatus(400);
+    }
+    if (err.status) {
+      return res.status(err.status).json({ message: err.message });
+    }
     next(err);
   }
 };

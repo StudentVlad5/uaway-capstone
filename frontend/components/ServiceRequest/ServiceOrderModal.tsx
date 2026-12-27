@@ -151,8 +151,20 @@ export default function ServiceOrderModal({
   const [createdCode, setCreatedCode] = useState<string | null>(null);
 
   const skipSearchRef = useRef(true);
+  const geoAbortRef = useRef<AbortController | null>(null);
 
-  // Debounced city search via OpenStreetMap Nominatim
+  useEffect(() => {
+    if (!isOpen && geoAbortRef.current) {
+      geoAbortRef.current.abort();
+      geoAbortRef.current = null;
+    }
+    return () => {
+      geoAbortRef.current?.abort();
+      geoAbortRef.current = null;
+    };
+  }, [isOpen]);
+
+  // Debounced city search via OpenStreetMap Nominatim with AbortController
   useEffect(() => {
     if (!isOpen) return;
     if (skipSearchRef.current) {
@@ -167,6 +179,8 @@ export default function ServiceOrderModal({
       return;
     }
 
+    const controller = new AbortController();
+
     const timer = setTimeout(async () => {
       setIsSearchingCity(true);
       try {
@@ -174,19 +188,27 @@ export default function ServiceOrderModal({
           `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&accept-language=${encodeURIComponent(
             locale || "en",
           )}&q=${encodeURIComponent(q)}`,
+          { signal: controller.signal },
         );
         if (!res.ok) throw new Error("Search failed");
         const data: NominatimPlace[] = await res.json();
         setCitySuggestions(data);
         setShowSuggestions(true);
-      } catch {
-        setCitySuggestions([]);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setCitySuggestions([]);
+        }
       } finally {
-        setIsSearchingCity(false);
+        if (!controller.signal.aborted) {
+          setIsSearchingCity(false);
+        }
       }
     }, 400);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [cityQuery, isOpen, locale]);
 
   if (!isOpen) return null;
@@ -213,8 +235,15 @@ export default function ServiceOrderModal({
     setErrorMsg(null);
     setIsLocating(true);
 
+    // Скасовуємо попередній незавершений reverse-geocoding запит
+    geoAbortRef.current?.abort();
+    const controller = new AbortController();
+    geoAbortRef.current = controller;
+
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        if (controller.signal.aborted) return;
+
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setCoords({ lat, lng });
@@ -224,6 +253,7 @@ export default function ServiceOrderModal({
             `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}&accept-language=${encodeURIComponent(
               locale || "en",
             )}`,
+            { signal: controller.signal },
           );
           if (res.ok) {
             const place: NominatimPlace = await res.json();
@@ -246,15 +276,22 @@ export default function ServiceOrderModal({
               setAddress(shortAddress);
             }
           }
-        } catch {
-          // Coordinates are already saved even if reverse geocoding fails
+        } catch (err) {
+          // Coordinates are already saved even if reverse geocoding fails or is aborted
+          if ((err as Error).name !== "AbortError") {
+            // silent fallback
+          }
         } finally {
-          setIsLocating(false);
+          if (!controller.signal.aborted) {
+            setIsLocating(false);
+          }
         }
       },
       () => {
-        setIsLocating(false);
-        setErrorMsg(t("geoError"));
+        if (!controller.signal.aborted) {
+          setIsLocating(false);
+          setErrorMsg(t("geoError"));
+        }
       },
       {
         enableHighAccuracy: true,

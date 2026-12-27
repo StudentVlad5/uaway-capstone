@@ -98,15 +98,29 @@ export const updateRoleRequestStatus = async (req, res) => {
       });
     }
 
-    const roleRequest = await RoleRequest.findById(id);
-    if (!roleRequest) {
-      return res.status(404).json({
-        code: "ROLE_REQUEST_NOT_FOUND",
-        message: "Role request not found",
-      });
-    }
+    const trimmedComment =
+      typeof adminComment === "string" ? adminComment.trim() : "";
 
-    if (roleRequest.status !== "pending") {
+    // Атомарно забираємо заявку тільки якщо вона ще "pending"
+    const roleRequest = await RoleRequest.findOneAndUpdate(
+      { _id: id, status: "pending" },
+      {
+        $set: {
+          status,
+          adminComment: trimmedComment,
+        },
+      },
+      { new: true },
+    );
+
+    if (!roleRequest) {
+      const exists = await RoleRequest.exists({ _id: id });
+      if (!exists) {
+        return res.status(404).json({
+          code: "ROLE_REQUEST_NOT_FOUND",
+          message: "Role request not found",
+        });
+      }
       return res.status(400).json({
         code: "ROLE_REQUEST_ALREADY_PROCESSED",
         message: "This request has already been processed",
@@ -117,11 +131,18 @@ export const updateRoleRequestStatus = async (req, res) => {
     if (status === "approved") {
       const updatedUser = await User.findByIdAndUpdate(
         roleRequest.userId,
-        { role: roleRequest.requestedRole },
+        {
+          $set: { role: roleRequest.requestedRole },
+          $inc: { tokenVersion: 1 },
+        },
         { new: true },
       );
 
       if (!updatedUser) {
+        // Відкат, щоб заявка не лишилася "approved" без існуючого користувача
+        await RoleRequest.findByIdAndUpdate(id, {
+          $set: { status: "pending", adminComment: "" },
+        });
         return res.status(404).json({
           code: "USER_NOT_FOUND",
           message: "Requesting user not found",
@@ -135,11 +156,6 @@ export const updateRoleRequestStatus = async (req, res) => {
       }
     }
 
-    roleRequest.status = status;
-    roleRequest.adminComment =
-      typeof adminComment === "string" ? adminComment.trim() : "";
-    await roleRequest.save();
-
     res.status(200).json({
       code:
         status === "approved"
@@ -149,6 +165,12 @@ export const updateRoleRequestStatus = async (req, res) => {
       roleRequest,
     });
   } catch (error) {
+    if (error.name === "CastError") {
+      return res.status(400).json({
+        code: "INVALID_REQUEST_ID",
+        message: "Invalid role request ID",
+      });
+    }
     res.status(500).json({
       code: "SERVER_ERROR",
       message: "Server error",

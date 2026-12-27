@@ -67,6 +67,11 @@ const UserSchema = new Schema(
       index: true,
     },
 
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+
     // Global platform blacklist
     blacklist: {
       type: BlacklistEntrySchema,

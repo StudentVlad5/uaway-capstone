@@ -98,9 +98,17 @@ export const login = async (req, res) => {
       });
     }
 
-    const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, {
-      expiresIn: "1d",
-    });
+    const token = jwt.sign(
+      {
+        id: user._id,
+        role: user.role,
+        tokenVersion: user.tokenVersion ?? 0,
+      },
+      JWT_SECRET,
+      {
+        expiresIn: "1d",
+      },
+    );
 
     user.password = undefined;
     res.status(200).json({

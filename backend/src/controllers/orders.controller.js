@@ -3,118 +3,164 @@ import mongoose from "mongoose";
 import Order from "../models/orders.model.js";
 import { ActiveEvents } from "../models/activeEvents.model.js";
 import { EventSchedule } from "../models/eventSchedule.js";
-import { parseVirtualEventId, expandScheduleInRange } from "../helper/scheduleHelpers.js";
+import {
+  parseVirtualEventId,
+  expandScheduleInRange,
+} from "../helper/scheduleHelpers.js";
 
+const MAX_MATERIALIZE_RETRIES = 3;
+
+function isScheduleSlotDuplicateError(err) {
+  return (
+    err?.code === 11000 &&
+    (err?.keyPattern?.scheduleId ||
+      err?.keyPattern?.dateKey ||
+      String(err?.message || "").includes("scheduleId_1_dateKey_1"))
+  );
+}
 /**
  * POST /orders
  * Create a booking order. Lazily materializes virtual schedule occurrences
  * into real ActiveEvent documents inside the transaction.
  */
 export const createOrder = async (req, res) => {
-  const session = await mongoose.startSession();
-  session.startTransaction();
+  const { activeEventID, bookingSeats, userName, userEmail } = req.body;
 
+  let seatsToBook;
   try {
-    const { activeEventID, bookingSeats, userName, userEmail } = req.body;
-    const seatsToBook = seatCount(bookingSeats);
-    let activeEvent = null;
+    seatsToBook = seatCount(bookingSeats);
+  } catch (err) {
+    return res.status(400).json({ message: err.message });
+  }
 
-    // 1. Check if the booking targets a virtual schedule occurrence
-    const virtualParts = parseVirtualEventId(activeEventID);
+  for (let attempt = 1; attempt <= MAX_MATERIALIZE_RETRIES; attempt++) {
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-    if (virtualParts) {
-      const { scheduleId, dateKey } = virtualParts;
+    try {
+      let activeEvent = null;
+      const virtualParts = parseVirtualEventId(activeEventID);
 
-      if (!mongoose.Types.ObjectId.isValid(scheduleId)) {
-        throw new Error("Invalid schedule ID");
+      if (virtualParts) {
+        const { scheduleId, dateKey } = virtualParts;
+
+        if (!mongoose.Types.ObjectId.isValid(scheduleId)) {
+          throw new Error("Invalid schedule ID");
+        }
+
+        activeEvent = await ActiveEvents.findOne({
+          scheduleId,
+          dateKey,
+        }).session(session);
+
+        if (!activeEvent) {
+          const schedule =
+            await EventSchedule.findById(scheduleId).session(session);
+
+          if (!schedule || !schedule.isActive) {
+            throw new Error("Active event not found");
+          }
+
+          const start = new Date(dateKey + "T00:00:00.000Z");
+          const end = new Date(start.getTime() + 86399999);
+          if (
+            !Number.isFinite(+start) ||
+            start.toISOString().slice(0, 10) !== dateKey ||
+            !expandScheduleInRange(schedule, start, end).length
+          ) {
+            throw new Error("Date outside schedule");
+          }
+
+          const [materialized] = await ActiveEvents.create(
+            [
+              {
+                eventId: schedule.eventId,
+                scheduleId: schedule._id,
+                dateKey,
+                date: new Date(`${dateKey}T00:00:00.000Z`),
+                time: schedule.time,
+                price: schedule.price,
+                seats: schedule.seats,
+                booking: 0,
+                vacancies: schedule.seats,
+                location: schedule.location,
+                status: "active",
+                type: schedule.type,
+              },
+            ],
+            { session },
+          );
+
+          activeEvent = materialized;
+        }
+      } else {
+        if (!mongoose.Types.ObjectId.isValid(activeEventID)) {
+          throw new Error("Invalid active event ID");
+        }
+
+        activeEvent =
+          await ActiveEvents.findById(activeEventID).session(session);
       }
-
-      // Check if another request has already materialized this occurrence
-      activeEvent = await ActiveEvents.findOne({ scheduleId, dateKey }).session(
-        session,
-      );
 
       if (!activeEvent) {
-        const schedule =
-          await EventSchedule.findById(scheduleId).session(session);
-
-        if (!schedule || !schedule.isActive) {
-          throw new Error("Active event not found");
-        }
-
-        const start = new Date(dateKey + "T00:00:00.000Z");
-        const end = new Date(start.getTime() + 86399999);
-        if (!Number.isFinite(+start) || start.toISOString().slice(0, 10) !== dateKey ||
-            !expandScheduleInRange(schedule, start, end).length) {
-          throw new Error("Date outside schedule");
-        }
-
-        const [materialized] = await ActiveEvents.create(
-          [
-            {
-              eventId: schedule.eventId,
-              scheduleId: schedule._id,
-              dateKey,
-              date: new Date(`${dateKey}T00:00:00.000Z`),
-              time: schedule.time,
-              price: schedule.price,
-              seats: schedule.seats,
-              booking: 0,
-              vacancies: schedule.seats,
-              location: schedule.location,
-              status: "active",
-              type: schedule.type,
-            },
-          ],
-          { session },
-        );
-
-        activeEvent = materialized;
-      }
-    } else {
-      // Standard booking flow for standalone or already materialized events
-      if (!mongoose.Types.ObjectId.isValid(activeEventID)) {
-        throw new Error("Invalid active event ID");
+        throw new Error("Active event not found");
       }
 
-      activeEvent = await ActiveEvents.findById(activeEventID).session(session);
-    }
-
-    if (!activeEvent) {
-      throw new Error("Active event not found");
-    }
-
-    adjustSeats(activeEvent, seatsToBook);
-    await activeEvent.save({ session });
-
-    // 4. Create the order referencing the real materialized ObjectId
-    const calculatedTotal = seatsToBook * activeEvent.price;
-
-    const [order] = await Order.create(
-      [
+      // Атомарне списання місць (захист від конкурентного бронювання останнього місця)
+      const updatedEvent = await ActiveEvents.findOneAndUpdate(
         {
-          activeEventID: activeEvent._id,
-          eventId: activeEvent.eventId,
-          userName,
-          userEmail,
-          bookingSeats: seatsToBook,
-          priceTotal: calculatedTotal,
+          _id: activeEvent._id,
+          status: "active",
+          vacancies: { $gte: seatsToBook },
         },
-      ],
-      { session },
-    );
+        {
+          $inc: {
+            booking: seatsToBook,
+            vacancies: -seatsToBook,
+          },
+        },
+        { new: true, session },
+      );
 
-    await session.commitTransaction();
-    session.endSession();
+      if (!updatedEvent) {
+        throw new Error("Not enough available seats");
+      }
 
-    res.status(201).json(order);
-  } catch (error) {
-    await session.abortTransaction();
-    session.endSession();
+      const calculatedTotal = seatsToBook * updatedEvent.price;
 
-    res.status(400).json({
-      message: error.message || "Order creation failed",
-    });
+      const [order] = await Order.create(
+        [
+          {
+            activeEventID: updatedEvent._id,
+            eventId: updatedEvent.eventId,
+            userName,
+            userEmail,
+            bookingSeats: seatsToBook,
+            priceTotal: calculatedTotal,
+          },
+        ],
+        { session },
+      );
+
+      await session.commitTransaction();
+      session.endSession();
+
+      return res.status(201).json(order);
+    } catch (error) {
+      await session.abortTransaction();
+      session.endSession();
+
+      if (
+        isScheduleSlotDuplicateError(error) &&
+        attempt < MAX_MATERIALIZE_RETRIES
+      ) {
+        continue;
+      }
+
+      return res.status(400).json({
+        message: error.message || "Order creation failed",
+      });
+    }
   }
 };
 
@@ -125,7 +171,8 @@ export const getAllOrders = async (req, res) => {
   const { page, limit } = query;
   const skip = (page - 1) * limit;
 
-  const data = await Order.find().sort({ createdAt: -1, _id: -1 })
+  const data = await Order.find()
+    .sort({ createdAt: -1, _id: -1 })
     .skip(parseInt(skip))
     .limit(parseInt(limit))
     .populate("eventId activeEventID"); // Adding data from related collections
@@ -211,7 +258,10 @@ export const deleteOrder = async (req, res) => {
 
     if (!activeEvent) throw new Error("Active event not found");
 
-    adjustSeats(activeEvent, -order.bookingSeats);
+    if (order.status !== "reject") {
+      adjustSeats(activeEvent, -order.bookingSeats);
+      await activeEvent.save({ session });
+    }
     await activeEvent.save({ session });
 
     await order.deleteOne({ session });
