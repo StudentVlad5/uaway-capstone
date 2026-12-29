@@ -153,6 +153,9 @@
     "confirm_delete_product": "Usunąć ten produkt?"
   },
   "masters": {
+    "sort_recommended": "Polecane",
+    "sort_rating": "Najwyżej oceniane",
+    "sort_cheapest": "Najniższa cena",
     "title": "Specjaliści",
     "subtitle": "Znajdź wykwalifikowanych profesjonalistów dla swoich potrzeb",
     "searchPlaceholder": "Szukaj specjalistów...",

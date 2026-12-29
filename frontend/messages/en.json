@@ -151,6 +151,9 @@
     "confirm_delete_product": "Delete this product?"
   },
   "masters": {
+    "sort_recommended": "Recommended",
+    "sort_rating": "Top Rated",
+    "sort_cheapest": "Lowest Price",
     "title": "Masters",
     "subtitle": "Find qualified professionals for your needs",
     "searchPlaceholder": "Search for Masters...",

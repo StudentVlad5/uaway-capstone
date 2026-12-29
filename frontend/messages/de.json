@@ -151,6 +151,9 @@
     "confirm_delete_product": "Dieses Produkt löschen?"
   },
   "masters": {
+    "sort_recommended": "Empfohlen",
+    "sort_rating": "Top bewertet",
+    "sort_cheapest": "Niedrigster Preis",
     "title": "Meisters",
     "subtitle": "Finden Sie qualifizierte Fachkräfte für Ihre Bedürfnisse",
     "searchPlaceholder": "Suchen nach Meistern...",

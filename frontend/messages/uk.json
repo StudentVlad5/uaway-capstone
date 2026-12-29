@@ -151,6 +151,9 @@
     "confirm_delete_product": "Видалити цей товар?"
   },
   "masters": {
+    "sort_recommended": "Рекомендовані",
+    "sort_rating": "Найвищий рейтинг",
+    "sort_cheapest": "Найнижча ціна",
     "title": "Майстри",
     "subtitle": "Знайдіть кваліфікованих спеціалістів для ваших потреб",
     "searchPlaceholder": "Шукати майстрів...",

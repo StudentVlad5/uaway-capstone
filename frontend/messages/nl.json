@@ -151,6 +151,9 @@
     "confirm_delete_product": "Dit product verwijderen?"
   },
   "masters": {
+    "sort_recommended": "Aanbevolen",
+    "sort_rating": "Hoogst beoordeeld",
+    "sort_cheapest": "Laagste prijs",
     "title": "Meesters",
     "subtitle": "Vind gekwalificeerde professionals voor uw behoeften",
     "searchPlaceholder": "Zoeken naar Masters...",

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 export type SpecialistSortOption = "recommended" | "rating" | "cheapest";
 
 interface SpecialistSortTabsProps {
@@ -17,10 +19,27 @@ export function SpecialistSortTabs({
   onChange,
   labels,
 }: SpecialistSortTabsProps) {
+  const t = useTranslations("masters");
+
   const options: { key: SpecialistSortOption; label: string }[] = [
-    { key: "recommended", label: labels?.recommended || "Recommended" },
-    { key: "rating", label: labels?.rating || "Top Rated" },
-    { key: "cheapest", label: labels?.cheapest || "Lowest Price" },
+    {
+      key: "recommended",
+      label:
+        labels?.recommended ||
+        (t.has("sort_recommended") ? t("sort_recommended") : "Recommended"),
+    },
+    {
+      key: "rating",
+      label:
+        labels?.rating ||
+        (t.has("sort_rating") ? t("sort_rating") : "Top Rated"),
+    },
+    {
+      key: "cheapest",
+      label:
+        labels?.cheapest ||
+        (t.has("sort_cheapest") ? t("sort_cheapest") : "Lowest Price"),
+    },
   ];
 
   return (
