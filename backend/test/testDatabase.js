@@ -1,49 +1,80 @@
 import mongoose from "mongoose";
 
-const DEFAULT_TEST_URI =
-  "mongodb://127.0.0.1:27017/uaway_test?replicaSet=rs0&directConnection=true";
+const ALLOWED_TEST_DB_PATTERN = /^uaway_test(_[a-z0-9_-]+)?$/i;
 
-function extractDbName(uri) {
-  try {
-    const parsed = new URL(uri);
-    return parsed.pathname.replace(/^\//, "").split("?")[0];
-  } catch {
-    return "";
-  }
-}
+function getTestMongoUri() {
+  const rawUri = (process.env.TEST_MONGODB_URI || "").trim();
 
-export function getSafeTestMongoUri() {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Refusing to run integration tests in production mode.");
+  if (!rawUri) {
+    throw new Error("Missing required environment variable: TEST_MONGODB_URI");
   }
 
-  const uri = process.env.TEST_MONGODB_URI || DEFAULT_TEST_URI;
-  const dbName = extractDbName(uri);
-
-  if (!dbName || !dbName.toLowerCase().includes("test")) {
+  if (process.env.NODE_ENV !== "test") {
     throw new Error(
-      `Refusing to run integration tests against non-test database "${dbName || "unknown"}". ` +
-        `TEST_MONGODB_URI database name must include "test".`,
+      `Refusing to run integration tests when NODE_ENV="${process.env.NODE_ENV}" (expected "test")`,
     );
   }
 
-  return uri;
+  const parsed = new URL(rawUri);
+  const dbName = parsed.pathname.replace(/^\/+/, "");
+
+  if (!ALLOWED_TEST_DB_PATTERN.test(dbName)) {
+    throw new Error(
+      `Unsafe test database name "${dbName}". Expected "uaway_test" or "uaway_test_<suffix>"`,
+    );
+  }
+
+  return { uri: rawUri, dbName };
 }
 
 export async function connectTestDatabase() {
-  const uri = getSafeTestMongoUri();
+  const { uri, dbName } = getTestMongoUri();
+
+  if (mongoose.connection.readyState === 1) {
+    if (mongoose.connection.name !== dbName) {
+      throw new Error(
+        `Connected DB "${mongoose.connection.name}" does not match test DB "${dbName}"`,
+      );
+    }
+    return mongoose.connection;
+  }
+
   await mongoose.connect(uri);
   return mongoose.connection;
 }
 
-export async function disconnectAndDropTestDatabase() {
-  const dbName = mongoose.connection?.name || "";
+export async function clearTestDatabase() {
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("clearTestDatabase() can only run when NODE_ENV=test");
+  }
 
-  if (!dbName.toLowerCase().includes("test")) {
+  const dbName = mongoose.connection.name;
+  if (!ALLOWED_TEST_DB_PATTERN.test(dbName)) {
+    throw new Error(`Refusing to clear non-test database: "${dbName}"`);
+  }
+
+  const collections = await mongoose.connection.db.collections();
+  await Promise.all(collections.map((col) => col.deleteMany({})));
+}
+
+export async function disconnectTestDatabase() {
+  if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
+  }
+}
+
+export async function disconnectAndDropTestDatabase() {
+  if (mongoose.connection.readyState === 0) return;
+
+  if (process.env.NODE_ENV !== "test") {
     throw new Error(
-      `Refusing to drop non-test database "${dbName}". Disconnected safely.`,
+      "disconnectAndDropTestDatabase() can only run when NODE_ENV=test",
     );
+  }
+
+  const dbName = mongoose.connection.name;
+  if (!ALLOWED_TEST_DB_PATTERN.test(dbName)) {
+    throw new Error(`Refusing to drop non-test database: "${dbName}"`);
   }
 
   await mongoose.connection.dropDatabase();
