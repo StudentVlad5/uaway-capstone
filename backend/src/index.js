@@ -112,8 +112,10 @@ app.get("/health", async (req, res) => {
 });
 
 // --- Swagger / OpenAPI Docs ---
-app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+if (!isProd) {
+  app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
+  app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+}
 
 // Ensure MongoDB connection is ready BEFORE any API route executes
 app.use("/api", async (req, res, next) => {
