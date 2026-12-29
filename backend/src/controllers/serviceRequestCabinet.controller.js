@@ -8,6 +8,7 @@ import {
   parsePagination,
   buildSafeSearchRegex,
 } from "../helper/serviceRequestState.js";
+import { toSpecialistRequestDTO } from "../helper/serviceRequestSerializer.js";
 
 /**
  * GET /api/service-requests/incoming
@@ -21,6 +22,7 @@ export const getIncomingServiceRequests = async (req, res, next) => {
     if (searchErr) return res.status(400).json({ message: searchErr });
 
     const specialistIds = req.specialistIds || [];
+    const specialistIdStrings = new Set(specialistIds.map((id) => String(id)));
 
     const andConditions = [
       {
@@ -45,17 +47,23 @@ export const getIncomingServiceRequests = async (req, res, next) => {
           { requestCode: rx },
           { title: rx },
           { "location.city": rx },
-          { "clientContact.name": rx },
+          // Only allow searching by client name when already assigned to this specialist
+          {
+            assignedSpecialist: { $in: specialistIds },
+            status: { $in: ["accepted", "in_progress", "completed"] },
+            "clientContact.name": rx,
+          },
         ],
       });
     }
 
     const filter = { $and: andConditions };
 
-    const [items, total, pendingCount] = await Promise.all([
+    const [rawItems, total, pendingCount] = await Promise.all([
       ServiceRequest.find(filter)
         .populate("assignedSpecialist", "specialistCode name")
         .populate("currentOfferSpecialist", "specialistCode name")
+        .populate("client", "firstName lastName avatarUrl")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -69,6 +77,10 @@ export const getIncomingServiceRequests = async (req, res, next) => {
         ],
       }),
     ]);
+
+    const items = rawItems.map((doc) =>
+      toSpecialistRequestDTO(doc, specialistIdStrings),
+    );
 
     res.json({
       items,

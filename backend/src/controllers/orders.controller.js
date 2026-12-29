@@ -200,44 +200,63 @@ export const getOrderById = async (req, res) => {
 // Order Update (Adjustment)
 export const updateOrder = async (req, res) => {
   const { id } = req.params;
-  const { bookingSeats } = req.body;
+  const { bookingSeats, userName, userEmail } = req.body;
 
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
     const order = await Order.findById(id).session(session);
-    if (!order) throw new Error("Order not found");
+    if (!order) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).json({ message: "Order not found" });
+    }
 
-    const activeEvent = await ActiveEvents.findById(
-      order.activeEventID,
-    ).session(session);
+    // Major #1: rejected order is final — forbid changing seats
+    if (order.status === "reject" && bookingSeats !== undefined) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(409).json({
+        message: "Cannot change seats for a rejected order",
+      });
+    }
 
-    if (!activeEvent) throw new Error("Active event not found");
+    if (bookingSeats !== undefined) {
+      const activeEvent = await ActiveEvents.findById(
+        order.activeEventID,
+      ).session(session);
 
-    const previousCount = order.bookingSeats;
-    const count = seatCount(bookingSeats ?? order.bookingSeats);
-    adjustSeats(activeEvent, count - order.bookingSeats);
-    await activeEvent.save({ session });
+      if (!activeEvent) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(404).json({ message: "Active event not found" });
+      }
 
-    // Updating order
+      const previousCount = order.bookingSeats;
+      const count = seatCount(bookingSeats);
+      adjustSeats(activeEvent, count - previousCount);
+      await activeEvent.save({ session });
 
-    order.bookingSeats = count;
-    if (count !== previousCount) order.priceTotal = count * activeEvent.price;
+      order.bookingSeats = count;
+      if (count !== previousCount) {
+        order.priceTotal = count * activeEvent.price;
+      }
+    }
 
-    if (req.body.userName) order.userName = req.body.userName;
-    if (req.body.userEmail) order.userEmail = req.body.userEmail;
+    if (userName !== undefined) order.userName = userName;
+    if (userEmail !== undefined) order.userEmail = userEmail;
 
     await order.save({ session });
 
     await session.commitTransaction();
     session.endSession();
 
-    res.json(order);
+    return res.json(order);
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
-    res.status(400).json({ message: error.message });
+    return res.status(error.status || 400).json({ message: error.message });
   }
 };
 
@@ -262,7 +281,6 @@ export const deleteOrder = async (req, res) => {
       adjustSeats(activeEvent, -order.bookingSeats);
       await activeEvent.save({ session });
     }
-    await activeEvent.save({ session });
 
     await order.deleteOne({ session });
 

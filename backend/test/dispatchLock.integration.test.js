@@ -3,45 +3,26 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import crypto from "crypto";
 import ServiceRequest from "../src/models/serviceRequest.model.js";
+import { redis } from "../src/config/redis.js";
+import {
+  connectTestDatabase,
+  disconnectAndDropTestDatabase,
+} from "./testDatabase.js";
 
-const TEST_MONGO_URI =
-  process.env.TEST_MONGODB_URI ||
-  "mongodb://127.0.0.1:27017/uaway_test?replicaSet=rs0&directConnection=true";
-
-const DISPATCH_LOCK_MS = 60 * 1000;
-
-async function acquireLock(requestId, lockOwner) {
-  const now = new Date();
-  const lockUntil = new Date(now.getTime() + DISPATCH_LOCK_MS);
-  return ServiceRequest.findOneAndUpdate(
-    {
-      _id: requestId,
-      status: "searching",
-      $or: [
-        { dispatchLockUntil: null },
-        { dispatchLockUntil: { $exists: false } },
-        { dispatchLockUntil: { $lte: now } },
-      ],
-    },
-    { $set: { dispatchLockUntil: lockUntil, dispatchLockOwner: lockOwner } },
-    { new: true },
-  );
-}
-
-async function releaseLock(requestId, lockOwner) {
-  return ServiceRequest.updateOne(
-    { _id: requestId, dispatchLockOwner: lockOwner },
-    { $set: { dispatchLockUntil: null, dispatchLockOwner: null } },
-  );
-}
+import {
+  acquireDispatchLock,
+  releaseDispatchLock,
+} from "../src/queues/serviceDispatch.queue.js";
 
 before(async () => {
-  await mongoose.connect(TEST_MONGO_URI);
+  await connectTestDatabase();
 });
 
 after(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
+  await disconnectAndDropTestDatabase();
+  if (redis.status !== "end") {
+    await redis.quit();
+  }
 });
 
 beforeEach(async () => {
@@ -71,8 +52,8 @@ test("only one of two concurrent workers can acquire the dispatch lock", async (
   const reqDoc = await seedRequest();
 
   const [lockA, lockB] = await Promise.all([
-    acquireLock(reqDoc._id, "worker-A"),
-    acquireLock(reqDoc._id, "worker-B"),
+    acquireDispatchLock(reqDoc._id, "worker-A"),
+    acquireDispatchLock(reqDoc._id, "worker-B"),
   ]);
 
   const acquired = [lockA, lockB].filter(Boolean);
@@ -86,18 +67,18 @@ test("only one of two concurrent workers can acquire the dispatch lock", async (
 test("a stale or foreign worker cannot release another worker's lock", async () => {
   const reqDoc = await seedRequest();
 
-  const lockA = await acquireLock(reqDoc._id, "worker-A");
+  const lockA = await acquireDispatchLock(reqDoc._id, "worker-A");
   assert.ok(lockA);
 
   // Чужий worker намагається зняти lock
-  await releaseLock(reqDoc._id, "worker-B");
+  await releaseDispatchLock(reqDoc._id, "worker-B");
 
   let saved = await ServiceRequest.findById(reqDoc._id).lean();
   assert.equal(saved.dispatchLockOwner, "worker-A");
   assert.ok(saved.dispatchLockUntil);
 
   // Справжній власник знімає lock
-  await releaseLock(reqDoc._id, "worker-A");
+  await releaseDispatchLock(reqDoc._id, "worker-A");
 
   saved = await ServiceRequest.findById(reqDoc._id).lean();
   assert.equal(saved.dispatchLockOwner, null);
@@ -110,7 +91,7 @@ test("an expired lock can be recovered by a new worker", async () => {
     dispatchLockUntil: new Date(Date.now() - 5000), // прострочений на 5 с
   });
 
-  const recovered = await acquireLock(reqDoc._id, "worker-new");
+  const recovered = await acquireDispatchLock(reqDoc._id, "worker-new");
   assert.ok(recovered);
   assert.equal(recovered.dispatchLockOwner, "worker-new");
 });

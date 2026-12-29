@@ -220,14 +220,28 @@ export default function TicketOrdersTable() {
     e.preventDefault();
     if (!selectedOrder) return;
 
+    const isRejected = selectedOrder.status === "reject";
+
     setIsSaving(true);
     try {
-      const payload = {
+      const payload: {
+        userName: string;
+        userEmail: string;
+        bookingSeats?: number;
+        activeEventID?: string;
+      } = {
         userName: editForm.userName.trim(),
         userEmail: editForm.userEmail.trim(),
-        bookingSeats: Number(editForm.bookingSeats),
-        activeEventID: editForm.activeEventID.trim() || undefined,
       };
+
+      // Backend forbids changing seats or event slot for rejected orders
+      if (!isRejected) {
+        payload.bookingSeats = Number(editForm.bookingSeats);
+        const trimmedSlotId = editForm.activeEventID.trim();
+        if (trimmedSlotId) {
+          payload.activeEventID = trimmedSlotId;
+        }
+      }
 
       const res = await updateTicketOrderDetails(selectedOrder._id, payload);
       const updated = res.order;
@@ -235,14 +249,16 @@ export default function TicketOrdersTable() {
       const updatedFields: Partial<TicketOrderItem> = {
         userName: updated?.userName ?? payload.userName,
         userEmail: updated?.userEmail ?? payload.userEmail,
-        bookingSeats: updated?.bookingSeats ?? payload.bookingSeats,
-        priceTotal: updated?.priceTotal ?? selectedOrder.priceTotal,
-        activeEventID: selectedOrder.activeEventID
-          ? {
-              ...selectedOrder.activeEventID,
-              _id: payload.activeEventID || selectedOrder.activeEventID._id,
-            }
-          : undefined,
+        ...(!isRejected && {
+          bookingSeats: updated?.bookingSeats ?? payload.bookingSeats,
+          priceTotal: updated?.priceTotal ?? selectedOrder.priceTotal,
+          activeEventID: selectedOrder.activeEventID
+            ? {
+                ...selectedOrder.activeEventID,
+                _id: payload.activeEventID || selectedOrder.activeEventID._id,
+              }
+            : undefined,
+        }),
       };
 
       setSelectedOrder((prev) => (prev ? { ...prev, ...updatedFields } : prev));
@@ -612,7 +628,7 @@ export default function TicketOrdersTable() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
                 <div className="flex items-center gap-2">
-                  {selectedOrder.status !== "accept" && (
+                  {selectedOrder.status === "new" && (
                     <button
                       type="button"
                       disabled={updatingId === selectedOrder._id}
@@ -698,6 +714,7 @@ export default function TicketOrdersTable() {
                     type="number"
                     required
                     min="1"
+                    disabled={selectedOrder.status === "reject"}
                     value={editForm.bookingSeats}
                     onChange={(e) =>
                       setEditForm((p) => ({
@@ -705,7 +722,7 @@ export default function TicketOrdersTable() {
                         bookingSeats: e.target.value,
                       }))
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -716,6 +733,7 @@ export default function TicketOrdersTable() {
                 </label>
                 <input
                   type="text"
+                  disabled={selectedOrder.status === "reject"}
                   value={editForm.activeEventID}
                   onChange={(e) =>
                     setEditForm((p) => ({
@@ -724,7 +742,7 @@ export default function TicketOrdersTable() {
                     }))
                   }
                   placeholder="ActiveEvent ObjectId"
-                  className="w-full px-3 py-2 font-mono text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 font-mono text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                 />
               </div>
 

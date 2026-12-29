@@ -236,7 +236,12 @@ const ServiceRequestSchema = new Schema(
 
 ServiceRequestSchema.index(
   { client: 1, idempotencyKey: 1 },
-  { unique: true, sparse: true },
+  {
+    unique: true,
+    partialFilterExpression: {
+      idempotencyKey: { $type: "string" },
+    },
+  },
 );
 ServiceRequestSchema.index({ "location.geo": "2dsphere" });
 ServiceRequestSchema.index({ status: 1, category: 1, createdAt: -1 });

@@ -7,16 +7,35 @@ if (!JWT_SECRET?.trim()) throw new Error("Missing SECRET_KEY");
 export const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({ message: "No token provided" });
+    return res.status(401).json({
+      code: "TOKEN_MISSING",
+      message: "No token provided",
+    });
   }
 
   const token = authHeader.split(" ")[1];
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    if (typeof decoded.id !== "string" || !/^[a-f\d]{24}$/i.test(decoded.id)) {
-      return res.sendStatus(403);
-    }
 
+  // 1. Verify JWT separately from DB errors
+  let decoded;
+  try {
+    decoded = jwt.verify(token, JWT_SECRET);
+  } catch (err) {
+    const isExpired = err?.name === "TokenExpiredError";
+    return res.status(401).json({
+      code: isExpired ? "TOKEN_EXPIRED" : "INVALID_TOKEN",
+      message: isExpired ? "Token expired" : "Invalid token",
+    });
+  }
+
+  if (typeof decoded.id !== "string" || !/^[a-f\d]{24}$/i.test(decoded.id)) {
+    return res.status(401).json({
+      code: "INVALID_TOKEN",
+      message: "Invalid token payload",
+    });
+  }
+
+  // 2. Fetch current user state from MongoDB
+  try {
     const user = await User.findById(decoded.id)
       .select("role status tokenVersion")
       .lean();
@@ -28,7 +47,6 @@ export const verifyToken = async (req, res, next) => {
       });
     }
 
-    // Порівнюємо tokenVersion лише якщо він є в обох місцях (сумісність зі старими юзерами без поля -> 0)
     const dbVersion = user.tokenVersion ?? 0;
     const tokenVersion = decoded.tokenVersion ?? 0;
     if (dbVersion !== tokenVersion) {
@@ -41,19 +59,26 @@ export const verifyToken = async (req, res, next) => {
     req.user = {
       ...decoded,
       _id: decoded.id,
-      role: user.role, // завжди актуальна роль із БД
+      role: user.role, // always fresh role from DB
       tokenVersion: dbVersion,
     };
-    next();
+    return next();
   } catch (err) {
-    res.status(403).json({ message: "Invalid token" });
+    console.error("verifyToken DB error:", err);
+    return res.status(503).json({
+      code: "SERVICE_UNAVAILABLE",
+      message: "Authentication service temporarily unavailable",
+    });
   }
 };
 
 export const requireRole = (roles) => {
   return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ error: "Access denied" });
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        code: "FORBIDDEN",
+        error: "Access denied",
+      });
     }
     next();
   };

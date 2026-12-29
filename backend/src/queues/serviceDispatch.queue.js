@@ -105,7 +105,7 @@ export async function cancelOfferTimers(requestId, jti) {
  * Атомарно резервує замовлення для dispatch.
  * Дозволяє перехопити lock, якщо попередній уже прострочений.
  */
-async function acquireDispatchLock(requestId, lockOwner) {
+export async function acquireDispatchLock(requestId, lockOwner) {
   const now = new Date();
   const lockUntil = new Date(now.getTime() + DISPATCH_LOCK_MS);
 
@@ -132,7 +132,7 @@ async function acquireDispatchLock(requestId, lockOwner) {
 /**
  * Знімає lock ЛИШЕ якщо ним досі володіє цей worker (lockOwner).
  */
-async function releaseDispatchLock(requestId, lockOwner) {
+export async function releaseDispatchLock(requestId, lockOwner) {
   await ServiceRequest.updateOne(
     { _id: requestId, dispatchLockOwner: lockOwner },
     { $set: { dispatchLockUntil: null, dispatchLockOwner: null } },

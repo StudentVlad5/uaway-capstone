@@ -98,6 +98,14 @@ export const login = async (req, res) => {
       });
     }
 
+    // Major #4: block inactive/blocked users before issuing a JWT
+    if (user.status !== "active") {
+      return res.status(403).json({
+        code: "ACCOUNT_INACTIVE",
+        message: "Account is inactive or blocked",
+      });
+    }
+
     const token = jwt.sign(
       {
         id: user._id,
@@ -127,10 +135,42 @@ export const login = async (req, res) => {
   }
 };
 
-// User logout
+// User logout (Major #3: revoke active tokens via tokenVersion)
 export async function logout(req, res) {
-  res.status(200).json({
-    code: "LOGOUT_SUCCESS",
-    message: "Logged out successfully",
-  });
+  try {
+    const userId = req.user?._id || req.user?.id;
+
+    if (userId) {
+      await User.findByIdAndUpdate(userId, { $inc: { tokenVersion: 1 } });
+    } else {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        const token = authHeader.split(" ")[1];
+        try {
+          const decoded = jwt.verify(token, JWT_SECRET);
+          if (
+            typeof decoded.id === "string" &&
+            /^[a-f\d]{24}$/i.test(decoded.id)
+          ) {
+            await User.findByIdAndUpdate(decoded.id, {
+              $inc: { tokenVersion: 1 },
+            });
+          }
+        } catch {
+          // Expired or invalid token — still respond 200 to complete client logout
+        }
+      }
+    }
+
+    return res.status(200).json({
+      code: "LOGOUT_SUCCESS",
+      message: "Logged out successfully",
+    });
+  } catch (error) {
+    console.error("Logout error:", error);
+    return res.status(500).json({
+      code: "LOGOUT_ERROR",
+      message: "Server error during logout",
+    });
+  }
 }

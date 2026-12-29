@@ -14,6 +14,9 @@ import {
   dispatchToNextCandidate,
 } from "../queues/serviceDispatch.queue.js";
 import { sendClientAcceptedEmail } from "./dispatchEmail.service.js";
+import { toSpecialistRequestDTO } from "../helper/serviceRequestSerializer.js";
+import mongoose from "mongoose";
+import OutboxEvent from "../models/outboxEvent.model.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || process.env.SECRET_KEY;
 if (!JWT_SECRET || !JWT_SECRET.trim()) {
@@ -59,36 +62,75 @@ function computePayloadHash(body) {
 }
 
 /**
- * Applies an acceptance transition cleanly and notifies the client.
+ * Atomically accepts a pending offer and updates status & scoring snapshot.
+ * Throws 409 Conflict if the offer was already answered, cancelled, or expired.
  */
-async function finalizeAcceptance({
-  request,
-  attempt,
+async function acceptOfferAtomically({
+  requestId,
   specialist,
+  attempt,
+  offerTokenJti = null,
   responseChannel,
 }) {
   const now = new Date();
-  attempt.outcome = "accepted";
-  attempt.respondedAt = now;
-  attempt.responseChannel = responseChannel;
-
-  request.status = "accepted";
-  request.assignedSpecialist = specialist._id;
-  request.currentOfferSpecialist = null;
-  request.currentOfferExpiresAt = null;
-  request.acceptedAt = now;
-  request.scoringSnapshot = {
-    ...(request.scoringSnapshot || {}),
-    specialistRiskScoreAtAccept: specialist.performanceMetrics?.riskScore ?? 0,
-    winningMatchScore: attempt.matchScore ?? 100,
+  const attemptMatch = {
+    specialist: specialist._id,
+    outcome: "pending",
+    ...(offerTokenJti && { offerTokenJti }),
   };
 
-  await request.save();
-  await cancelOfferTimers(request._id, attempt.offerTokenJti);
+  const updated = await ServiceRequest.findOneAndUpdate(
+    {
+      _id: requestId,
+      status: "searching",
+      currentOfferSpecialist: specialist._id,
+      dispatchHistory: { $elemMatch: attemptMatch },
+    },
+    {
+      $set: {
+        status: "accepted",
+        assignedSpecialist: specialist._id,
+        currentOfferSpecialist: null,
+        currentOfferExpiresAt: null,
+        acceptedAt: now,
+        "scoringSnapshot.specialistRiskScoreAtAccept":
+          specialist.performanceMetrics?.riskScore ?? 0,
+        "scoringSnapshot.winningMatchScore": attempt?.matchScore ?? 100,
+        "dispatchHistory.$.outcome": "accepted",
+        "dispatchHistory.$.respondedAt": now,
+        "dispatchHistory.$.responseChannel": responseChannel,
+      },
+    },
+    { new: true },
+  );
 
+  if (!updated) {
+    throw new ServiceError(
+      409,
+      "OFFER_ALREADY_ANSWERED_OR_EXPIRED",
+      "This offer has already been answered, cancelled, or expired",
+    );
+  }
+
+  return { updated, now };
+}
+
+/**
+ * Runs post-acceptance side effects after the atomic state transition succeeds.
+ */
+async function handleAcceptedSideEffects({
+  updatedRequest,
+  attempt,
+  specialist,
+  offerTokenJti,
+  acceptedAt,
+}) {
+  await cancelOfferTimers(updatedRequest._id, offerTokenJti);
+
+  const offeredAtMs = new Date(attempt.offeredAt).getTime();
   const responseTimeSec = Math.max(
     1,
-    Math.round((now.getTime() - new Date(attempt.offeredAt).getTime()) / 1000),
+    Math.round((acceptedAt.getTime() - offeredAtMs) / 1000),
   );
   const prevAvg =
     specialist.performanceMetrics?.avgResponseTimeSec || responseTimeSec;
@@ -97,56 +139,71 @@ async function finalizeAcceptance({
   );
   await specialist.save();
 
-  const clientUser = await User.findById(request.client).select("email locale");
+  const clientUser = await User.findById(updatedRequest.client).select(
+    "email locale",
+  );
   if (clientUser?.email) {
     await sendClientAcceptedEmail({
       clientEmail: clientUser.email,
       clientLocale: clientUser.locale,
-      serviceRequest: request,
+      serviceRequest: updatedRequest,
       specialist,
     });
   }
-
-  return request;
 }
 
 /**
- * Applies a decline transition and immediately cascades to the next candidate.
+ * Atomically declines a pending offer.
+ * Throws 409 Conflict if the offer was already answered, cancelled, or expired.
  */
-async function finalizeDecline({
-  request,
-  attempt,
-  specialist,
+async function declineOfferAtomically({
+  requestId,
+  specialistId,
+  offerTokenJti = null,
   responseChannel,
   declineReasonCode = "other",
   declineReason = "",
-  setBusy = false,
 }) {
-  attempt.outcome = "declined";
-  attempt.respondedAt = new Date();
-  attempt.responseChannel = responseChannel;
-  attempt.declineReasonCode = declineReasonCode;
+  const now = new Date();
+  const attemptMatch = {
+    specialist: specialistId,
+    outcome: "pending",
+    ...(offerTokenJti && { offerTokenJti }),
+  };
+
+  const setFields = {
+    currentOfferSpecialist: null,
+    currentOfferExpiresAt: null,
+    "dispatchHistory.$.outcome": "declined",
+    "dispatchHistory.$.respondedAt": now,
+    "dispatchHistory.$.responseChannel": responseChannel,
+    "dispatchHistory.$.declineReasonCode": declineReasonCode,
+  };
+
   if (declineReason) {
-    attempt.declineReason = declineReason;
+    setFields["dispatchHistory.$.declineReason"] = declineReason;
   }
 
-  request.currentOfferSpecialist = null;
-  request.currentOfferExpiresAt = null;
-  await request.save();
+  const updated = await ServiceRequest.findOneAndUpdate(
+    {
+      _id: requestId,
+      status: "searching",
+      currentOfferSpecialist: specialistId,
+      dispatchHistory: { $elemMatch: attemptMatch },
+    },
+    { $set: setFields },
+    { new: true },
+  );
 
-  await cancelOfferTimers(request._id, attempt.offerTokenJti);
-
-  if (setBusy) {
-    specialist.availability = {
-      status: "busy",
-      updatedAt: new Date(),
-      vacationUntil: null,
-    };
-    await specialist.save();
+  if (!updated) {
+    throw new ServiceError(
+      409,
+      "OFFER_ALREADY_ANSWERED_OR_EXPIRED",
+      "This offer has already been answered, cancelled, or expired",
+    );
   }
 
-  await dispatchToNextCandidate(request._id);
-  return request;
+  return updated;
 }
 
 export async function createServiceRequestService({
@@ -307,32 +364,73 @@ export async function createServiceRequestService({
 
     const clientTrustScore = calculateClientTrustScore(clientUser);
 
-    const serviceRequest = await ServiceRequest.create({
-      idempotencyKey: idempotencyKey || undefined,
-      client: clientId,
-      dispatchMode,
-      currentOfferSpecialist:
-        dispatchMode === "direct" ? targetSpecialistId : null,
-      category,
-      title,
-      description,
-      attachments,
-      clientContact: {
-        name: clientContact?.name || clientUser.fullName,
-        phone: clientContact?.phone || clientUser.phone || "",
-        preferredMessenger: clientContact?.preferredMessenger || "phone",
-      },
-      location,
-      searchRadiusKm,
-      urgency,
-      scheduledDate,
-      estimatedBudget,
-      currency,
-      status: "searching",
-      scoringSnapshot: {
-        clientTrustScoreAtCreation: clientTrustScore,
-      },
-    });
+    const session = await mongoose.startSession();
+    let serviceRequest;
+    let outboxEvent;
+
+    try {
+      session.startTransaction();
+
+      const [createdRequest] = await ServiceRequest.create(
+        [
+          {
+            idempotencyKey: idempotencyKey || undefined,
+            client: clientId,
+            dispatchMode,
+            currentOfferSpecialist:
+              dispatchMode === "direct" ? targetSpecialistId : null,
+            category,
+            title,
+            description,
+            attachments,
+            clientContact: {
+              name: clientContact?.name || clientUser.fullName,
+              phone: clientContact?.phone || clientUser.phone || "",
+              preferredMessenger: clientContact?.preferredMessenger || "phone",
+            },
+            location,
+            searchRadiusKm,
+            urgency,
+            scheduledDate,
+            estimatedBudget,
+            currency,
+            status: "searching",
+            scoringSnapshot: {
+              clientTrustScoreAtCreation: clientTrustScore,
+            },
+          },
+        ],
+        { session },
+      );
+
+      const [createdOutbox] = await OutboxEvent.create(
+        [
+          {
+            type: "SERVICE_REQUEST_DISPATCH",
+            payload: { requestId: String(createdRequest._id) },
+            status: "pending",
+            nextRunAt: new Date(),
+          },
+        ],
+        { session },
+      );
+
+      clientUser.clientStats = {
+        ...(clientUser.clientStats || {}),
+        ordersCreated: (clientUser.clientStats?.ordersCreated || 0) + 1,
+        trustScore: clientTrustScore,
+      };
+      await clientUser.save({ session });
+
+      await session.commitTransaction();
+      serviceRequest = createdRequest;
+      outboxEvent = createdOutbox;
+    } catch (txError) {
+      await session.abortTransaction();
+      throw txError;
+    } finally {
+      session.endSession();
+    }
 
     if (cacheKey) {
       await redis.set(
@@ -348,14 +446,36 @@ export async function createServiceRequestService({
       lockAcquired = false;
     }
 
-    clientUser.clientStats = {
-      ...(clientUser.clientStats || {}),
-      ordersCreated: (clientUser.clientStats?.ordersCreated || 0) + 1,
-      trustScore: clientTrustScore,
-    };
-    await clientUser.save();
+    // Best-effort immediate dispatch (if this fails, cron processor will retry from OutboxEvent)
+    let dispatchResult = null;
+    try {
+      dispatchResult = await dispatchToNextCandidate(serviceRequest._id);
+      await OutboxEvent.updateOne(
+        { _id: outboxEvent._id },
+        {
+          $set: {
+            status: "processed",
+            processedAt: new Date(),
+            lockedUntil: null,
+            lastError: null,
+          },
+          $inc: { attempts: 1 },
+        },
+      );
+    } catch (dispatchErr) {
+      await OutboxEvent.updateOne(
+        { _id: outboxEvent._id },
+        {
+          $set: {
+            status: "pending",
+            nextRunAt: new Date(Date.now() + 60 * 1000),
+            lastError: dispatchErr?.message || "Immediate dispatch failed",
+          },
+          $inc: { attempts: 1 },
+        },
+      );
+    }
 
-    const dispatchResult = await dispatchToNextCandidate(serviceRequest._id);
     const updatedRequest = await ServiceRequest.findById(
       serviceRequest._id,
     ).populate(
@@ -473,11 +593,20 @@ export async function quickRespondToOfferService({
   }
 
   if (action === "accept") {
-    const updated = await finalizeAcceptance({
-      request,
+    const { updated, now } = await acceptOfferAtomically({
+      requestId: request._id,
+      specialist,
+      attempt,
+      offerTokenJti: payload.jti,
+      responseChannel: "email_magic_link",
+    });
+
+    await handleAcceptedSideEffects({
+      updatedRequest: updated,
       attempt,
       specialist,
-      responseChannel: "email_magic_link",
+      offerTokenJti: payload.jti,
+      acceptedAt: now,
     });
 
     return {
@@ -488,15 +617,27 @@ export async function quickRespondToOfferService({
     };
   }
 
-  await finalizeDecline({
-    request,
-    attempt,
-    specialist,
+  const updated = await declineOfferAtomically({
+    requestId: request._id,
+    specialistId: specialist._id,
+    offerTokenJti: payload.jti,
     responseChannel: "email_magic_link",
     declineReasonCode: reason,
     declineReason: comment,
-    setBusy: Boolean(setBusy),
   });
+
+  await cancelOfferTimers(updated._id, payload.jti);
+
+  if (setBusy) {
+    specialist.availability = {
+      status: "busy",
+      updatedAt: new Date(),
+      vacationUntil: null,
+    };
+    await specialist.save();
+  }
+
+  await dispatchToNextCandidate(updated._id);
 
   return {
     code: "OFFER_DECLINED",
@@ -552,12 +693,22 @@ export async function respondFromCabinetService({
   }
 
   if (action === "accept") {
-    const updated = await finalizeAcceptance({
-      request,
-      attempt,
+    const { updated, now } = await acceptOfferAtomically({
+      requestId: request._id,
       specialist,
+      attempt,
+      offerTokenJti: attempt.offerTokenJti,
       responseChannel: "web_cabinet",
     });
+
+    await handleAcceptedSideEffects({
+      updatedRequest: updated,
+      attempt,
+      specialist,
+      offerTokenJti: attempt.offerTokenJti,
+      acceptedAt: now,
+    });
+
     return {
       code: "OFFER_ACCEPTED",
       message: "Request accepted",
@@ -565,15 +716,27 @@ export async function respondFromCabinetService({
     };
   }
 
-  await finalizeDecline({
-    request,
-    attempt,
-    specialist,
+  const updated = await declineOfferAtomically({
+    requestId: request._id,
+    specialistId: specialist._id,
+    offerTokenJti: attempt.offerTokenJti,
     responseChannel: "web_cabinet",
     declineReasonCode: reason,
     declineReason: comment,
-    setBusy: Boolean(setBusy),
   });
+
+  await cancelOfferTimers(updated._id, attempt.offerTokenJti);
+
+  if (setBusy) {
+    specialist.availability = {
+      status: "busy",
+      updatedAt: new Date(),
+      vacationUntil: null,
+    };
+    await specialist.save();
+  }
+
+  await dispatchToNextCandidate(updated._id);
 
   return {
     code: "OFFER_DECLINED",
@@ -628,58 +791,9 @@ export async function getMyServiceRequestsService(userId) {
     return obj;
   });
 
-  const asSpecialist = asSpecialistRaw.map((doc) => {
-    const obj = doc.toObject();
-
-    const isAssignedToMe =
-      obj.assignedSpecialist &&
-      specialistIdStrings.has(String(obj.assignedSpecialist)) &&
-      ["accepted", "in_progress", "completed"].includes(obj.status);
-
-    const isPendingForMe =
-      obj.status === "searching" &&
-      obj.currentOfferSpecialist &&
-      specialistIdStrings.has(String(obj.currentOfferSpecialist));
-
-    const myAttempts = (obj.dispatchHistory || []).filter((item) =>
-      specialistIdStrings.has(String(item.specialist)),
-    );
-    const lastAttempt = myAttempts[myAttempts.length - 1];
-
-    let myOutcome = "declined";
-    if (isAssignedToMe) {
-      myOutcome = obj.status === "completed" ? "completed" : "accepted";
-    } else if (isPendingForMe) {
-      myOutcome = "pending";
-    } else if (lastAttempt?.outcome) {
-      myOutcome = lastAttempt.outcome;
-    }
-
-    if (!isAssignedToMe) {
-      delete obj.clientContact;
-      if (obj.client) {
-        obj.client = {
-          firstName: obj.client.firstName || "Client",
-        };
-      }
-    }
-
-    delete obj.dispatchHistory;
-
-    return {
-      ...obj,
-      myOutcome,
-      myAttemptMeta: lastAttempt
-        ? {
-            offeredAt: lastAttempt.offeredAt,
-            respondedAt: lastAttempt.respondedAt,
-            expiresAt: lastAttempt.expiresAt,
-            distanceKm: lastAttempt.distanceKm,
-            declineReasonCode: lastAttempt.declineReasonCode,
-          }
-        : null,
-    };
-  });
+  const asSpecialist = asSpecialistRaw.map((doc) =>
+    toSpecialistRequestDTO(doc.toObject(), specialistIdStrings),
+  );
 
   return {
     specialistProfiles: ownedSpecialists,

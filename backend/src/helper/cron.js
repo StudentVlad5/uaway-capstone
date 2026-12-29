@@ -6,11 +6,26 @@ cron.schedule("0 0,12 * * *", async () => {
 
   try {
     const now = new Date();
+    const startOfTodayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
 
     const result = await ActiveEvents.updateMany(
       {
         status: "active",
-        date: { $lt: now }, // Всі активні події, дата яких менша за поточну
+        $or: [
+          // New model: archive strictly after end time when endsAtUtc is present
+          { endsAtUtc: { $type: "date", $lt: now } },
+          // Legacy model fallback: only archive after the whole day has passed
+          {
+            endsAtUtc: { $exists: false },
+            date: { $lt: startOfTodayUtc },
+          },
+          {
+            endsAtUtc: null,
+            date: { $lt: startOfTodayUtc },
+          },
+        ],
       },
       {
         $set: { status: "archived" },

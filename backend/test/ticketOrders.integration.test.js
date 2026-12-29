@@ -8,9 +8,10 @@ import { ActiveEvents } from "../src/models/activeEvents.model.js";
 import { createOrder } from "../src/controllers/orders.controller.js";
 import { updateTicketOrderStatus } from "../src/controllers/ticketOrderCabinet.controller.js";
 
-const TEST_MONGO_URI =
-  process.env.TEST_MONGODB_URI ||
-  "mongodb://127.0.0.1:27017/uaway_test?replicaSet=rs0&directConnection=true";
+import {
+  connectTestDatabase,
+  disconnectAndDropTestDatabase,
+} from "./testDatabase.js";
 
 function mockRes() {
   const res = {
@@ -35,12 +36,12 @@ function mockRes() {
 const adminUser = { _id: new mongoose.Types.ObjectId(), role: "admin" };
 
 before(async () => {
-  await mongoose.connect(TEST_MONGO_URI);
+  await connectTestDatabase();
+  await Promise.all([Order.init(), Events.init(), ActiveEvents.init()]);
 });
 
 after(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
+  await disconnectAndDropTestDatabase();
 });
 
 beforeEach(async () => {
@@ -107,7 +108,7 @@ test("new -> reject returns seats once, repeated reject is idempotent, reject ->
     },
     createRes,
   );
-  assert.equal(createRes.statusCode, 201);
+  assert.equal(createRes.statusCode, 201, JSON.stringify(createRes.body));
   const orderId = createRes.body._id;
 
   let slot = await ActiveEvents.findById(activeEvent._id).lean();
