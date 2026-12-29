@@ -62,6 +62,7 @@ services:
       - .env
     environment:
       - PORT=3030
+      - TEST_MONGODB_URI=mongodb://mongo:27017/uaway_test?replicaSet=rs0&directConnection=true
     volumes:
       - ./backend:/app
       - /app/node_modules

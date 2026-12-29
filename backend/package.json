@@ -15,7 +15,8 @@
     "multer-storage-cloudinary": "^4.0.0",
     "node-cron": "^4.2.1",
     "nodemailer": "^7.0.12",
-    "rrule": "^2.8.1"
+    "rrule": "^2.8.1",
+    "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
@@ -28,8 +29,8 @@
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "docker:test:unit": "docker compose exec backend npm run test:unit",
-    "docker:test:integration": "docker compose exec -e TEST_MONGODB_URI=mongodb://mongo:27017/uaway_test?replicaSet=rs0&directConnection=true backend npm run test:integration",
-    "docker:test:all": "docker compose exec -e TEST_MONGODB_URI=mongodb://mongo:27017/uaway_test?replicaSet=rs0&directConnection=true backend npm run test:all",
+    "docker:test:integration": "docker compose exec backend npm run test:integration",
+    "docker:test:all": "docker compose exec backend npm run test:all",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down"
   },

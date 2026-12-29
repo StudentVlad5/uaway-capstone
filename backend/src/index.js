@@ -1,4 +1,6 @@
 import "dotenv/config";
+import swaggerUi from "swagger-ui-express";
+import { swaggerSpec } from "./config/swagger.js";
 
 import express from "express";
 import cors from "cors";
@@ -68,7 +70,7 @@ const isProd = status === "production";
 app.set("trust proxy", 1);
 
 // Security headers
-app.use(helmet());
+app.use(helmet({ contentSecurityPolicy: false }));
 
 app.use(logger(isProd ? "short" : "dev"));
 
@@ -108,6 +110,10 @@ app.get("/health", async (req, res) => {
     uptimeSec: Math.round(process.uptime()),
   });
 });
+
+// --- Swagger / OpenAPI Docs ---
+app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Ensure MongoDB connection is ready BEFORE any API route executes
 app.use("/api", async (req, res, next) => {
