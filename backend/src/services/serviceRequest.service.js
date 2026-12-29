@@ -84,6 +84,10 @@ async function acceptOfferAtomically({
       _id: requestId,
       status: "searching",
       currentOfferSpecialist: specialist._id,
+      $or: [
+        { currentOfferExpiresAt: null },
+        { currentOfferExpiresAt: { $gt: now } },
+      ],
       dispatchHistory: { $elemMatch: attemptMatch },
     },
     {
@@ -447,9 +451,10 @@ export async function createServiceRequestService({
     }
 
     // Best-effort immediate dispatch (if this fails, cron processor will retry from OutboxEvent)
-    let dispatchResult = null;
+    let dispatchStatus = "NO_MATCH";
     try {
-      dispatchResult = await dispatchToNextCandidate(serviceRequest._id);
+      const dispatchResult = await dispatchToNextCandidate(serviceRequest._id);
+      dispatchStatus = dispatchResult ? "DISPATCHED" : "NO_MATCH";
       await OutboxEvent.updateOne(
         { _id: outboxEvent._id },
         {
@@ -463,12 +468,13 @@ export async function createServiceRequestService({
         },
       );
     } catch (dispatchErr) {
+      dispatchStatus = "PENDING_RETRY";
       await OutboxEvent.updateOne(
         { _id: outboxEvent._id },
         {
           $set: {
             status: "pending",
-            nextRunAt: new Date(Date.now() + 60 * 1000),
+            nextRunAt: new Date(Date.now() + 30 * 1000),
             lastError: dispatchErr?.message || "Immediate dispatch failed",
           },
           $inc: { attempts: 1 },
@@ -483,15 +489,26 @@ export async function createServiceRequestService({
       "name specialistCode entityType rating",
     );
 
+    const responseMeta = {
+      DISPATCHED: {
+        code: "SERVICE_REQUEST_CREATED_AND_DISPATCHED",
+        message: "Service request created and dispatched",
+      },
+      PENDING_RETRY: {
+        code: "SERVICE_REQUEST_CREATED_PENDING_RETRY",
+        message: "Service request created and queued for specialist search",
+      },
+      NO_MATCH: {
+        code: "SERVICE_REQUEST_CREATED_NO_MATCH",
+        message:
+          "Service request created, but no available specialists matched criteria",
+      },
+    }[dispatchStatus];
+
     return {
       status: 201,
       payload: {
-        code: dispatchResult
-          ? "SERVICE_REQUEST_CREATED_AND_DISPATCHED"
-          : "SERVICE_REQUEST_CREATED_NO_MATCH",
-        message: dispatchResult
-          ? "Service request created and dispatched"
-          : "Service request created, but no available specialists matched criteria",
+        ...responseMeta,
         serviceRequest: updatedRequest,
       },
     };

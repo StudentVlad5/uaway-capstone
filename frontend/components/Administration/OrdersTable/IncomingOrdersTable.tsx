@@ -260,7 +260,7 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                           {item.title}
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5">
-                          {item.location?.city || "—"}
+                          {item.location?.city ?? item.city ?? "—"}
                           {item.estimatedBudget
                             ? ` · €${item.estimatedBudget}`
                             : ""}

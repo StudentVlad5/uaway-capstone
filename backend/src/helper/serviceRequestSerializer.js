@@ -59,6 +59,9 @@ export function toSpecialistRequestDTO(request, specialistIdStrings) {
     description: request.description,
     category: request.category,
     status: request.status,
+    urgency: request.urgency,
+    scheduledDate: request.scheduledDate ?? null,
+    currency: request.currency,
     city: request.location?.city ?? null,
     estimatedBudget: request.estimatedBudget,
     agreedPrice: request.agreedPrice,
@@ -86,4 +89,20 @@ export function toSpecialistRequestDTO(request, specialistIdStrings) {
       location: request.location,
     }),
   };
+}
+
+/**
+ * Single entry point for serializing ServiceRequest responses.
+ * Admins receive the full document; specialists receive the allow-list DTO.
+ */
+export function serializeRequestForUser(request, user, specialistIds = []) {
+  const data = request?.toObject ? request.toObject() : request;
+  if (user?.role === "admin") {
+    return data;
+  }
+  const idSet =
+    specialistIds instanceof Set
+      ? specialistIds
+      : new Set(specialistIds.map((id) => String(id)));
+  return toSpecialistRequestDTO(data, idSet);
 }

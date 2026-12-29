@@ -18,6 +18,7 @@ export interface ServiceRequestItem {
   agreedPrice?: number;
   createdAt: string;
   notificationStatus?: "pending" | "sent" | "failed";
+  city?: string;
   location?: {
     city?: string;
     address?: string;

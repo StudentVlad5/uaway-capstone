@@ -23,7 +23,7 @@
   },
   "scripts": {
     "test": "npm run test:unit",
-    "test:unit": "node --test test/domain.test.js test/serviceRequestState.test.js test/authTokenVersion.test.js",
+    "test:unit": "node --test test/domain.test.js test/serviceRequestState.test.js test/authTokenVersion.test.js test/serviceRequestSerializer.test.js",
     "test:integration": "node --test --test-concurrency=1 --test-force-exit test/ticketOrders.integration.test.js test/dispatchLock.integration.test.js",
     "test:all": "npm run test:unit && npm run test:integration",
     "start": "node src/index.js",

@@ -85,7 +85,11 @@ interface SpecialistOrderItem {
   urgency: string;
   estimatedBudget?: number;
   createdAt: string;
-  location: { address: string; city: string };
+  city?: string | null;
+  location?: {
+    address: string;
+    city: string;
+  };
   clientContact?: {
     name: string;
     phone: string;
@@ -669,7 +673,7 @@ export default function MyServiceRequestsPanel() {
                   <div className="flex flex-wrap gap-4 text-xs font-semibold text-slate-600">
                     <span className="inline-flex items-center gap-1">
                       <MapPin size={14} className="text-ua-blue" />
-                      {job.location.address}
+                      {job.location?.address ?? job.city ?? "—"}
                     </span>
                     {job.estimatedBudget && (
                       <span className="inline-flex items-center gap-1">

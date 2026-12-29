@@ -8,7 +8,10 @@ import {
   parsePagination,
   buildSafeSearchRegex,
 } from "../helper/serviceRequestState.js";
-import { toSpecialistRequestDTO } from "../helper/serviceRequestSerializer.js";
+import {
+  toSpecialistRequestDTO,
+  serializeRequestForUser,
+} from "../helper/serviceRequestSerializer.js";
 
 /**
  * GET /api/service-requests/incoming
@@ -192,7 +195,13 @@ export const updateServiceRequestStatus = async (req, res, next) => {
 
     // 2. Ідемпотентний повтор із тим самим статусом — не шлемо лист повторно
     if (request.status === status) {
-      return res.json({ serviceRequest: request });
+      return res.json({
+        serviceRequest: serializeRequestForUser(
+          request,
+          req.user,
+          req.specialistIds,
+        ),
+      });
     }
 
     // 3. Окремий рівень: State Machine (перевірка допустимості переходу)
@@ -264,7 +273,13 @@ export const updateServiceRequestStatus = async (req, res, next) => {
       await updated.save();
     }
 
-    res.json({ serviceRequest: updated });
+    res.json({
+      serviceRequest: serializeRequestForUser(
+        updated,
+        req.user,
+        req.specialistIds,
+      ),
+    });
   } catch (err) {
     if (err.name === "CastError") return res.sendStatus(400);
     next(err);
@@ -385,11 +400,15 @@ export const updateServiceRequestDetails = async (req, res, next) => {
     const isAdmin = req.user.role === "admin";
     if (!isAdmin) {
       const myIds = (req.specialistIds || []).map(String);
-      const isOwner =
-        myIds.includes(String(request.assignedSpecialist)) ||
-        myIds.includes(String(request.currentOfferSpecialist));
-      if (!isOwner) {
-        return res.status(403).json({ message: "Forbidden" });
+      const isAssigned =
+        Boolean(request.assignedSpecialist) &&
+        myIds.includes(String(request.assignedSpecialist));
+      if (!isAssigned) {
+        return res.status(403).json({
+          code: "FORBIDDEN_NOT_ASSIGNED",
+          message:
+            "Only the assigned specialist or admin can edit request details",
+        });
       }
     }
 
@@ -412,7 +431,7 @@ export const updateServiceRequestDetails = async (req, res, next) => {
       request.agreedPrice = Number(agreedPrice);
     }
 
-    if (location && typeof location === "object") {
+    if (isAdmin && location && typeof location === "object") {
       if (typeof location.address === "string" && location.address.trim()) {
         request.location.address = location.address.trim();
       }
@@ -424,7 +443,7 @@ export const updateServiceRequestDetails = async (req, res, next) => {
       }
     }
 
-    if (clientContact && typeof clientContact === "object") {
+    if (isAdmin && clientContact && typeof clientContact === "object") {
       if (typeof clientContact.name === "string" && clientContact.name.trim()) {
         request.clientContact.name = clientContact.name.trim();
       }
@@ -445,7 +464,13 @@ export const updateServiceRequestDetails = async (req, res, next) => {
     }
 
     await request.save();
-    res.json({ serviceRequest: request });
+    res.json({
+      serviceRequest: serializeRequestForUser(
+        request,
+        req.user,
+        req.specialistIds,
+      ),
+    });
   } catch (err) {
     if (err.name === "CastError") return res.sendStatus(400);
     next(err);

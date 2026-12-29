@@ -30,6 +30,7 @@ import statsRouter from "./routes/stats.routes.js";
 import eventScheduleRoutes from "./routes/eventSchedule.routes.js";
 
 import { startModerationWorker } from "./workers/moderationWorker.js";
+import { startOutboxWorker } from "./workers/outbox.worker.js";
 import { startServiceDispatchWorker } from "./queues/serviceDispatch.queue.js";
 
 import "./helper/cron.js";
@@ -187,6 +188,7 @@ if (shouldStartServer) {
       if (process.env.ENABLE_WORKER !== "false") {
         startModerationWorker();
         startServiceDispatchWorker();
+        startOutboxWorker();
       }
 
       const server = app.listen(PORT, "0.0.0.0", () => {
