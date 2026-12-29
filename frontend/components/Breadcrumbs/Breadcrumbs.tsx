@@ -10,7 +10,7 @@ export default function Breadcrumbs({
   customLabels?: Record<string, string>;
 }) {
   const pathname = usePathname();
-  const t = useTranslations("navigation");
+  const t = useTranslations("nav");
   const segments = pathname.split("/").filter((segment) => segment !== "");
 
   return (

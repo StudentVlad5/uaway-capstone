@@ -3,7 +3,15 @@
 import React, { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, User, Mail, Ticket, Loader2, ShieldCheck } from "lucide-react";
+import {
+  X,
+  User,
+  Mail,
+  Phone,
+  Ticket,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 import { creatPublicOrder } from "@/helper/api/getPublicData";
 import { onSuccess } from "@/lib/Messages/NotifyMessages";
 
@@ -28,6 +36,7 @@ const BookingModal = ({
   const [formData, setFormData] = useState({
     userName: "",
     userEmail: "",
+    userPhone: "",
     bookingSeats: 1,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,8 +66,9 @@ const BookingModal = ({
     const orderData = {
       eventId: eventData.eventId,
       activeEventID: eventData.activeEventId,
-      userName: formData.userName,
-      userEmail: formData.userEmail,
+      userName: formData.userName.trim(),
+      userEmail: formData.userEmail.trim(),
+      userPhone: formData.userPhone.trim(),
       bookingSeats: formData.bookingSeats,
       priceTotal: totalPrice,
     };
@@ -173,6 +183,33 @@ const BookingModal = ({
                     value={formData.userEmail}
                     onChange={(e) =>
                       setFormData({ ...formData, userEmail: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Phone (optional) */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="userPhone"
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-500"
+                >
+                  {t.has("phone") ? t("phone") : "Phone (optional)"}
+                </label>
+                <div className="relative">
+                  <Phone
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                  />
+                  <input
+                    id="userPhone"
+                    type="tel"
+                    placeholder="+31 6 12345678"
+                    pattern="^\+?[\d\s\-()]{7,20}$"
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    value={formData.userPhone}
+                    onChange={(e) =>
+                      setFormData({ ...formData, userPhone: e.target.value })
                     }
                   />
                 </div>

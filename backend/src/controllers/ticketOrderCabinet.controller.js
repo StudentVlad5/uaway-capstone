@@ -41,7 +41,7 @@ export const getOrganizerTicketOrders = async (req, res, next) => {
     }
     if (status && status !== "all") filter.status = status;
     if (rx) {
-      filter.$or = [{ userName: rx }, { userEmail: rx }];
+      filter.$or = [{ userName: rx }, { userEmail: rx }, { userPhone: rx }];
     }
 
     const skip = (Number(page) - 1) * Number(limit);
@@ -225,7 +225,8 @@ export const updateTicketOrderStatus = async (req, res, next) => {
  * Заборонено змінювати місця/слот для вже відхиленого ("reject") замовлення
  */
 export const updateTicketOrderDetails = async (req, res, next) => {
-  const { bookingSeats, activeEventID, userName, userEmail } = req.body;
+  const { bookingSeats, activeEventID, userName, userEmail, userPhone } =
+    req.body;
   const fail = (status, message) => {
     throw Object.assign(new Error(message), { status });
   };
@@ -287,6 +288,10 @@ export const updateTicketOrderDetails = async (req, res, next) => {
 
       if (typeof userName === "string") current.userName = userName.trim();
       if (typeof userEmail === "string") current.userEmail = userEmail.trim();
+      if (userPhone !== undefined) {
+        current.userPhone =
+          typeof userPhone === "string" ? userPhone.trim() : "";
+      }
       return current.save({ session });
     });
 

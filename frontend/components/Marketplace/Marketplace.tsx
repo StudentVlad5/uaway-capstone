@@ -9,7 +9,7 @@ import { ArrowUpRight } from "lucide-react";
 import { MarketplaceCard } from "./MarketplaceCard";
 import { MarketplaceCardSkeleton } from "./MarketplaceCardSkeleton";
 import { Link } from "@/navigation";
-import { ProductApi, ServiceApi, IMarketItem } from "@/helper/types/market";
+import { ServiceApi, IMarketItem } from "@/helper/types/market";
 import { motion } from "framer-motion";
 import { container, it } from "@/helper/CONST";
 

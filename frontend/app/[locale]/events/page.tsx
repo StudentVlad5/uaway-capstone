@@ -2,7 +2,6 @@ import { Metadata } from "next";
 import { getPublicActiveEvents } from "@/helper/api/getPublicData";
 import EventList from "@/components/ClientEvents/EventList";
 import { getTranslations } from "next-intl/server"; // Для серверних компонентів
-import { IActiveEvent } from "@/helper/types/activeEvent";
 import { SEO_URL } from "@/helper/CONST";
 
 type Props = {

@@ -35,6 +35,8 @@ import {
 } from "@/helper/api/cabinetOrdersApi";
 import type { Lang } from "@/helper/types/common";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3030/api";
+
 interface TicketOrderItem {
   _id: string;
   eventId?: {
@@ -49,15 +51,27 @@ interface TicketOrderItem {
   };
   userName: string;
   userEmail: string;
+  userPhone?: string;
   bookingSeats: number;
   priceTotal: number;
   status: "new" | "accept" | "reject";
   createdAt: string;
 }
 
+interface EventSlotOption {
+  _id: string;
+  date?: string;
+  time?: string;
+  price?: number;
+  vacancies?: number;
+  seats?: number;
+  status?: string;
+}
+
 interface EditTicketForm {
   userName: string;
   userEmail: string;
+  userPhone: string;
   bookingSeats: string;
   activeEventID: string;
 }
@@ -84,9 +98,12 @@ export default function TicketOrdersTable() {
   );
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [eventSlots, setEventSlots] = useState<EventSlotOption[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
   const [editForm, setEditForm] = useState<EditTicketForm>({
     userName: "",
     userEmail: "",
+    userPhone: "",
     bookingSeats: "1",
     activeEventID: "",
   });
@@ -166,6 +183,42 @@ export default function TicketOrdersTable() {
     fetchData();
   }, [fetchData]);
 
+  // Підвантаження доступних дат (слотів) події для dropdown у модалці редагування
+  useEffect(() => {
+    const eventId = selectedOrder?.eventId?._id;
+    if (!isModalOpen || !isEditing || !eventId) return;
+
+    let cancelled = false;
+    const loadSlots = async () => {
+      setSlotsLoading(true);
+      try {
+        const res = await axios.get(`${API_URL}/active-events`, {
+          params: { eventId, limit: 100 },
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+
+        const raw =
+          res.data?.data ||
+          res.data?.items ||
+          (Array.isArray(res.data) ? res.data : []);
+
+        if (!cancelled) {
+          setEventSlots(Array.isArray(raw) ? raw : []);
+        }
+      } catch (err) {
+        console.error("Failed to load event slots:", err);
+        if (!cancelled) setEventSlots([]);
+      } finally {
+        if (!cancelled) setSlotsLoading(false);
+      }
+    };
+
+    loadSlots();
+    return () => {
+      cancelled = true;
+    };
+  }, [isModalOpen, isEditing, selectedOrder?.eventId?._id, token]);
+
   const handleStatusChange = async (
     orderId: string,
     newStatus: "new" | "accept" | "reject",
@@ -199,9 +252,11 @@ export default function TicketOrdersTable() {
   const openDetails = (item: TicketOrderItem) => {
     setSelectedOrder(item);
     setIsEditing(false);
+    setEventSlots([]);
     setEditForm({
       userName: item.userName || "",
       userEmail: item.userEmail || "",
+      userPhone: item.userPhone || "",
       bookingSeats: String(item.bookingSeats ?? 1),
       activeEventID:
         typeof item.activeEventID === "string"
@@ -227,11 +282,13 @@ export default function TicketOrdersTable() {
       const payload: {
         userName: string;
         userEmail: string;
+        userPhone: string;
         bookingSeats?: number;
         activeEventID?: string;
       } = {
         userName: editForm.userName.trim(),
         userEmail: editForm.userEmail.trim(),
+        userPhone: editForm.userPhone.trim(),
       };
 
       // Backend forbids changing seats or event slot for rejected orders
@@ -246,18 +303,30 @@ export default function TicketOrdersTable() {
       const res = await updateTicketOrderDetails(selectedOrder._id, payload);
       const updated = res.order;
 
+      const selectedSlot = eventSlots.find(
+        (s) =>
+          s._id === (payload.activeEventID || selectedOrder.activeEventID?._id),
+      );
+
       const updatedFields: Partial<TicketOrderItem> = {
         userName: updated?.userName ?? payload.userName,
         userEmail: updated?.userEmail ?? payload.userEmail,
+        userPhone: updated?.userPhone ?? payload.userPhone,
         ...(!isRejected && {
           bookingSeats: updated?.bookingSeats ?? payload.bookingSeats,
           priceTotal: updated?.priceTotal ?? selectedOrder.priceTotal,
-          activeEventID: selectedOrder.activeEventID
+          activeEventID: selectedSlot
             ? {
-                ...selectedOrder.activeEventID,
-                _id: payload.activeEventID || selectedOrder.activeEventID._id,
+                _id: selectedSlot._id,
+                date: selectedSlot.date,
+                price: selectedSlot.price,
               }
-            : undefined,
+            : selectedOrder.activeEventID
+              ? {
+                  ...selectedOrder.activeEventID,
+                  _id: payload.activeEventID || selectedOrder.activeEventID._id,
+                }
+              : undefined,
         }),
       };
 
@@ -285,6 +354,10 @@ export default function TicketOrdersTable() {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const fromItem = total === 0 ? 0 : (page - 1) * limit + 1;
   const toItem = Math.min(page * limit, total);
+
+  const currentSlotId = selectedOrder?.activeEventID?._id;
+  const hasCurrentSlotInList =
+    currentSlotId && eventSlots.some((s) => s._id === currentSlotId);
 
   return (
     <div className="space-y-6">
@@ -421,6 +494,11 @@ export default function TicketOrdersTable() {
                         <div className="text-xs text-slate-500">
                           {order.userEmail}
                         </div>
+                        {order.userPhone && (
+                          <div className="text-xs text-slate-400 tabular-nums">
+                            {order.userPhone}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3.5 align-middle text-right font-bold text-slate-700 tabular-nums">
@@ -602,6 +680,11 @@ export default function TicketOrdersTable() {
                   <p className="text-xs text-slate-500">
                     {selectedOrder.userEmail}
                   </p>
+                  {selectedOrder.userPhone && (
+                    <p className="text-xs text-slate-500 tabular-nums mt-0.5">
+                      {selectedOrder.userPhone}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
@@ -705,7 +788,23 @@ export default function TicketOrdersTable() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    {t.has("User phone") ? t("User phone") : "Phone (optional)"}
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="+31 6 12345678"
+                    pattern="^\+?[\d\s\-()]{7,20}$"
+                    value={editForm.userPhone}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, userPhone: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1">
                     {t("Seats")}
@@ -731,9 +830,8 @@ export default function TicketOrdersTable() {
                 <label className="block text-xs font-bold text-slate-600 mb-1">
                   {t("Event slot ID")}
                 </label>
-                <input
-                  type="text"
-                  disabled={selectedOrder.status === "reject"}
+                <select
+                  disabled={selectedOrder.status === "reject" || slotsLoading}
                   value={editForm.activeEventID}
                   onChange={(e) =>
                     setEditForm((p) => ({
@@ -741,9 +839,46 @@ export default function TicketOrdersTable() {
                       activeEventID: e.target.value,
                     }))
                   }
-                  placeholder="ActiveEvent ObjectId"
-                  className="w-full px-3 py-2 font-mono text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
-                />
+                  className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-blue-600 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                >
+                  {!hasCurrentSlotInList &&
+                    selectedOrder.activeEventID?._id && (
+                      <option value={selectedOrder.activeEventID._id}>
+                        {selectedOrder.activeEventID.date
+                          ? new Date(
+                              selectedOrder.activeEventID.date,
+                            ).toLocaleDateString(locale)
+                          : selectedOrder.activeEventID._id}
+                        {selectedOrder.activeEventID.price !== undefined
+                          ? ` · €${selectedOrder.activeEventID.price}`
+                          : ""}
+                      </option>
+                    )}
+
+                  {eventSlots.map((slot) => {
+                    const dateLabel = slot.date
+                      ? new Date(slot.date).toLocaleDateString(locale)
+                      : slot._id;
+                    const timeLabel = slot.time ? ` ${slot.time}` : "";
+                    const priceLabel =
+                      slot.price !== undefined ? ` · €${slot.price}` : "";
+                    const seatsLabel =
+                      slot.vacancies !== undefined
+                        ? ` · ${slot.vacancies} free`
+                        : "";
+
+                    return (
+                      <option key={slot._id} value={slot._id}>
+                        {`${dateLabel}${timeLabel}${priceLabel}${seatsLabel}`}
+                      </option>
+                    );
+                  })}
+                </select>
+                {slotsLoading && (
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {t("Loading")}...
+                  </p>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">

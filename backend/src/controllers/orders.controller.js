@@ -24,7 +24,8 @@ function isScheduleSlotDuplicateError(err) {
  * into real ActiveEvent documents inside the transaction.
  */
 export const createOrder = async (req, res) => {
-  const { activeEventID, bookingSeats, userName, userEmail } = req.body;
+  const { activeEventID, bookingSeats, userName, userEmail, userPhone } =
+    req.body;
 
   let seatsToBook;
   try {
@@ -135,6 +136,7 @@ export const createOrder = async (req, res) => {
             eventId: updatedEvent.eventId,
             userName,
             userEmail,
+            userPhone: typeof userPhone === "string" ? userPhone.trim() : "",
             bookingSeats: seatsToBook,
             priceTotal: calculatedTotal,
           },
@@ -200,7 +202,7 @@ export const getOrderById = async (req, res) => {
 // Order Update (Adjustment)
 export const updateOrder = async (req, res) => {
   const { id } = req.params;
-  const { bookingSeats, userName, userEmail } = req.body;
+  const { bookingSeats, userName, userEmail, userPhone } = req.body;
 
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -246,6 +248,9 @@ export const updateOrder = async (req, res) => {
 
     if (userName !== undefined) order.userName = userName;
     if (userEmail !== undefined) order.userEmail = userEmail;
+    if (userPhone !== undefined) {
+      order.userPhone = typeof userPhone === "string" ? userPhone.trim() : "";
+    }
 
     await order.save({ session });
 

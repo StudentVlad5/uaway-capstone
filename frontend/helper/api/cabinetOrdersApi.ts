@@ -110,6 +110,7 @@ export const updateTicketOrderDetails = async (
     activeEventID?: string;
     userName?: string;
     userEmail?: string;
+    userPhone?: string;
   },
 ) => {
   const { data } = await api.patch(`/orders/${id}/details`, payload);
