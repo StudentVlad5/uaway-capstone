@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { normalizeLanguages } from "../helper/normalizeLanguages.js";
+import { computeEventUtcBounds } from "../helper/eventDateTime.js";
 const { Schema, model } = mongoose;
 
 const ActiveEventsSchema = new Schema(
@@ -57,9 +58,42 @@ const ActiveEventsSchema = new Schema(
       default: null,
       trim: true,
     },
+    timezone: {
+      type: String,
+      default: "Europe/Amsterdam",
+      trim: true,
+    },
+    startsAtUtc: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    endsAtUtc: {
+      type: Date,
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true, versionKey: false },
 );
+
+ActiveEventsSchema.pre("save", function (next) {
+  if (
+    this.isNew ||
+    this.isModified("date") ||
+    this.isModified("time") ||
+    this.isModified("timezone")
+  ) {
+    const { startsAtUtc, endsAtUtc } = computeEventUtcBounds({
+      date: this.date,
+      time: this.time,
+      timezone: this.timezone || "Europe/Amsterdam",
+    });
+    this.startsAtUtc = startsAtUtc;
+    this.endsAtUtc = endsAtUtc;
+  }
+  next();
+});
 
 // Prevent duplicate materialized instances for the same schedule and date.
 // partialFilterExpression ensures standalone events (scheduleId: null) are ignored.
