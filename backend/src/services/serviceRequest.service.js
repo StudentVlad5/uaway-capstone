@@ -65,7 +65,7 @@ function computePayloadHash(body) {
  * Atomically accepts a pending offer and updates status & scoring snapshot.
  * Throws 409 Conflict if the offer was already answered, cancelled, or expired.
  */
-async function acceptOfferAtomically({
+export async function acceptOfferAtomically({
   requestId,
   specialist,
   attempt,
@@ -122,7 +122,7 @@ async function acceptOfferAtomically({
 /**
  * Runs post-acceptance side effects after the atomic state transition succeeds.
  */
-async function handleAcceptedSideEffects({
+export async function handleAcceptedSideEffects({
   updatedRequest,
   attempt,
   specialist,

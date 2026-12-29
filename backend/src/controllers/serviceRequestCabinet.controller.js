@@ -12,6 +12,10 @@ import {
   toSpecialistRequestDTO,
   serializeRequestForUser,
 } from "../helper/serviceRequestSerializer.js";
+import {
+  acceptOfferAtomically,
+  handleAcceptedSideEffects,
+} from "../services/serviceRequest.service.js";
 
 /**
  * GET /api/service-requests/incoming
@@ -211,7 +215,61 @@ export const updateServiceRequestStatus = async (req, res, next) => {
         message: `Cannot change status from ${request.status} to ${status}`,
       });
     }
+    // 3b. Централізоване прийняття пропозиції для спеціаліста
+    if (!isAdmin && status === "accepted" && request.status === "searching") {
+      const specialist = await Specialist.findById(
+        request.currentOfferSpecialist,
+      );
+      const myIds = (req.specialistIds || []).map(String);
 
+      if (!specialist || !myIds.includes(String(specialist._id))) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      const attempt = [...(request.dispatchHistory || [])]
+        .reverse()
+        .find(
+          (item) =>
+            String(item.specialist) === String(specialist._id) &&
+            item.outcome === "pending",
+        );
+
+      if (!attempt) {
+        return res.status(409).json({
+          code: "NO_PENDING_OFFER",
+          message: "No pending offer found",
+        });
+      }
+
+      const { updated, now } = await acceptOfferAtomically({
+        requestId: request._id,
+        specialist,
+        attempt,
+        offerTokenJti: attempt.offerTokenJti,
+        responseChannel: "status_endpoint",
+      });
+
+      if (typeof agreedPrice === "number" && agreedPrice >= 0) {
+        updated.agreedPrice = agreedPrice;
+        await updated.save();
+      }
+
+      await handleAcceptedSideEffects({
+        updatedRequest: updated,
+        attempt,
+        specialist,
+        offerTokenJti: attempt.offerTokenJti,
+        acceptedAt: now,
+      });
+
+      return res.json({
+        serviceRequest: serializeRequestForUser(
+          updated,
+          req.user,
+          req.specialistIds,
+        ),
+      });
+    }
     const previousStatus = request.status;
     const updateSet = { status };
 
