@@ -1069,6 +1069,8 @@
     "cloneSubmitting": "Tworzenie..."
   },
   "ticketOrders": {
+    "User phone": "Telefon (opcjonalnie)",
+    "free": "wolne",
     "Edit": "Edytuj",
     "Save": "Zapisz",
     "Saving": "Zapisywanie...",

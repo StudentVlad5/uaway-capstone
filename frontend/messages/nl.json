@@ -1067,6 +1067,8 @@
     "cloneSubmitting": "Aanmaken..."
   },
   "ticketOrders": {
+    "User phone": "Telefoon (optioneel)",
+    "free": "vrij",
     "Edit": "Bewerken",
     "Save": "Opslaan",
     "Saving": "Opslaan...",

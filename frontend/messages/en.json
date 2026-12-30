@@ -1067,6 +1067,8 @@
     "cloneSubmitting": "Creating..."
   },
   "ticketOrders": {
+    "User phone": "Phone (optional)",
+    "free": "free",
     "Edit": "Edit",
     "Save": "Save",
     "Saving": "Saving...",
@@ -1144,79 +1146,6 @@
     },
     "labels": {
       "startWork": "Start work",
-      "budget": "Budget",
-      "estimated": "Estimated",
-      "executor": "Specialist",
-      "clientContacts": "Client contacts",
-      "confirmCompletion": "Confirm work completed",
-      "markCompleted": "Mark as completed",
-      "dispatchHistory": "Dispatch history:",
-      "candidate": "Candidate",
-      "historyAccepted": "Accepted",
-      "historyDeclined": "Declined",
-      "historyExpired": "Expired",
-      "historyPending": "Awaiting response",
-      "pendingRetryNotice": "Your request is queued for specialist search retry. Status will update automatically.",
-      "rateWork": "Rate the specialist",
-      "reviewPlaceholder": "Short review on quality and punctuality...",
-      "sendReview": "Submit review",
-      "yourRating": "Your rating",
-      "phoneUnlockHint": "Client phone number will unlock immediately after you accept the request.",
-      "acceptOrder": "Accept order",
-      "decline": "Decline",
-      "declineAndBusy": "On site (decline & set status to Busy)",
-      "contactsUnavailable": "This request was declined or reassigned - client contact details are unavailable.",
-      "km": "km"
-    },
-    "stepper": {
-      "created": "Created",
-      "searching": "Searching",
-      "waiting": "Awaiting reply",
-      "assigned": "Assigned",
-      "completed": "Completed"
-    }
-  },
-  "ServiceRequestsPanel": {
-    "tabs": {
-      "client": "My Orders",
-      "specialist": "Specialist Requests"
-    },
-    "availability": {
-      "label": "Status:",
-      "available": "Available",
-      "busy": "Busy",
-      "vacation": "Vacation"
-    },
-    "empty": {
-      "client": "You have no service orders yet.",
-      "specialist": "No requests in this category."
-    },
-    "errors": {
-      "loadFailed": "Failed to load service requests",
-      "actionFailed": "Action failed. Please try again."
-    },
-    "clientStatus": {
-      "searching": "Awaiting confirmation",
-      "accepted": "Accepted by specialist",
-      "in_progress": "In progress",
-      "completed": "Completed",
-      "no_masters": "No available specialists found",
-      "cancelled": "Cancelled"
-    },
-    "specialistOutcome": {
-      "pending": "Awaiting your response",
-      "accepted": "Accepted by you",
-      "completed": "Completed",
-      "declined": "Declined by you",
-      "expired": "Response expired"
-    },
-    "filters": {
-      "all": "All",
-      "pending": "New",
-      "accepted": "Accepted",
-      "declined": "Declined / Expired"
-    },
-    "labels": {
       "budget": "Budget",
       "estimated": "Estimated",
       "executor": "Specialist",
