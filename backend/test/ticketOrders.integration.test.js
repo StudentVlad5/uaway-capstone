@@ -70,7 +70,7 @@ async function seedEvent({ seats = 5, price = 25 } = {}) {
     },
     article_event: `TEST-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     specialistId: new mongoose.Types.ObjectId(),
-    duration: "2h",
+    durationMinutes: 120,
     rating: 5,
     category: "workshop",
     author: adminUser._id,
@@ -78,7 +78,7 @@ async function seedEvent({ seats = 5, price = 25 } = {}) {
 
   const activeEvent = await ActiveEvents.create({
     eventId: event._id,
-    date: new Date("2027-01-15T00:00:00.000Z"),
+    date: (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() + 30); d.setUTCHours(0, 0, 0, 0); return d; })(),
     time: "18:00",
     price,
     seats,

@@ -583,6 +583,7 @@
     "confirm": "Potwierdź zamówienie"
   },
   "event_form": {
+    "error_duration_minutes": "Podaj czas trwania wydarzenia w pełnych minutach (1–10080).",
     "draft_restored": "Przywrócono niezapisaną wersję roboczą z pamięci lokalnej przeglądarki.",
     "reset_draft": "Resetuj szkic",
     "translation_header": "Tłumaczenie wydarzenia (wymagane dla wszystkich 5 języków)",

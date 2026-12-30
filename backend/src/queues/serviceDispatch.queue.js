@@ -102,6 +102,8 @@ export async function dispatchToNextCandidate(requestId) {
     return { status: "LOCKED" };
   }
 
+  let nextEventToTrigger = null;
+
   try {
     // Resume delivery if a pending offer already exists instead of creating a duplicate offer
     const pendingAttempt = [...request.dispatchHistory]
@@ -159,7 +161,7 @@ export async function dispatchToNextCandidate(requestId) {
 
         if (nextEvent) {
           await cancelOfferTimers(request._id, pendingAttempt.offerTokenJti);
-          await runTriggerDispatch(nextEvent._id);
+          nextEventToTrigger = nextEvent;
           return {
             status: "EXPIRED_REQUEUED",
             jti: pendingAttempt.offerTokenJti,
@@ -342,7 +344,7 @@ export async function dispatchToNextCandidate(requestId) {
       const ownerUser = await User.findById(specialist.author).select("locale");
 
       try {
-        await sendSpecialistOfferEmail({
+        const delivery = await sendSpecialistOfferEmail({
           specialist,
           recipientLocale: ownerUser?.locale,
           serviceRequest: updatedRequest,
@@ -352,18 +354,32 @@ export async function dispatchToNextCandidate(requestId) {
           isReminder: false,
         });
 
-        await ServiceRequest.updateOne(
-          {
-            _id: updatedRequest._id,
-            "dispatchHistory.offerTokenJti": jti,
-          },
-          {
-            $set: {
-              "dispatchHistory.$.delivery.emailStatus": "sent",
-              "dispatchHistory.$.delivery.deliveredAt": new Date(),
+        if (delivery?.status === "SENT") {
+          await ServiceRequest.updateOne(
+            {
+              _id: updatedRequest._id,
+              "dispatchHistory.offerTokenJti": jti,
             },
-          },
-        );
+            {
+              $set: {
+                "dispatchHistory.$.delivery.emailStatus": "sent",
+                "dispatchHistory.$.delivery.deliveredAt": new Date(),
+              },
+            },
+          );
+        } else {
+          await ServiceRequest.updateOne(
+            {
+              _id: updatedRequest._id,
+              "dispatchHistory.offerTokenJti": jti,
+            },
+            {
+              $set: {
+                "dispatchHistory.$.delivery.emailStatus": "skipped",
+              },
+            },
+          );
+        }
       } catch (emailErr) {
         await ServiceRequest.updateOne(
           {
@@ -439,6 +455,9 @@ export async function dispatchToNextCandidate(requestId) {
     };
   } finally {
     await releaseDispatchLock(requestId, lockOwner);
+    if (nextEventToTrigger) {
+      await runTriggerDispatch(nextEventToTrigger._id);
+    }
   }
 }
 

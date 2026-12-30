@@ -40,6 +40,7 @@ export const createEventSchedule = async (req, res, next) => {
       rrule,
       time,
       timezone,
+      durationMinutes,
       startDate,
       endDate,
       price,
@@ -64,7 +65,9 @@ export const createEventSchedule = async (req, res, next) => {
       });
     }
 
-    const parent = await Events.findById(eventId).select("author");
+    const parent = await Events.findById(eventId).select(
+      "author durationMinutes",
+    );
     if (!parent || !canManageEvent(req.user, parent))
       return res.sendStatus(403);
     const authorId = req.user.id;
@@ -82,6 +85,7 @@ export const createEventSchedule = async (req, res, next) => {
       rrule,
       time,
       timezone: timezone || "Europe/Amsterdam",
+      durationMinutes: durationMinutes ?? parent.durationMinutes ?? 120,
       startDate: new Date(startDate),
       endDate: endDate ? new Date(endDate) : null,
       price,
@@ -120,6 +124,7 @@ export const updateEventSchedule = async (req, res, next) => {
       rrule,
       time,
       timezone,
+      durationMinutes,
       startDate,
       endDate,
       price,
@@ -142,6 +147,9 @@ export const updateEventSchedule = async (req, res, next) => {
     if (rrule !== undefined) updatePayload.rrule = rrule;
     if (time !== undefined) updatePayload.time = time;
     if (timezone !== undefined) updatePayload.timezone = timezone;
+    if (durationMinutes !== undefined) {
+      updatePayload.durationMinutes = durationMinutes;
+    }
     if (startDate !== undefined) updatePayload.startDate = new Date(startDate);
     if (endDate !== undefined) {
       updatePayload.endDate = endDate ? new Date(endDate) : null;

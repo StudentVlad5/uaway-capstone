@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -55,6 +55,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Backend lint
+        run: npm run lint
+
       - name: Run unit tests
         run: npm run test:unit
 
@@ -95,6 +98,9 @@ jobs:
 
       - name: Type check
         run: npx tsc --noEmit
+
+      - name: Check unused code (Knip)
+        run: npm run check:unused
 
       - name: Production build
         run: npm run build

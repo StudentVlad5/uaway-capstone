@@ -30,9 +30,11 @@ const EventsSchema = new Schema(
       ref: "User",
       required: true,
     },
-    duration: { type: String, required: true },
+    // Legacy compatibility (will be removed after full migration)
+    duration: { type: String, required: false },
     durationMinutes: {
       type: Number,
+      required: true,
       default: 120,
       min: 1,
       max: 10080,

@@ -112,22 +112,21 @@ export const createOrder = async (req, res) => {
       const now = new Date();
 
       if (!activeEvent.startsAtUtc || activeEvent.startsAtUtc <= now) {
+        await session.abortTransaction();
+        session.endSession();
         return res.status(409).json({
           code: "EVENT_ALREADY_STARTED",
           message: "Booking is closed for events that have already started",
         });
       }
+
       // Atomic seat deduction (protects against concurrent booking of the last seat)
       const updatedEvent = await ActiveEvents.findOneAndUpdate(
         {
           _id: activeEvent._id,
           status: "active",
           vacancies: { $gte: seatsToBook },
-          $or: [
-            { startsAtUtc: null },
-            { startsAtUtc: { $exists: false } },
-            { startsAtUtc: { $gt: now } },
-          ],
+          startsAtUtc: { $gt: now },
         },
         {
           $inc: {

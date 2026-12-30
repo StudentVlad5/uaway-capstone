@@ -581,6 +581,7 @@
     "confirm": "Bestelling bevestigen"
   },
   "event_form": {
+    "error_duration_minutes": "Voer de duur van het evenement in hele minuten in (1–10080).",
     "draft_restored": "Niet-opgeslagen concept hersteld vanuit de lokale browseropslag.",
     "reset_draft": "Concept wissen",
     "translation_header": "Evenementvertaling (verplicht voor alle 5 talen)",

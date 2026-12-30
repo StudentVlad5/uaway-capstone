@@ -32,7 +32,10 @@ export async function sendSpecialistOfferEmail({
     console.warn(
       `⚠️ Specialist ${specialist.specialistCode} has no email configured`,
     );
-    return;
+    return {
+      status: "SKIPPED",
+      reason: "EMAIL_NOT_CONFIGURED",
+    };
   }
 
   const acceptUrl = `${FRONTEND_URL}/uk/service-requests/respond?token=${offerToken}&action=accept`;
@@ -110,12 +113,17 @@ export async function sendSpecialistOfferEmail({
     </div>
   `;
 
-  await transporter.sendMail({
+  const info = await transporter.sendMail({
     from: `"UA-Way Service Dispatch" <${FROM_EMAIL}>`,
     to: specialist.email,
     subject,
     html,
   });
+
+  return {
+    status: "SENT",
+    messageId: info?.messageId ?? null,
+  };
 }
 
 /**

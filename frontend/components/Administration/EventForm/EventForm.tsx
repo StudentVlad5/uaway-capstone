@@ -13,6 +13,29 @@ import Image from "next/image";
 import { langs, emptyMultilang } from "@/components/Administration/types";
 import { EventFormState } from "@/components/Administration/types";
 
+function parseLegacyDurationToMinutes(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  const raw = String(value).trim().toLowerCase();
+  if (!raw) return "";
+
+  const hoursMatch = raw.match(
+    /^(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hour|hours|год)/,
+  );
+  if (hoursMatch) {
+    const hours = Number(hoursMatch[1].replace(",", "."));
+    return Number.isFinite(hours) && hours > 0
+      ? String(Math.round(hours * 60))
+      : "";
+  }
+
+  const minsMatch = raw.match(/^(\d+)\s*(m|min|mins|minute|minutes|хв)?$/);
+  if (minsMatch) {
+    return minsMatch[1];
+  }
+
+  return "";
+}
+
 export const EventForm = ({
   event,
   onSaved,
@@ -55,9 +78,7 @@ export const EventForm = ({
       durationMinutes:
         event?.durationMinutes !== undefined
           ? String(event.durationMinutes)
-          : event?.duration
-            ? String(parseInt(String(event.duration), 10) || "")
-            : "",
+          : parseLegacyDurationToMinutes(event?.duration),
       category: event?.category ?? "",
       rating: event?.rating ?? 5,
       specialistId: event?.specialistId ?? "",
@@ -156,13 +177,11 @@ export const EventForm = ({
         .join(", ")}`;
     }
 
-    if (
-      form.durationMinutes !== "" &&
-      form.durationMinutes !== undefined &&
-      (Number.isNaN(Number(form.durationMinutes)) ||
-        Number(form.durationMinutes) < 1)
-    ) {
-      newErrors.durationMinutes = t("error_duration_minutes");
+    if (form.durationMinutes !== "" && form.durationMinutes !== undefined) {
+      const duration = Number(form.durationMinutes);
+      if (!Number.isInteger(duration) || duration < 1 || duration > 10080) {
+        newErrors.durationMinutes = t("error_duration_minutes");
+      }
     }
 
     if (!form.category) {
@@ -380,6 +399,7 @@ export const EventForm = ({
             label={`${t("duration")} (min)`}
             type="number"
             min={1}
+            max={10080}
             step={1}
             value={form.durationMinutes ?? ""}
             onChange={(e) => {

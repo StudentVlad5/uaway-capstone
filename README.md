@@ -280,7 +280,7 @@ The backend and frontend each have their own `package-lock.json`. Use `npm ci` t
 
 ## Testing and Code Quality
 
-The current backend test suite contains **29 unit tests and 12 integration tests**.
+The current backend test suite contains **33 unit tests and 16 integration tests**.
 
 Integration tests are isolated from development data. The test database configuration requires `NODE_ENV=test`, only permits database names matching `^uaway_test(_[a-z0-9_-]+)?$`, and uses Redis database index `/15`.
 
@@ -331,17 +331,20 @@ Or run the complete frontend validation sequence in one command:
 npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 ```
 
+The current backend test suite contains **33 unit tests and 16 integration tests**.
+
 ### Test Coverage
 
-**Unit tests (29):**
+**Unit tests (33):**
 
 - `authTokenVersion.test.js` - JWT signing, `tokenVersion` revocation, and blocked-user rejection.
 - `domain.test.js` - ownership and RBAC checks, seat-capacity calculations, bounded pagination, and safe regular-expression escaping.
 - `eventDateTime.test.js` - time parsing, Europe/Amsterdam DST conversion, invalid/nonexistent local time rejection, and midnight-crossing events.
+- `eventModel.test.js` - numeric `durationMinutes` validation without the legacy `duration` field (rejecting zero, fractional, and excessive values).
 - `serviceRequestSerializer.test.js` - role- and status-based filtering of client contact details.
 - `serviceRequestState.test.js` - allowed and disallowed service-request state transitions.
 
-**Integration tests (12):**
+**Integration tests (16):**
 
 - `dispatchLock.integration.test.js` - concurrent lock acquisition, foreign-worker release protection, and expired-lock recovery.
 - `outboxWorker.integration.test.js` - concurrent event claiming, stale processing recovery, missing-request handling, retry backoff, locked dispatch retry handling, and terminal failure after the maximum number of attempts.

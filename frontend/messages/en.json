@@ -581,6 +581,7 @@
     "confirm": "Confirm order"
   },
   "event_form": {
+    "error_duration_minutes": "Enter the event duration in whole minutes (1–10080).",
     "draft_restored": "Restored an unsaved draft from browser local storage.",
     "reset_draft": "Reset draft",
     "translation_header": "Event translation (required for all 5 languages)",

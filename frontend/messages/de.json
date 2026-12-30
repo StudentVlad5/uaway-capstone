@@ -581,6 +581,7 @@
     "confirm": "Bestellung bestätigen"
   },
   "event_form": {
+    "error_duration_minutes": "Geben Sie die Veranstaltungsdauer in ganzen Minuten ein (1–10080).",
     "draft_restored": "Nicht gespeicherter Entwurf aus dem lokalen Browserspeicher wiederhergestellt.",
     "reset_draft": "Entwurf zurücksetzen",
     "translation_header": "Veranstaltungsübersetzung (für alle 5 Sprachen erforderlich)",

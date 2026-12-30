@@ -11,7 +11,10 @@ import {
 } from "./matching.service.js";
 import { cancelOfferTimers } from "../queues/serviceDispatch.queue.js";
 import { sendClientAcceptedEmail } from "./dispatchEmail.service.js";
-import { toSpecialistRequestDTO } from "../helper/serviceRequestSerializer.js";
+import {
+  deriveDispatchStatus,
+  toSpecialistRequestDTO,
+} from "../helper/serviceRequestSerializer.js";
 import mongoose from "mongoose";
 import { createDispatchEvent, triggerDispatch } from "./outbox.service.js";
 
@@ -818,7 +821,10 @@ export async function getMyServiceRequestsService(userId) {
       delete obj.currentOfferSpecialist.phone;
       delete obj.currentOfferSpecialist.email;
     }
-    return obj;
+    return {
+      ...obj,
+      dispatchStatus: deriveDispatchStatus(obj),
+    };
   });
 
   const asSpecialist = asSpecialistRaw.map((doc) =>
