@@ -202,7 +202,7 @@ export const updateServiceRequestStatus = async (req, res, next) => {
       }
     }
 
-    // 2. Ідемпотентний повтор із тим самим статусом — не шлемо лист повторно
+    // 2. Ідемпотентний повтор із тим самим статусом - не шлемо лист повторно
     if (request.status === status) {
       return res.json({
         serviceRequest: serializeRequestForUser(

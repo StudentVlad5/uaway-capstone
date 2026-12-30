@@ -30,19 +30,19 @@ export const calculateBayesianScore = (
 
 /**
  * Step 2: Normalized Price Score (0..1)
- * Найдешевший майстер у вибірці отримує 1.0, найдорожчий — 0.0
+ * Найдешевший майстер у вибірці отримує 1.0, найдорожчий - 0.0
  */
 export const calculatePriceScore = (price, minPrice, maxPrice) => {
   const p = Number(price) || 0;
   if (maxPrice <= minPrice) return 1; // якщо у всіх однакова ціна
-  if (p <= 0) return 0.5; // договірна / не вказана ціна — нейтральний бал
+  if (p <= 0) return 0.5; // договірна / не вказана ціна - нейтральний бал
 
   const normalized = (maxPrice - p) / (maxPrice - minPrice);
   return Number(Math.min(1, Math.max(0, normalized)).toFixed(4));
 };
 
 /**
- * Step 3: Composite Ranking Score (0..1) — Ціна + Якість
+ * Step 3: Composite Ranking Score (0..1) - Ціна + Якість
  * Score = wQuality * W_norm + wPrice * priceScore
  */
 export const calculateCompositeScore = ({

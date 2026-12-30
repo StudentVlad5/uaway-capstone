@@ -157,7 +157,7 @@ export async function logout(req, res) {
             });
           }
         } catch {
-          // Expired or invalid token — still respond 200 to complete client logout
+          // Expired or invalid token - still respond 200 to complete client logout
         }
       }
     }

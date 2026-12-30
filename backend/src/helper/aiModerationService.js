@@ -127,7 +127,7 @@ ${JSON.stringify(payload)}
       approved: false,
       flags: ["ai_parse_error"],
       reason:
-        "Не вдалося розібрати відповідь AI — передано на ручну перевірку.",
+        "Не вдалося розібрати відповідь AI - передано на ручну перевірку.",
       skipped: false,
     };
   }

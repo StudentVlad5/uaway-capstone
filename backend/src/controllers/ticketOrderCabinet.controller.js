@@ -141,7 +141,7 @@ export const updateTicketOrderStatus = async (req, res, next) => {
         fail(403, "FORBIDDEN", "Forbidden");
       }
 
-      // Ідемпотентний повтор із тим самим статусом — не чіпаємо місця й не шлемо лист вдруге
+      // Ідемпотентний повтор із тим самим статусом - не чіпаємо місця й не шлемо лист вдруге
       if (current.status === status) {
         return current;
       }
@@ -169,7 +169,7 @@ export const updateTicketOrderStatus = async (req, res, next) => {
         );
       }
 
-      // Якщо переводимо в "reject" — атомарно повертаємо місця рівно один раз
+      // Якщо переводимо в "reject" - атомарно повертаємо місця рівно один раз
       if (status === "reject") {
         const released = await ActiveEvents.findOneAndUpdate(
           {

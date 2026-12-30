@@ -24,28 +24,28 @@ const createTransporter = () => {
 
 const STATUS_CONFIG = {
   approved: {
-    subject: "Ваш профіль спеціаліста схвалено — UAWay.EU",
+    subject: "Ваш профіль спеціаліста схвалено - UAWay.EU",
     title: "Профіль опубліковано",
     color: "#059669",
     message:
       "Ваш профіль спеціаліста успішно пройшов модерацію і тепер видимий для клієнтів на платформі UAWay.EU.",
   },
   pending: {
-    subject: "Ваш профіль відправлено на додаткову перевірку — UAWay.EU",
+    subject: "Ваш профіль відправлено на додаткову перевірку - UAWay.EU",
     title: "Потрібна перевірка профілю",
     color: "#d97706",
     message:
       "Під час автоматичної перевірки система виявила нюанси, які потребують додаткової уваги. Будь ласка, перевірте опис та фотографії профілю або дочекайтесь перевірки модератором.",
   },
   suspended: {
-    subject: "Ваш профіль спеціаліста тимчасово призупинено — UAWay.EU",
+    subject: "Ваш профіль спеціаліста тимчасово призупинено - UAWay.EU",
     title: "Профіль призупинено",
     color: "#ea580c",
     message:
       "Ваш профіль тимчасово приховано з публічного каталогу. Після виправлення зазначених зауважень він може бути повторно перевірений та опублікований.",
   },
   blacklisted: {
-    subject: "Ваш профіль спеціаліста заблоковано — UAWay.EU",
+    subject: "Ваш профіль спеціаліста заблоковано - UAWay.EU",
     title: "Профіль заблоковано",
     color: "#e11d48",
     message:
@@ -63,7 +63,7 @@ export const sendModerationStatusEmail = async ({
 
   const transporter = createTransporter();
   if (!transporter) {
-    console.warn("[Mail] SMTP не налаштовано — лист модерації пропущено");
+    console.warn("[Mail] SMTP не налаштовано - лист модерації пропущено");
     return { sent: false, skipped: true, reason: "SMTP not configured" };
   }
 

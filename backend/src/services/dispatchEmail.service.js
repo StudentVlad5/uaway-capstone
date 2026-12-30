@@ -44,7 +44,7 @@ export async function sendSpecialistOfferEmail({
   const slaText = formatSlaWindow(expiresAt);
 
   const subjectPrefix = isReminder ? "⏰ [Нагадування] " : "🛠️ ";
-  const subject = `${subjectPrefix}Нове замовлення ${serviceRequest.requestCode} (${distanceKm} км) — ${serviceRequest.title}`;
+  const subject = `${subjectPrefix}Нове замовлення ${serviceRequest.requestCode} (${distanceKm} км) - ${serviceRequest.title}`;
 
   const budgetLine = serviceRequest.estimatedBudget
     ? `<strong>Орієнтовний бюджет:</strong> €${serviceRequest.estimatedBudget}`
@@ -63,7 +63,7 @@ export async function sendSpecialistOfferEmail({
         ${
           isReminder
             ? `<p style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 10px 14px; font-size: 14px; margin-top: 0;">
-                 <strong>Нагадування:</strong> замовлення ще очікує вашої відповіді. Якщо ви на об'єкті та не можете взяти заявку — натисніть «Відхилити», щоб клієнт не чекав.
+                 <strong>Нагадування:</strong> замовлення ще очікує вашої відповіді. Якщо ви на об'єкті та не можете взяти заявку - натисніть «Відхилити», щоб клієнт не чекав.
                </p>`
             : ""
         }
@@ -103,7 +103,7 @@ export async function sendSpecialistOfferEmail({
 
         <div style="text-align: center; margin-top: 8px;">
           <a href="${busyDeclineUrl}" style="font-size: 13px; color: #6b7280; text-decoration: underline;">
-            Зараз на об'єкті — відхилити та перевести статус у «Зайнятий»
+            Зараз на об'єкті - відхилити та перевести статус у «Зайнятий»
           </a>
         </div>
       </div>
@@ -151,7 +151,7 @@ export async function sendClientAcceptedEmail({
   await transporter.sendMail({
     from: `"UA-Way Platform" <${FROM_EMAIL}>`,
     to: clientEmail,
-    subject: `✅ Замовлення ${serviceRequest.requestCode} прийнято — ${specialistName}`,
+    subject: `✅ Замовлення ${serviceRequest.requestCode} прийнято - ${specialistName}`,
     html,
   });
 }

@@ -228,7 +228,7 @@ export const updateOrder = async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    // Major #1: rejected order is final — forbid changing seats
+    // Major #1: rejected order is final - forbid changing seats
     if (order.status === "reject" && bookingSeats !== undefined) {
       await session.abortTransaction();
       session.endSession();

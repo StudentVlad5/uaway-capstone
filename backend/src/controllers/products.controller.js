@@ -201,7 +201,7 @@ export const getProductsStats = async (req, res) => {
     const match = {};
 
     // Admin бачить всі
-    // Seller — тільки свої
+    // Seller - тільки свої
     if (req.user.role === "seller") {
       match.user = req.user._id;
     }

@@ -1,4 +1,4 @@
-# UAWay — Multilingual Community & Local-Services Marketplace
+# UAWay - Multilingual Community & Local-Services Marketplace
 
 UAWay is a full-stack multilingual platform designed to help Ukrainians living in the Netherlands discover local services, specialists, products, community events, and useful news in their preferred language.
 
@@ -115,20 +115,20 @@ Review `.env` and configure any external service credentials you intend to use.
 
 Important environment variables:
 
-| Variable | Purpose |
-|---|---|
-| `SECRET_KEY` | Signs authentication sessions. |
-| `JWT_SECRET` | Signs email offer action links. Keep it different from `SECRET_KEY`. |
-| `MONGODB_URI` | MongoDB connection string. |
-| `TEST_MONGODB_URI` | Dedicated MongoDB database used by integration tests. |
-| `REDIS_URL` | Redis connection string. |
-| `SMTP_HOST` / `SMTP_PORT` | SMTP connection for transactional email. |
-| `EMAIL_HOST` / `EMAIL_PORT` | SMTP connection for moderation email. |
-| `EMAIL_PASSWORD` | SMTP password; leave empty when using the local Mailpit service. |
-| `CLOUDINARY_NAME`, `CLOUDINARY_KEY`, `CLOUDINARY_SECRET` | Cloudinary credentials used by the application. |
+| Variable                                                               | Purpose                                                                                 |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `SECRET_KEY`                                                           | Signs authentication sessions.                                                          |
+| `JWT_SECRET`                                                           | Signs email offer action links. Keep it different from `SECRET_KEY`.                    |
+| `MONGODB_URI`                                                          | MongoDB connection string.                                                              |
+| `TEST_MONGODB_URI`                                                     | Dedicated MongoDB database used by integration tests.                                   |
+| `REDIS_URL`                                                            | Redis connection string.                                                                |
+| `SMTP_HOST` / `SMTP_PORT`                                              | SMTP connection for transactional email.                                                |
+| `EMAIL_HOST` / `EMAIL_PORT`                                            | SMTP connection for moderation email.                                                   |
+| `EMAIL_PASSWORD`                                                       | SMTP password; leave empty when using the local Mailpit service.                        |
+| `CLOUDINARY_NAME`, `CLOUDINARY_KEY`, `CLOUDINARY_SECRET`               | Cloudinary credentials used by the application.                                         |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Cloudinary credentials used by the media integration. Use matching account credentials. |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | Gemini API configuration for AI-assisted moderation. |
-| `ENABLE_WORKER` | Set to `false` to disable BullMQ background workers inside the API process. |
+| `GEMINI_API_KEY` / `GEMINI_MODEL`                                      | Gemini API configuration for AI-assisted moderation.                                    |
+| `ENABLE_WORKER`                                                        | Set to `false` to disable BullMQ background workers inside the API process.             |
 
 Use the values and defaults in `.env.example` as the source of truth for the complete variable list. Never commit `.env` or expose private backend credentials through `NEXT_PUBLIC_*` variables.
 
@@ -156,12 +156,12 @@ Wait until MongoDB and Redis report healthy status and the backend is ready.
 
 #### Local URLs
 
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:3000 |
-| Backend API | http://localhost:3030 |
-| Backend health check | http://localhost:3030/health |
-| Mailpit web interface | http://localhost:8025 |
+| Service               | URL                          |
+| --------------------- | ---------------------------- |
+| Frontend              | http://localhost:3000        |
+| Backend API           | http://localhost:3030        |
+| Backend health check  | http://localhost:3030/health |
+| Mailpit web interface | http://localhost:8025        |
 
 Mailpit captures local outgoing email so that registration, verification, and notification flows can be tested without sending real emails.
 
@@ -335,17 +335,17 @@ npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 
 **Unit tests (23):**
 
-- `authTokenVersion.test.js` — JWT signing, `tokenVersion` revocation, and blocked-user rejection.
-- `domain.test.js` — ownership and RBAC checks, seat-capacity calculations, bounded pagination, and safe regular-expression escaping.
-- `serviceRequestSerializer.test.js` — role- and status-based filtering of client contact details.
-- `serviceRequestState.test.js` — allowed and disallowed service-request state transitions.
+- `authTokenVersion.test.js` - JWT signing, `tokenVersion` revocation, and blocked-user rejection.
+- `domain.test.js` - ownership and RBAC checks, seat-capacity calculations, bounded pagination, and safe regular-expression escaping.
+- `serviceRequestSerializer.test.js` - role- and status-based filtering of client contact details.
+- `serviceRequestState.test.js` - allowed and disallowed service-request state transitions.
 
 **Integration tests (12):**
 
-- `dispatchLock.integration.test.js` — concurrent lock acquisition, foreign-worker release protection, and expired-lock recovery.
-- `outboxWorker.integration.test.js` — concurrent event claiming, stale processing recovery, missing-request handling, retry backoff, and terminal failure after the maximum number of attempts.
-- `serviceRequestExpiry.integration.test.js` — rejection of expired offers with `409 Conflict` and atomic acceptance of valid offers.
-- `ticketOrders.integration.test.js` — transactional seat restoration, idempotent repeated rejections, and concurrent last-seat booking.
+- `dispatchLock.integration.test.js` - concurrent lock acquisition, foreign-worker release protection, and expired-lock recovery.
+- `outboxWorker.integration.test.js` - concurrent event claiming, stale processing recovery, missing-request handling, retry backoff, and terminal failure after the maximum number of attempts.
+- `serviceRequestExpiry.integration.test.js` - rejection of expired offers with `409 Conflict` and atomic acceptance of valid offers.
+- `ticketOrders.integration.test.js` - transactional seat restoration, idempotent repeated rejections, and concurrent last-seat booking.
 
 ### Continuous Integration
 
