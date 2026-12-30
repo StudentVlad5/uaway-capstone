@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
+import ServiceRequest from "../src/models/serviceRequest.model.js";
 
 import OutboxEvent from "../src/models/outboxEvent.model.js";
 import {
@@ -180,4 +181,45 @@ test("concurrent claimOutboxEvent by immediate trigger and worker allows only on
 
   const winners = [immediate, scheduled].filter(Boolean);
   assert.equal(winners.length, 1);
+});
+
+test("processOutboxEvent returns event to pending (retry) when ServiceRequest dispatch lock is held by another worker", async () => {
+  const lockedRequest = await ServiceRequest.create({
+    client: new mongoose.Types.ObjectId(),
+    category: "plumber",
+    title: "Locked dispatch test",
+    description: "Request currently locked by another dispatch worker.",
+    clientContact: { name: "Test Client", phone: "+31612345678" },
+    location: {
+      address: "Damrak 1",
+      city: "Amsterdam",
+      lat: 52.3738,
+      lng: 4.891,
+    },
+    status: "searching",
+    dispatchLockOwner: "other-worker",
+    dispatchLockUntil: new Date(Date.now() + 60_000),
+    idempotencyKey: `lock_retry_${Date.now()}`,
+  });
+
+  const event = await OutboxEvent.create({
+    type: "SERVICE_REQUEST_DISPATCH",
+    payload: { requestId: String(lockedRequest._id) },
+    status: "pending",
+    maxAttempts: 5,
+    nextRunAt: new Date(Date.now() - 1000),
+  });
+
+  const claimed = await claimNextOutboxEvent();
+  const result = await processOutboxEvent(claimed);
+
+  // Must NOT be marked processed while locked
+  assert.equal(result.ok, false);
+
+  const after = await OutboxEvent.findById(event._id);
+  assert.equal(after.status, "pending");
+  assert.equal(after.attempts, 1);
+  assert.ok(after.nextRunAt instanceof Date);
+  assert.ok(after.nextRunAt.getTime() > Date.now());
+  assert.equal(after.processedAt ?? null, null);
 });

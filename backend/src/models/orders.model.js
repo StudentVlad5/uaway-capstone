@@ -15,7 +15,7 @@ const ordersSchema = new Schema(
       required: true,
       trim: true,
       match: [
-        /^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$/,
+        /^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/,
         "Please fill a valid email address",
       ],
     },

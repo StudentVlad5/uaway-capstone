@@ -236,5 +236,3 @@ export function SingleProductClient({
     </div>
   );
 }
-
-export default SingleProductClient;

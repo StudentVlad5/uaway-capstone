@@ -1,6 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import mongoose from "mongoose";
 import { bullmqConnection } from "../config/redis.js";
 import ServiceRequest from "../models/serviceRequest.model.js";
 import Specialist from "../models/specialist.model.js";
@@ -28,6 +29,16 @@ export const serviceDispatchQueue = new Queue(QUEUE_NAME, {
     removeOnFail: 200,
   },
 });
+
+async function enqueueNextDispatch(requestId, session = null) {
+  const { createDispatchEvent } = await import("../services/outbox.service.js");
+  return createDispatchEvent(requestId, session);
+}
+
+async function runTriggerDispatch(eventId) {
+  const { triggerDispatch } = await import("../services/outbox.service.js");
+  return triggerDispatch(eventId);
+}
 
 /**
  * Atomically reserves a service request for dispatch.
@@ -74,6 +85,7 @@ export async function releaseDispatchLock(requestId, lockOwner) {
  * Returns a typed status object:
  * - { status: "DISPATCHED", specialist, expiresAt, matchScore, distanceKm }
  * - { status: "ALREADY_DISPATCHED", specialistId, jti }
+ * - { status: "EXPIRED_REQUEUED", jti }
  * - { status: "LOCKED" }
  * - { status: "NO_MATCH" }
  * - { status: "REQUEST_CLOSED" }
@@ -101,6 +113,62 @@ export async function dispatchToNextCandidate(requestId) {
     let updatedRequest = request;
 
     if (pendingAttempt) {
+      // Do not re-deliver an offer whose SLA has already expired
+      if (new Date(pendingAttempt.expiresAt) <= new Date()) {
+        const session = await mongoose.startSession();
+        let nextEvent = null;
+
+        try {
+          session.startTransaction();
+
+          const expiredReq = await ServiceRequest.findOneAndUpdate(
+            {
+              _id: request._id,
+              status: "searching",
+              dispatchLockOwner: lockOwner,
+              dispatchHistory: {
+                $elemMatch: {
+                  offerTokenJti: pendingAttempt.offerTokenJti,
+                  outcome: "pending",
+                },
+              },
+            },
+            {
+              $set: {
+                currentOfferSpecialist: null,
+                currentOfferExpiresAt: null,
+                "dispatchHistory.$.outcome": "expired",
+                "dispatchHistory.$.respondedAt": new Date(),
+                "dispatchHistory.$.responseChannel": "system_timeout",
+              },
+            },
+            { new: true, session },
+          );
+
+          if (expiredReq) {
+            nextEvent = await enqueueNextDispatch(expiredReq._id, session);
+          }
+
+          await session.commitTransaction();
+        } catch (txErr) {
+          await session.abortTransaction();
+          throw txErr;
+        } finally {
+          session.endSession();
+        }
+
+        if (nextEvent) {
+          await cancelOfferTimers(request._id, pendingAttempt.offerTokenJti);
+          await runTriggerDispatch(nextEvent._id);
+          return {
+            status: "EXPIRED_REQUEUED",
+            jti: pendingAttempt.offerTokenJti,
+          };
+        }
+
+        return { status: "REQUEST_CLOSED" };
+      }
+
       const emailDone = pendingAttempt.delivery?.emailStatus === "sent";
       const reminderDone = Boolean(pendingAttempt.delivery?.reminderScheduled);
       const expireDone = Boolean(pendingAttempt.delivery?.expirationScheduled);
@@ -513,41 +581,71 @@ export function startServiceDispatchWorker() {
       }
 
       if (job.name === "offer-expire") {
-        // Atomically transition outcome from "pending" to "expired" to prevent duplicate runs
-        const updated = await ServiceRequest.findOneAndUpdate(
-          {
-            _id: requestId,
-            status: "searching",
-            dispatchHistory: {
-              $elemMatch: {
-                offerTokenJti: jti,
-                outcome: "pending",
+        const session = await mongoose.startSession();
+        let updated;
+        let nextEvent = null;
+
+        try {
+          session.startTransaction();
+
+          // Atomically transition outcome from "pending" to "expired" to prevent duplicate runs
+          updated = await ServiceRequest.findOneAndUpdate(
+            {
+              _id: requestId,
+              status: "searching",
+              dispatchHistory: {
+                $elemMatch: {
+                  offerTokenJti: jti,
+                  outcome: "pending",
+                },
               },
             },
-          },
-          {
-            $set: {
-              "dispatchHistory.$.outcome": "expired",
-              "dispatchHistory.$.respondedAt": new Date(),
-              "dispatchHistory.$.responseChannel": "system_timeout",
+            {
+              $set: {
+                currentOfferSpecialist: null,
+                currentOfferExpiresAt: null,
+                "dispatchHistory.$.outcome": "expired",
+                "dispatchHistory.$.respondedAt": new Date(),
+                "dispatchHistory.$.responseChannel": "system_timeout",
+              },
             },
-          },
-          { new: true },
-        );
+            { new: true, session },
+          );
+
+          if (updated) {
+            nextEvent = await enqueueNextDispatch(updated._id, session);
+          }
+
+          await session.commitTransaction();
+        } catch (txErr) {
+          await session.abortTransaction();
+          throw txErr;
+        } finally {
+          session.endSession();
+        }
 
         if (!updated) return;
 
-        const specialist = await Specialist.findById(specialistId);
-        if (specialist) {
-          specialist.performanceMetrics.ignoredOffersCount =
-            (specialist.performanceMetrics.ignoredOffersCount || 0) + 1;
-          specialist.performanceMetrics.riskScore =
-            calculateSpecialistRiskScore(specialist.performanceMetrics);
-          await specialist.save();
+        const expiredAttempt = updated.dispatchHistory.find(
+          (item) => item.offerTokenJti === jti,
+        );
+        const wasSent = expiredAttempt?.delivery?.emailStatus === "sent";
+
+        // Only penalize specialist metrics if the offer email was actually sent
+        if (wasSent) {
+          const specialist = await Specialist.findById(specialistId);
+          if (specialist) {
+            specialist.performanceMetrics.ignoredOffersCount =
+              (specialist.performanceMetrics.ignoredOffersCount || 0) + 1;
+            specialist.performanceMetrics.riskScore =
+              calculateSpecialistRiskScore(specialist.performanceMetrics);
+            await specialist.save();
+          }
         }
 
-        // Cascade to the next eligible candidate
-        await dispatchToNextCandidate(updated._id);
+        if (nextEvent) {
+          await runTriggerDispatch(nextEvent._id);
+        }
       }
     },
     {

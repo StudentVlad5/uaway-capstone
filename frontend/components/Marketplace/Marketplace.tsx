@@ -4,7 +4,7 @@ import {
 } from "@/helper/api/getPublicData";
 import { onFetchError } from "@/lib/Messages/NotifyMessages";
 import { useEffect, useState } from "react";
-import { useLocale, useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowUpRight } from "lucide-react";
 import { MarketplaceCard } from "./MarketplaceCard";
 import { MarketplaceCardSkeleton } from "./MarketplaceCardSkeleton";

@@ -4,7 +4,7 @@ import Testimonial from "../models/testimonial.model.js";
 export const getAllTestimonials = async (req, res) => {
   try {
     const testimonials = await Testimonial.find().sort({ createdAt: -1 });
-    і;
+
     res.status(200).json(testimonials);
   } catch (error) {
     res.status(500).json({ message: "Помилка при отриманні відгуків", error });

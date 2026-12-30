@@ -110,10 +110,12 @@ export const createOrder = async (req, res) => {
       }
 
       const now = new Date();
-      if (activeEvent.startsAtUtc && activeEvent.startsAtUtc <= now) {
-        throw new Error(
-          "Cannot book an event that has already started or ended",
-        );
+
+      if (!activeEvent.startsAtUtc || activeEvent.startsAtUtc <= now) {
+        return res.status(409).json({
+          code: "EVENT_ALREADY_STARTED",
+          message: "Booking is closed for events that have already started",
+        });
       }
       // Atomic seat deduction (protects against concurrent booking of the last seat)
       const updatedEvent = await ActiveEvents.findOneAndUpdate(

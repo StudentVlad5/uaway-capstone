@@ -52,7 +52,12 @@ export const EventForm = ({
         ...(typeof event?.description === "object" ? event.description : {}),
       },
       article_event: event?.article_event ?? "",
-      duration: event?.duration ?? "",
+      durationMinutes:
+        event?.durationMinutes !== undefined
+          ? String(event.durationMinutes)
+          : event?.duration
+            ? String(parseInt(String(event.duration), 10) || "")
+            : "",
       category: event?.category ?? "",
       rating: event?.rating ?? 5,
       specialistId: event?.specialistId ?? "",
@@ -151,6 +156,15 @@ export const EventForm = ({
         .join(", ")}`;
     }
 
+    if (
+      form.durationMinutes !== "" &&
+      form.durationMinutes !== undefined &&
+      (Number.isNaN(Number(form.durationMinutes)) ||
+        Number(form.durationMinutes) < 1)
+    ) {
+      newErrors.durationMinutes = t("error_duration_minutes");
+    }
+
     if (!form.category) {
       newErrors.category = t("error_category");
     }
@@ -175,8 +189,16 @@ export const EventForm = ({
       pl: obj?.pl?.trim() || "",
     });
 
+    const parsedDuration =
+      form.durationMinutes !== "" && form.durationMinutes !== undefined
+        ? Number(form.durationMinutes)
+        : undefined;
+
     const payload = {
       ...form,
+      ...(parsedDuration !== undefined
+        ? { durationMinutes: parsedDuration }
+        : {}),
       title: cleanMultilang(form.title),
       description: cleanMultilang(form.description),
     };
@@ -242,7 +264,7 @@ export const EventForm = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-1 sm:gap-2 p-1 bg-gray-100 rounded-x">
+        <div className="grid grid-cols-5 gap-1 sm:gap-2 p-1 bg-gray-100 rounded-xl">
           {langs.map((l) => {
             const complete = isLangComplete(l);
             return (
@@ -352,12 +374,21 @@ export const EventForm = ({
           <ErrorMsg field="category" />
         </div>
 
-        <Input
-          id="duration"
-          label={t("duration")}
-          value={form.duration}
-          onChange={(e) => setForm({ ...form, duration: e.target.value })}
-        />
+        <div>
+          <Input
+            id="durationMinutes"
+            label={`${t("duration")} (min)`}
+            type="number"
+            min={1}
+            step={1}
+            value={form.durationMinutes ?? ""}
+            onChange={(e) => {
+              setForm({ ...form, durationMinutes: e.target.value });
+              setErrors((prev) => ({ ...prev, durationMinutes: "" }));
+            }}
+          />
+          <ErrorMsg field="durationMinutes" />
+        </div>
 
         <Input
           id="rating"

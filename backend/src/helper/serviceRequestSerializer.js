@@ -59,6 +59,7 @@ export function toSpecialistRequestDTO(request, specialistIdStrings) {
     description: request.description,
     category: request.category,
     status: request.status,
+    dispatchStatus: deriveDispatchStatus(request),
     urgency: request.urgency,
     scheduledDate: request.scheduledDate ?? null,
     currency: request.currency,
@@ -105,4 +106,43 @@ export function serializeRequestForUser(request, user, specialistIds = []) {
       ? specialistIds
       : new Set(specialistIds.map((id) => String(id)));
   return toSpecialistRequestDTO(data, idSet);
+}
+
+/**
+ * Derives a unified DispatchStatus contract for frontend DTOs:
+ * "PENDING" | "DISPATCHED" | "PENDING_RETRY" | "NO_MATCH" | "FAILED"
+ */
+export function deriveDispatchStatus(request) {
+  if (!request) return "PENDING";
+
+  if (request.status === "no_masters") {
+    return "NO_MATCH";
+  }
+
+  if (["accepted", "in_progress", "completed"].includes(request.status)) {
+    return "DISPATCHED";
+  }
+
+  if (request.status === "cancelled") {
+    return "FAILED";
+  }
+
+  // status === "searching"
+  const pendingAttempt = [...(request.dispatchHistory || [])]
+    .reverse()
+    .find((item) => item.outcome === "pending");
+
+  if (!pendingAttempt) {
+    return "PENDING_RETRY";
+  }
+
+  const emailStatus = pendingAttempt.delivery?.emailStatus;
+  if (emailStatus === "sent") {
+    return "DISPATCHED";
+  }
+  if (emailStatus === "failed") {
+    return "PENDING_RETRY";
+  }
+
+  return "PENDING";
 }

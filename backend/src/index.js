@@ -94,7 +94,7 @@ app.use(express.json({ limit: "1mb" }));
 // --- Health Check (before DB middleware so it responds fast for Docker/AWS probes) ---
 app.get("/health", async (req, res) => {
   const mongoOk = mongoose.connection.readyState === 1;
-  let redisOk = false;
+  let redisOk;
 
   try {
     const pong = await redis.ping();
@@ -163,7 +163,7 @@ app.use("/api", (req, res) => {
 });
 
 // --- Global Error Handler ---
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   if (err?.type === "entity.parse.failed") {
     return res.status(400).json({
       code: "INVALID_JSON",

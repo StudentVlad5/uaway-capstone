@@ -45,10 +45,11 @@ export interface EventFormState {
   title: ITranslatableString;
   description: ITranslatableString;
   article_event: string;
-  duration: string;
+  duration?: string;
   category: string;
   rating: number;
   specialistId: string;
+  durationMinutes?: number | string;
 }
 
 export const langs = ["uk", "en", "nl", "de", "pl"] as const;

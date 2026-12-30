@@ -16,6 +16,60 @@ function buildOwnerFilter(event) {
 }
 
 /**
+ * Shared helper to create a dispatch OutboxEvent (optionally inside a MongoDB transaction session).
+ */
+export async function createDispatchEvent(requestId, session) {
+  const options = session ? { session } : undefined;
+  const [event] = await OutboxEvent.create(
+    [
+      {
+        type: "SERVICE_REQUEST_DISPATCH",
+        payload: { requestId: String(requestId) },
+        status: "pending",
+        nextRunAt: new Date(),
+      },
+    ],
+    options,
+  );
+
+  return event;
+}
+
+/**
+ * Shared helper to immediately claim and process a newly created dispatch OutboxEvent.
+ */
+export async function triggerDispatch(eventId) {
+  const claimed = await claimOutboxEvent({ eventId });
+
+  if (!claimed) {
+    return { ok: false, skipped: false, dispatchResult: { status: "PENDING" } };
+  }
+
+  return processOutboxEvent(claimed);
+}
+
+/**
+ * Finalizes stale processing events whose worker stopped during the final attempt.
+ */
+export async function finalizeExhaustedEvents(now = new Date()) {
+  return OutboxEvent.updateMany(
+    {
+      status: "processing",
+      lockedUntil: { $lte: now },
+      $expr: { $gte: ["$attempts", "$maxAttempts"] },
+    },
+    {
+      $set: {
+        status: "failed",
+        lockedUntil: null,
+        lockOwner: null,
+        lastError: "Worker stopped during final attempt",
+      },
+    },
+  );
+}
+
+/**
  * Atomically claims either a specific OutboxEvent (when eventId is provided)
  * or the next eligible pending/stale event.
  * Events that have already exhausted maxAttempts are excluded.
@@ -134,6 +188,8 @@ export async function markOutboxFailed(event, err) {
  */
 export async function processOutboxEvent(event) {
   try {
+    let dispatchResult = null;
+
     if (event.type === "SERVICE_REQUEST_DISPATCH") {
       const requestId = event.payload?.requestId;
       if (!requestId) {
@@ -146,16 +202,43 @@ export async function processOutboxEvent(event) {
       // Close the event cleanly if the request was deleted or is no longer searching
       if (!request || request.status !== "searching") {
         const updated = await markOutboxProcessed(event);
-        return { ok: updated, skipped: true, lostLock: !updated };
+        return {
+          ok: updated,
+          skipped: true,
+          lostLock: !updated,
+          dispatchResult: { status: "REQUEST_CLOSED" },
+        };
       }
 
-      await dispatchToNextCandidate(requestId);
+      dispatchResult = await dispatchToNextCandidate(requestId);
+
+      if (dispatchResult?.status === "LOCKED") {
+        const lockError = new Error("Dispatch lock is busy");
+        const isExhausted = (event.attempts || 0) >= (event.maxAttempts || 5);
+
+        const updated = isExhausted
+          ? await markOutboxFailed(event, lockError)
+          : await scheduleOutboxRetry(event, lockError);
+
+        return {
+          ok: false,
+          failed: isExhausted,
+          retryScheduled: !isExhausted && updated,
+          lostLock: !updated,
+          dispatchResult,
+          error: lockError.message,
+        };
+      }
     } else {
       throw new Error(`Unknown OutboxEvent type: ${event.type}`);
     }
 
     const updated = await markOutboxProcessed(event);
-    return { ok: updated, lostLock: !updated };
+    return {
+      ok: updated,
+      lostLock: !updated,
+      dispatchResult,
+    };
   } catch (err) {
     const isExhausted = (event.attempts || 0) >= (event.maxAttempts || 5);
 
@@ -166,6 +249,7 @@ export async function processOutboxEvent(event) {
     return {
       ok: false,
       failed: isExhausted,
+      retryScheduled: !isExhausted && updated,
       lostLock: !updated,
       error: err?.message,
     };
@@ -176,6 +260,8 @@ export async function processOutboxEvent(event) {
  * Claims and processes a batch of ready events in a single worker tick.
  */
 export async function processOutboxBatch(limit = 10) {
+  await finalizeExhaustedEvents();
+
   let processed = 0;
 
   for (let i = 0; i < limit; i++) {

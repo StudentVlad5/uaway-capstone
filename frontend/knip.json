@@ -1,0 +1,8 @@
+{
+  "ignore": ["i18n.ts"],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "exports": "off",
+    "types": "off"
+  }
+}

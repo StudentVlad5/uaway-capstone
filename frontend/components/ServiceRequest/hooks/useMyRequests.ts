@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Cookies from "js-cookie";
 import axios from "axios";
 import type {
@@ -7,7 +7,8 @@ import type {
   SpecialistProfileSummary,
 } from "@/helper/types/serviceRequest";
 
-const POLL_INTERVAL_MS = 20_000;
+const ACTIVE_POLL_INTERVAL_MS = 20_000;
+const IDLE_SPECIALIST_POLL_INTERVAL_MS = 60_000;
 
 export function useMyRequests(fallbackError: string) {
   const [asClient, setAsClient] = useState<ClientOrderItem[]>([]);
@@ -18,7 +19,9 @@ export function useMyRequests(fallbackError: string) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"client" | "specialist">("client");
-  const [tabInitialized, setTabInitialized] = useState(false);
+
+  const tabInitialized = useRef(false);
+  const inFlightRef = useRef(false);
 
   const loadData = useCallback(async () => {
     const token = Cookies.get("accessToken");
@@ -26,6 +29,9 @@ export function useMyRequests(fallbackError: string) {
       setLoading(false);
       return;
     }
+
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
 
     try {
       setErrorMsg(null);
@@ -39,11 +45,11 @@ export function useMyRequests(fallbackError: string) {
       setAsSpecialist(specItems);
       setSpecialistProfiles(data.specialistProfiles || []);
 
-      if (!tabInitialized) {
+      if (!tabInitialized.current) {
         if (clientItems.length === 0 && specItems.length > 0) {
           setActiveTab("specialist");
         }
-        setTabInitialized(true);
+        tabInitialized.current = true;
       }
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -52,15 +58,15 @@ export function useMyRequests(fallbackError: string) {
         setErrorMsg(fallbackError);
       }
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
-  }, [fallbackError, tabInitialized]);
+  }, [fallbackError]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Adaptive polling: refresh every 20s only while active requests exist and tab is visible
   const hasActiveRequests =
     asClient.some((r) =>
       ["searching", "accepted", "in_progress"].includes(r.status),
@@ -69,17 +75,46 @@ export function useMyRequests(fallbackError: string) {
       (r) => r.myOutcome === "pending" || r.myOutcome === "accepted",
     );
 
-  useEffect(() => {
-    if (!hasActiveRequests) return;
+  const isSpecialist = specialistProfiles.length > 0;
+  const pollIntervalMs = hasActiveRequests
+    ? ACTIVE_POLL_INTERVAL_MS
+    : isSpecialist
+      ? IDLE_SPECIALIST_POLL_INTERVAL_MS
+      : null;
 
-    const timer = window.setInterval(() => {
+  useEffect(() => {
+    if (!pollIntervalMs) return;
+
+    let timerId: number | undefined;
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      timerId = window.setTimeout(async () => {
+        if (cancelled) return;
+        if (document.visibilityState === "visible") {
+          await loadData();
+        }
+        if (!cancelled) {
+          scheduleNext();
+        }
+      }, pollIntervalMs);
+    };
+
+    const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         loadData();
       }
-    }, POLL_INTERVAL_MS);
+    };
 
-    return () => window.clearInterval(timer);
-  }, [hasActiveRequests, loadData]);
+    scheduleNext();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [pollIntervalMs, loadData]);
 
   return {
     asClient,

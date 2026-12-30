@@ -9,12 +9,11 @@ import {
   calculateClientTrustScore,
   calculateSpecialistRiskScore,
 } from "./matching.service.js";
-import { dispatchToNextCandidate } from "../queues/serviceDispatch.queue.js";
+import { cancelOfferTimers } from "../queues/serviceDispatch.queue.js";
 import { sendClientAcceptedEmail } from "./dispatchEmail.service.js";
 import { toSpecialistRequestDTO } from "../helper/serviceRequestSerializer.js";
 import mongoose from "mongoose";
-import OutboxEvent from "../models/outboxEvent.model.js";
-import { claimOutboxEvent, processOutboxEvent } from "./outbox.service.js";
+import { createDispatchEvent, triggerDispatch } from "./outbox.service.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || process.env.SECRET_KEY;
 if (!JWT_SECRET || !JWT_SECRET.trim()) {
@@ -165,6 +164,7 @@ async function declineOfferAtomically({
   responseChannel,
   declineReasonCode = "other",
   declineReason = "",
+  session = null,
 }) {
   const now = new Date();
   const attemptMatch = {
@@ -186,6 +186,8 @@ async function declineOfferAtomically({
     setFields["dispatchHistory.$.declineReason"] = declineReason;
   }
 
+  const options = session ? { new: true, session } : { new: true };
+
   const updated = await ServiceRequest.findOneAndUpdate(
     {
       _id: requestId,
@@ -194,7 +196,7 @@ async function declineOfferAtomically({
       dispatchHistory: { $elemMatch: attemptMatch },
     },
     { $set: setFields },
-    { new: true },
+    options,
   );
 
   if (!updated) {
@@ -204,6 +206,62 @@ async function declineOfferAtomically({
       "This offer has already been answered, cancelled, or expired",
     );
   }
+
+  return updated;
+}
+
+/**
+ * Atomically declines a pending offer and enqueues the next dispatch OutboxEvent
+ * in a single MongoDB transaction.
+ */
+async function declineAndEnqueueNextDispatch({
+  requestId,
+  specialist,
+  offerTokenJti,
+  responseChannel,
+  declineReasonCode,
+  declineReason,
+  setBusy,
+}) {
+  const session = await mongoose.startSession();
+  let updated;
+  let dispatchOutbox;
+
+  try {
+    session.startTransaction();
+
+    updated = await declineOfferAtomically({
+      requestId,
+      specialistId: specialist._id,
+      offerTokenJti,
+      responseChannel,
+      declineReasonCode,
+      declineReason,
+      session,
+    });
+
+    dispatchOutbox = await createDispatchEvent(updated._id, session);
+
+    await session.commitTransaction();
+  } catch (txError) {
+    await session.abortTransaction();
+    throw txError;
+  } finally {
+    session.endSession();
+  }
+
+  await cancelOfferTimers(updated._id, offerTokenJti);
+
+  if (setBusy) {
+    specialist.availability = {
+      status: "busy",
+      updatedAt: new Date(),
+      vacationUntil: null,
+    };
+    await specialist.save();
+  }
+
+  await triggerDispatch(dispatchOutbox._id);
 
   return updated;
 }
@@ -405,16 +463,9 @@ export async function createServiceRequestService({
         { session },
       );
 
-      const [createdOutbox] = await OutboxEvent.create(
-        [
-          {
-            type: "SERVICE_REQUEST_DISPATCH",
-            payload: { requestId: String(createdRequest._id) },
-            status: "pending",
-            nextRunAt: new Date(),
-          },
-        ],
-        { session },
+      const createdOutbox = await createDispatchEvent(
+        createdRequest._id,
+        session,
       );
 
       clientUser.clientStats = {
@@ -450,25 +501,22 @@ export async function createServiceRequestService({
 
     // Trigger immediate dispatch through the shared Outbox claim mechanism
     let dispatchStatus = "PENDING_RETRY";
-    const claimed = await claimOutboxEvent({ eventId: outboxEvent._id });
+    const outboxResult = await triggerDispatch(outboxEvent._id);
 
-    if (claimed) {
-      const outboxResult = await processOutboxEvent(claimed);
-      if (outboxResult.ok) {
-        const latestStatus = outboxResult.dispatchResult?.status;
-        if (
-          latestStatus === "DISPATCHED" ||
-          latestStatus === "ALREADY_DISPATCHED"
-        ) {
-          dispatchStatus = "DISPATCHED";
-        } else if (latestStatus === "NO_MATCH") {
-          dispatchStatus = "NO_MATCH";
-        } else {
-          dispatchStatus = "PENDING_RETRY";
-        }
+    if (outboxResult?.ok) {
+      const latestStatus = outboxResult.dispatchResult?.status;
+      if (
+        latestStatus === "DISPATCHED" ||
+        latestStatus === "ALREADY_DISPATCHED"
+      ) {
+        dispatchStatus = "DISPATCHED";
+      } else if (latestStatus === "NO_MATCH") {
+        dispatchStatus = "NO_MATCH";
       } else {
         dispatchStatus = "PENDING_RETRY";
       }
+    } else {
+      dispatchStatus = "PENDING_RETRY";
     }
 
     const updatedRequest = await ServiceRequest.findById(
@@ -623,37 +671,15 @@ export async function quickRespondToOfferService({
     };
   }
 
-  const updated = await declineOfferAtomically({
+  await declineAndEnqueueNextDispatch({
     requestId: request._id,
-    specialistId: specialist._id,
+    specialist,
     offerTokenJti: payload.jti,
     responseChannel: "email_magic_link",
     declineReasonCode: reason,
     declineReason: comment,
+    setBusy,
   });
-
-  await cancelOfferTimers(updated._id, payload.jti);
-
-  if (setBusy) {
-    specialist.availability = {
-      status: "busy",
-      updatedAt: new Date(),
-      vacationUntil: null,
-    };
-    await specialist.save();
-  }
-
-  const dispatchOutbox = await OutboxEvent.create({
-    type: "SERVICE_REQUEST_DISPATCH",
-    payload: { requestId: String(updated._id) },
-    status: "pending",
-    nextRunAt: new Date(),
-  });
-
-  const claimed = await claimOutboxEvent({ eventId: dispatchOutbox._id });
-  if (claimed) {
-    await processOutboxEvent(claimed);
-  }
 
   return {
     code: "OFFER_DECLINED",
@@ -732,37 +758,15 @@ export async function respondFromCabinetService({
     };
   }
 
-  const updated = await declineOfferAtomically({
+  await declineAndEnqueueNextDispatch({
     requestId: request._id,
-    specialistId: specialist._id,
+    specialist,
     offerTokenJti: attempt.offerTokenJti,
     responseChannel: "web_cabinet",
     declineReasonCode: reason,
     declineReason: comment,
+    setBusy,
   });
-
-  await cancelOfferTimers(updated._id, attempt.offerTokenJti);
-
-  if (setBusy) {
-    specialist.availability = {
-      status: "busy",
-      updatedAt: new Date(),
-      vacationUntil: null,
-    };
-    await specialist.save();
-  }
-
-  const dispatchOutbox = await OutboxEvent.create({
-    type: "SERVICE_REQUEST_DISPATCH",
-    payload: { requestId: String(updated._id) },
-    status: "pending",
-    nextRunAt: new Date(),
-  });
-
-  const claimed = await claimOutboxEvent({ eventId: dispatchOutbox._id });
-  if (claimed) {
-    await processOutboxEvent(claimed);
-  }
 
   return {
     code: "OFFER_DECLINED",

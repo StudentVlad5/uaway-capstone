@@ -280,7 +280,7 @@ The backend and frontend each have their own `package-lock.json`. Use `npm ci` t
 
 ## Testing and Code Quality
 
-The current backend test suite contains **23 unit tests and 12 integration tests**.
+The current backend test suite contains **29 unit tests and 12 integration tests**.
 
 Integration tests are isolated from development data. The test database configuration requires `NODE_ENV=test`, only permits database names matching `^uaway_test(_[a-z0-9_-]+)?$`, and uses Redis database index `/15`.
 
@@ -333,17 +333,18 @@ npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 
 ### Test Coverage
 
-**Unit tests (23):**
+**Unit tests (29):**
 
 - `authTokenVersion.test.js` - JWT signing, `tokenVersion` revocation, and blocked-user rejection.
 - `domain.test.js` - ownership and RBAC checks, seat-capacity calculations, bounded pagination, and safe regular-expression escaping.
+- `eventDateTime.test.js` - time parsing, Europe/Amsterdam DST conversion, invalid/nonexistent local time rejection, and midnight-crossing events.
 - `serviceRequestSerializer.test.js` - role- and status-based filtering of client contact details.
 - `serviceRequestState.test.js` - allowed and disallowed service-request state transitions.
 
 **Integration tests (12):**
 
 - `dispatchLock.integration.test.js` - concurrent lock acquisition, foreign-worker release protection, and expired-lock recovery.
-- `outboxWorker.integration.test.js` - concurrent event claiming, stale processing recovery, missing-request handling, retry backoff, and terminal failure after the maximum number of attempts.
+- `outboxWorker.integration.test.js` - concurrent event claiming, stale processing recovery, missing-request handling, retry backoff, locked dispatch retry handling, and terminal failure after the maximum number of attempts.
 - `serviceRequestExpiry.integration.test.js` - rejection of expired offers with `409 Conflict` and atomic acceptance of valid offers.
 - `ticketOrders.integration.test.js` - transactional seat restoration, idempotent repeated rejections, and concurrent last-seat booking.
 
@@ -352,7 +353,7 @@ npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 GitHub Actions is configured in `.github/workflows/ci.yml` and runs on pushes and pull requests to `main`.
 
 - **Backend tests:** Provisions Redis 7 and MongoDB 7.0 as a replica set (`rs0`), installs dependencies with `npm ci`, and runs `npm run test:unit` and `npm run test:integration`.
-- **Frontend checks:** Installs dependencies with `npm ci`, runs Next.js type generation, ESLint, TypeScript validation, and a production build.
+- **Frontend checks:** Installs dependencies with `npm ci`, runs Next.js type generation, ESLint, TypeScript validation, unused-code checks (`knip`), and a production build.
 
 ## Engineering Highlights
 

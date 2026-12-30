@@ -30,6 +30,12 @@ const eventScheduleSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    durationMinutes: {
+      type: Number,
+      required: true,
+      min: 1,
+      default: 120,
+    },
     timezone: {
       type: String,
       default: "Europe/Amsterdam",

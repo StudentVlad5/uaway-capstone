@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useTranslations } from "use-intl";
+import { useTranslations } from "next-intl";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { Link } from "@/navigation";
 import { MarketplaceCardProps } from "@/helper/types/market";
