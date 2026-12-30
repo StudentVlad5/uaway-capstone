@@ -37,6 +37,11 @@ const OutboxEventSchema = new Schema(
       default: null,
       index: true,
     },
+    lockOwner: {
+      type: String,
+      default: null,
+      index: true,
+    },
     lastError: {
       type: String,
       default: null,
@@ -49,7 +54,7 @@ const OutboxEventSchema = new Schema(
   { timestamps: true, versionKey: false },
 );
 
-// Fast lookup for pending/retryable jobs
+// Fast lookup for pending/retryable and stale-locked jobs
 OutboxEventSchema.index({ status: 1, nextRunAt: 1, lockedUntil: 1 });
 
 export default models.OutboxEvent || model("OutboxEvent", OutboxEventSchema);

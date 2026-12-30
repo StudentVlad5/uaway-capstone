@@ -16,6 +16,11 @@ import {
   acceptOfferAtomically,
   handleAcceptedSideEffects,
 } from "../services/serviceRequest.service.js";
+import OutboxEvent from "../models/outboxEvent.model.js";
+import {
+  claimOutboxEvent,
+  processOutboxEvent,
+} from "../services/outbox.service.js";
 
 /**
  * GET /api/service-requests/incoming
@@ -246,7 +251,7 @@ export const updateServiceRequestStatus = async (req, res, next) => {
         specialist,
         attempt,
         offerTokenJti: attempt.offerTokenJti,
-        responseChannel: "status_endpoint",
+        responseChannel: "web_cabinet",
       });
 
       if (typeof agreedPrice === "number" && agreedPrice >= 0) {
@@ -298,7 +303,7 @@ export const updateServiceRequestStatus = async (req, res, next) => {
     const updated = await ServiceRequest.findOneAndUpdate(
       { _id: id, status: previousStatus },
       { $set: updateSet },
-      { new: true },
+      { new: true, runValidators: true },
     );
 
     if (!updated) {
@@ -372,14 +377,13 @@ export const cloneServiceRequestToSpecialist = async (req, res, next) => {
     }
 
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
 
     const cloned = await ServiceRequest.create({
       client: original.client,
       dispatchMode: "direct",
-      assignedSpecialist: newSpecialist._id,
+      assignedSpecialist: null,
       currentOfferSpecialist: newSpecialist._id,
-      currentOfferExpiresAt: expiresAt,
+      currentOfferExpiresAt: null,
       category: original.category,
       title: original.title,
       description: original.description,
@@ -395,15 +399,7 @@ export const cloneServiceRequestToSpecialist = async (req, res, next) => {
         newSpecialist.calloutFee ?? original.calloutFeeSnapshot,
       status: "searching",
       clonedFromRequest: original._id,
-      dispatchHistory: [
-        {
-          specialist: newSpecialist._id,
-          specialistCode: newSpecialist.specialistCode,
-          offeredAt: now,
-          expiresAt,
-          outcome: "pending",
-        },
-      ],
+      dispatchHistory: [],
       idempotencyKey: `clone_${id}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
     });
 
@@ -422,9 +418,24 @@ export const cloneServiceRequestToSpecialist = async (req, res, next) => {
       await original.save();
     }
 
+    // Trigger standard Outbox-backed offer delivery and timer scheduling
+    const outboxEvent = await OutboxEvent.create({
+      type: "SERVICE_REQUEST_DISPATCH",
+      payload: { requestId: String(cloned._id) },
+      status: "pending",
+      nextRunAt: new Date(),
+    });
+
+    const claimed = await claimOutboxEvent({ eventId: outboxEvent._id });
+    if (claimed) {
+      await processOutboxEvent(claimed);
+    }
+
+    const updatedClone = await ServiceRequest.findById(cloned._id);
+
     res.status(201).json({
       originalRequest: original,
-      clonedRequest: cloned,
+      clonedRequest: updatedClone,
     });
   } catch (err) {
     next(err);
@@ -461,11 +472,14 @@ export const updateServiceRequestDetails = async (req, res, next) => {
       const isAssigned =
         Boolean(request.assignedSpecialist) &&
         myIds.includes(String(request.assignedSpecialist));
-      if (!isAssigned) {
+      const canEdit =
+        isAssigned && ["accepted", "in_progress"].includes(request.status);
+
+      if (!canEdit) {
         return res.status(403).json({
           code: "FORBIDDEN_NOT_ASSIGNED",
           message:
-            "Only the assigned specialist or admin can edit request details",
+            "Only the assigned specialist (for accepted/in-progress requests) or admin can edit request details",
         });
       }
     }

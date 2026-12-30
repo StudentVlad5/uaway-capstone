@@ -6,6 +6,8 @@ import OutboxEvent from "../src/models/outboxEvent.model.js";
 import {
   claimNextOutboxEvent,
   processOutboxEvent,
+  claimOutboxEvent,
+  markOutboxProcessed,
 } from "../src/services/outbox.service.js";
 import {
   connectTestDatabase,
@@ -118,4 +120,64 @@ test("processOutboxEvent schedules retry with backoff and marks failed after max
   assert.equal(afterSecond.status, "failed");
   assert.equal(afterSecond.attempts, 2);
   assert.equal(afterSecond.lockedUntil, null);
+});
+
+test("stale Outbox worker with outdated lockOwner cannot mark event processed", async () => {
+  const staleEvent = await OutboxEvent.create({
+    type: "SERVICE_REQUEST_DISPATCH",
+    payload: { requestId: new mongoose.Types.ObjectId().toString() },
+    status: "processing",
+    attempts: 1,
+    maxAttempts: 5,
+    lockedUntil: new Date(Date.now() - 10_000),
+    lockOwner: "worker-old",
+  });
+
+  // New worker reclaims the expired lock
+  const reclaimed = await claimOutboxEvent({
+    eventId: staleEvent._id,
+    owner: "worker-new",
+  });
+  assert.ok(reclaimed);
+  assert.equal(reclaimed.lockOwner, "worker-new");
+
+  // Old worker tries to mark its stale copy as processed
+  const oldUpdated = await markOutboxProcessed(staleEvent);
+  assert.equal(oldUpdated, false);
+
+  const inDb = await OutboxEvent.findById(staleEvent._id);
+  assert.equal(inDb.status, "processing");
+  assert.equal(inDb.lockOwner, "worker-new");
+});
+
+test("claimOutboxEvent ignores events that already exhausted maxAttempts", async () => {
+  const exhausted = await OutboxEvent.create({
+    type: "SERVICE_REQUEST_DISPATCH",
+    payload: { requestId: new mongoose.Types.ObjectId().toString() },
+    status: "processing",
+    attempts: 5,
+    maxAttempts: 5,
+    lockedUntil: new Date(Date.now() - 10_000),
+    lockOwner: "worker-old",
+  });
+
+  const claimed = await claimOutboxEvent({ eventId: exhausted._id });
+  assert.equal(claimed, null);
+});
+
+test("concurrent claimOutboxEvent by immediate trigger and worker allows only one", async () => {
+  const event = await OutboxEvent.create({
+    type: "SERVICE_REQUEST_DISPATCH",
+    payload: { requestId: new mongoose.Types.ObjectId().toString() },
+    status: "pending",
+    nextRunAt: new Date(Date.now() - 1000),
+  });
+
+  const [immediate, scheduled] = await Promise.all([
+    claimOutboxEvent({ eventId: event._id, owner: "immediate" }),
+    claimNextOutboxEvent(new Date(), "worker"),
+  ]);
+
+  const winners = [immediate, scheduled].filter(Boolean);
+  assert.equal(winners.length, 1);
 });

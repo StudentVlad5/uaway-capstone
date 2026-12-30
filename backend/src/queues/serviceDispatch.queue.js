@@ -12,7 +12,7 @@ import {
 import { sendSpecialistOfferEmail } from "../services/dispatchEmail.service.js";
 
 const QUEUE_NAME = "service-dispatch-queue";
-const DISPATCH_LOCK_MS = 60 * 1000; // 60 с на підбір і створення оферу
+const DISPATCH_LOCK_MS = 60 * 1000; // 60 seconds for matching and offer creation
 
 const JWT_SECRET = process.env.JWT_SECRET || process.env.SECRET_KEY;
 if (!JWT_SECRET || !JWT_SECRET.trim()) {
@@ -28,6 +28,351 @@ export const serviceDispatchQueue = new Queue(QUEUE_NAME, {
     removeOnFail: 200,
   },
 });
+
+/**
+ * Atomically reserves a service request for dispatch.
+ * Allows reclaiming the lock if the previous lock has expired.
+ */
+export async function acquireDispatchLock(requestId, lockOwner) {
+  const now = new Date();
+  const lockUntil = new Date(now.getTime() + DISPATCH_LOCK_MS);
+
+  return ServiceRequest.findOneAndUpdate(
+    {
+      _id: requestId,
+      status: "searching",
+      $or: [
+        { dispatchLockUntil: null },
+        { dispatchLockUntil: { $exists: false } },
+        { dispatchLockUntil: { $lte: now } },
+      ],
+    },
+    {
+      $set: {
+        dispatchLockUntil: lockUntil,
+        dispatchLockOwner: lockOwner,
+      },
+    },
+    { new: true },
+  );
+}
+
+/**
+ * Releases the lock ONLY if this worker still owns it (lockOwner).
+ */
+export async function releaseDispatchLock(requestId, lockOwner) {
+  await ServiceRequest.updateOne(
+    { _id: requestId, dispatchLockOwner: lockOwner },
+    { $set: { dispatchLockUntil: null, dispatchLockOwner: null } },
+  );
+}
+
+/**
+ * Dispatches a service request to the next eligible candidate (direct or auto_dispatch),
+ * or resumes incomplete delivery for an existing pending offer.
+ *
+ * Returns a typed status object:
+ * - { status: "DISPATCHED", specialist, expiresAt, matchScore, distanceKm }
+ * - { status: "ALREADY_DISPATCHED", specialistId, jti }
+ * - { status: "LOCKED" }
+ * - { status: "NO_MATCH" }
+ * - { status: "REQUEST_CLOSED" }
+ */
+export async function dispatchToNextCandidate(requestId) {
+  const lockOwner = crypto.randomBytes(12).toString("hex");
+  const request = await acquireDispatchLock(requestId, lockOwner);
+
+  if (!request) {
+    const existing = await ServiceRequest.findById(requestId).select("status");
+    if (!existing || existing.status !== "searching") {
+      return { status: "REQUEST_CLOSED" };
+    }
+    return { status: "LOCKED" };
+  }
+
+  try {
+    // Resume delivery if a pending offer already exists instead of creating a duplicate offer
+    const pendingAttempt = [...request.dispatchHistory]
+      .reverse()
+      .find((item) => item.outcome === "pending");
+
+    let targetAttempt = pendingAttempt;
+    let specialist = null;
+    let updatedRequest = request;
+
+    if (pendingAttempt) {
+      const emailDone = pendingAttempt.delivery?.emailStatus === "sent";
+      const reminderDone = Boolean(pendingAttempt.delivery?.reminderScheduled);
+      const expireDone = Boolean(pendingAttempt.delivery?.expirationScheduled);
+
+      if (emailDone && reminderDone && expireDone) {
+        return {
+          status: "ALREADY_DISPATCHED",
+          specialistId: String(pendingAttempt.specialist),
+          jti: pendingAttempt.offerTokenJti,
+        };
+      }
+
+      specialist = await Specialist.findById(pendingAttempt.specialist);
+      if (!specialist) {
+        return { status: "NO_MATCH" };
+      }
+    } else {
+      const alreadyTriedIds = request.dispatchHistory
+        .filter(
+          (item) =>
+            item.delivery?.emailStatus === "sent" || item.outcome !== "pending",
+        )
+        .map((item) => String(item.specialist));
+
+      let selectedCandidate = null;
+      let newRadiusKm = request.searchRadiusKm;
+
+      if (
+        request.dispatchMode === "direct" &&
+        alreadyTriedIds.length === 0 &&
+        request.currentOfferSpecialist
+      ) {
+        const directSpec = await Specialist.findById(
+          request.currentOfferSpecialist,
+        );
+        if (
+          directSpec &&
+          directSpec.isActive &&
+          directSpec.moderationStatus === "approved" &&
+          String(directSpec.author) !== String(request.client)
+        ) {
+          selectedCandidate = {
+            specialist: directSpec,
+            distanceKm: 0,
+            matchScore: 100,
+          };
+        }
+      } else {
+        let ranked = await findAndRankSpecialists({
+          clientId: request.client,
+          category: request.category,
+          lat: request.location.lat,
+          lng: request.location.lng,
+          searchRadiusKm: request.searchRadiusKm,
+          estimatedBudget: request.estimatedBudget,
+          urgency: request.urgency,
+          excludedSpecialistIds: alreadyTriedIds,
+          limit: 1,
+        });
+
+        if (ranked.length === 0 && request.searchRadiusKm < 60) {
+          ranked = await findAndRankSpecialists({
+            clientId: request.client,
+            category: request.category,
+            lat: request.location.lat,
+            lng: request.location.lng,
+            searchRadiusKm: 60,
+            estimatedBudget: request.estimatedBudget,
+            urgency: request.urgency,
+            excludedSpecialistIds: alreadyTriedIds,
+            limit: 1,
+          });
+
+          if (ranked.length > 0) {
+            newRadiusKm = 60;
+          }
+        }
+
+        if (ranked.length > 0) {
+          selectedCandidate = ranked[0];
+        }
+      }
+
+      if (!selectedCandidate) {
+        await ServiceRequest.findOneAndUpdate(
+          {
+            _id: request._id,
+            status: "searching",
+            dispatchLockOwner: lockOwner,
+          },
+          {
+            $set: {
+              status: "no_masters",
+              currentOfferSpecialist: null,
+              currentOfferExpiresAt: null,
+            },
+          },
+        );
+        return { status: "NO_MATCH" };
+      }
+
+      specialist = selectedCandidate.specialist;
+      const { distanceKm, matchScore } = selectedCandidate;
+      const slaMs = computeAdaptiveSlaMs(request.urgency);
+      const reminderMs = Math.round(slaMs * 0.5);
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + slaMs);
+      const reminderAt = new Date(now.getTime() + reminderMs);
+      const jti = crypto.randomBytes(8).toString("hex");
+
+      updatedRequest = await ServiceRequest.findOneAndUpdate(
+        {
+          _id: request._id,
+          status: "searching",
+          dispatchLockOwner: lockOwner,
+        },
+        {
+          $set: {
+            currentOfferSpecialist: specialist._id,
+            currentOfferExpiresAt: expiresAt,
+            searchRadiusKm: newRadiusKm,
+          },
+          $push: {
+            dispatchHistory: {
+              specialist: specialist._id,
+              specialistCode: specialist.specialistCode,
+              matchScore,
+              distanceKm,
+              offerTokenJti: jti,
+              offeredAt: now,
+              reminderAt,
+              reminderSent: false,
+              expiresAt,
+              outcome: "pending",
+              delivery: {
+                emailStatus: "pending",
+                reminderScheduled: false,
+                expirationScheduled: false,
+                deliveredAt: null,
+              },
+            },
+          },
+        },
+        { new: true },
+      );
+
+      if (!updatedRequest) {
+        return { status: "REQUEST_CLOSED" };
+      }
+
+      targetAttempt = updatedRequest.dispatchHistory.find(
+        (item) => item.offerTokenJti === jti,
+      );
+    }
+
+    const jti = targetAttempt.offerTokenJti;
+    const expiresAt = new Date(targetAttempt.expiresAt);
+    const reminderAt = new Date(targetAttempt.reminderAt);
+    const remainingSlaMs = Math.max(1000, expiresAt.getTime() - Date.now());
+    const remainingReminderMs = Math.max(0, reminderAt.getTime() - Date.now());
+
+    // Step 1: Send offer email if not yet confirmed sent
+    if (targetAttempt.delivery?.emailStatus !== "sent") {
+      const offerToken = generateOfferMagicToken({
+        requestId: updatedRequest._id,
+        specialistId: specialist._id,
+        jti,
+        expiresInSec: remainingSlaMs / 1000 + 600,
+      });
+
+      const ownerUser = await User.findById(specialist.author).select("locale");
+
+      try {
+        await sendSpecialistOfferEmail({
+          specialist,
+          recipientLocale: ownerUser?.locale,
+          serviceRequest: updatedRequest,
+          offerToken,
+          distanceKm: targetAttempt.distanceKm || 0,
+          expiresAt,
+          isReminder: false,
+        });
+
+        await ServiceRequest.updateOne(
+          {
+            _id: updatedRequest._id,
+            "dispatchHistory.offerTokenJti": jti,
+          },
+          {
+            $set: {
+              "dispatchHistory.$.delivery.emailStatus": "sent",
+              "dispatchHistory.$.delivery.deliveredAt": new Date(),
+            },
+          },
+        );
+      } catch (emailErr) {
+        await ServiceRequest.updateOne(
+          {
+            _id: updatedRequest._id,
+            "dispatchHistory.offerTokenJti": jti,
+          },
+          {
+            $set: { "dispatchHistory.$.delivery.emailStatus": "failed" },
+          },
+        );
+        throw emailErr;
+      }
+    }
+
+    // Step 2: Schedule reminder timer if not yet scheduled
+    if (!targetAttempt.delivery?.reminderScheduled) {
+      await serviceDispatchQueue.add(
+        "offer-reminder",
+        {
+          requestId: String(updatedRequest._id),
+          specialistId: String(specialist._id),
+          jti,
+        },
+        {
+          delay: remainingReminderMs,
+          jobId: `reminder:${updatedRequest._id}:${jti}`,
+        },
+      );
+
+      await ServiceRequest.updateOne(
+        {
+          _id: updatedRequest._id,
+          "dispatchHistory.offerTokenJti": jti,
+        },
+        {
+          $set: { "dispatchHistory.$.delivery.reminderScheduled": true },
+        },
+      );
+    }
+
+    // Step 3: Schedule expiration timer if not yet scheduled
+    if (!targetAttempt.delivery?.expirationScheduled) {
+      await serviceDispatchQueue.add(
+        "offer-expire",
+        {
+          requestId: String(updatedRequest._id),
+          specialistId: String(specialist._id),
+          jti,
+        },
+        {
+          delay: remainingSlaMs,
+          jobId: `expire:${updatedRequest._id}:${jti}`,
+        },
+      );
+
+      await ServiceRequest.updateOne(
+        {
+          _id: updatedRequest._id,
+          "dispatchHistory.offerTokenJti": jti,
+        },
+        {
+          $set: { "dispatchHistory.$.delivery.expirationScheduled": true },
+        },
+      );
+    }
+
+    return {
+      status: "DISPATCHED",
+      specialist,
+      expiresAt,
+      matchScore: targetAttempt.matchScore,
+      distanceKm: targetAttempt.distanceKm,
+    };
+  } finally {
+    await releaseDispatchLock(requestId, lockOwner);
+  }
+}
 
 /**
  * Calculates adaptive SLA window (ms) based on urgency and night quiet hours (21:00 - 08:00).
@@ -101,228 +446,6 @@ export async function cancelOfferTimers(requestId, jti) {
   }
 }
 
-/**
- * Атомарно резервує замовлення для dispatch.
- * Дозволяє перехопити lock, якщо попередній уже прострочений.
- */
-export async function acquireDispatchLock(requestId, lockOwner) {
-  const now = new Date();
-  const lockUntil = new Date(now.getTime() + DISPATCH_LOCK_MS);
-
-  return ServiceRequest.findOneAndUpdate(
-    {
-      _id: requestId,
-      status: "searching",
-      $or: [
-        { dispatchLockUntil: null },
-        { dispatchLockUntil: { $exists: false } },
-        { dispatchLockUntil: { $lte: now } },
-      ],
-    },
-    {
-      $set: {
-        dispatchLockUntil: lockUntil,
-        dispatchLockOwner: lockOwner,
-      },
-    },
-    { new: true },
-  );
-}
-
-/**
- * Знімає lock ЛИШЕ якщо ним досі володіє цей worker (lockOwner).
- */
-export async function releaseDispatchLock(requestId, lockOwner) {
-  await ServiceRequest.updateOne(
-    { _id: requestId, dispatchLockOwner: lockOwner },
-    { $set: { dispatchLockUntil: null, dispatchLockOwner: null } },
-  );
-}
-
-/**
- * Dispatches a service request to the next eligible candidate (direct or auto_dispatch).
- */
-export async function dispatchToNextCandidate(requestId) {
-  const lockOwner = crypto.randomBytes(12).toString("hex");
-  const request = await acquireDispatchLock(requestId, lockOwner);
-
-  if (!request) {
-    // Або замовлення вже не в "searching", або інший worker прямо зараз тримає активний lock
-    return null;
-  }
-
-  try {
-    const alreadyTriedIds = request.dispatchHistory.map((item) =>
-      String(item.specialist),
-    );
-
-    let selectedCandidate = null;
-    let newRadiusKm = request.searchRadiusKm;
-
-    if (
-      request.dispatchMode === "direct" &&
-      alreadyTriedIds.length === 0 &&
-      request.currentOfferSpecialist
-    ) {
-      const directSpec = await Specialist.findById(
-        request.currentOfferSpecialist,
-      );
-      if (
-        directSpec &&
-        directSpec.isActive &&
-        directSpec.moderationStatus === "approved" &&
-        String(directSpec.author) !== String(request.client)
-      ) {
-        selectedCandidate = {
-          specialist: directSpec,
-          distanceKm: 0,
-          matchScore: 100,
-        };
-      }
-    } else {
-      let ranked = await findAndRankSpecialists({
-        clientId: request.client,
-        category: request.category,
-        lat: request.location.lat,
-        lng: request.location.lng,
-        searchRadiusKm: request.searchRadiusKm,
-        estimatedBudget: request.estimatedBudget,
-        urgency: request.urgency,
-        excludedSpecialistIds: alreadyTriedIds,
-        limit: 1,
-      });
-
-      if (ranked.length === 0 && request.searchRadiusKm < 60) {
-        ranked = await findAndRankSpecialists({
-          clientId: request.client,
-          category: request.category,
-          lat: request.location.lat,
-          lng: request.location.lng,
-          searchRadiusKm: 60,
-          estimatedBudget: request.estimatedBudget,
-          urgency: request.urgency,
-          excludedSpecialistIds: alreadyTriedIds,
-          limit: 1,
-        });
-
-        if (ranked.length > 0) {
-          newRadiusKm = 60;
-        }
-      }
-
-      if (ranked.length > 0) {
-        selectedCandidate = ranked[0];
-      }
-    }
-
-    // Немає доступних спеціалістів
-    if (!selectedCandidate) {
-      await ServiceRequest.findOneAndUpdate(
-        {
-          _id: request._id,
-          status: "searching",
-          dispatchLockOwner: lockOwner,
-        },
-        {
-          $set: {
-            status: "no_masters",
-            currentOfferSpecialist: null,
-            currentOfferExpiresAt: null,
-          },
-        },
-      );
-      return null;
-    }
-
-    const { specialist, distanceKm, matchScore } = selectedCandidate;
-    const slaMs = computeAdaptiveSlaMs(request.urgency);
-    const reminderMs = Math.round(slaMs * 0.5);
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + slaMs);
-    const reminderAt = new Date(now.getTime() + reminderMs);
-    const jti = crypto.randomBytes(8).toString("hex");
-
-    // Атомарний запис спроби призначення (тільки якщо цей worker досі власник lock)
-    const updatedRequest = await ServiceRequest.findOneAndUpdate(
-      {
-        _id: request._id,
-        status: "searching",
-        dispatchLockOwner: lockOwner,
-      },
-      {
-        $set: {
-          currentOfferSpecialist: specialist._id,
-          currentOfferExpiresAt: expiresAt,
-          searchRadiusKm: newRadiusKm,
-        },
-        $push: {
-          dispatchHistory: {
-            specialist: specialist._id,
-            specialistCode: specialist.specialistCode,
-            matchScore,
-            distanceKm,
-            offerTokenJti: jti,
-            offeredAt: now,
-            reminderAt,
-            reminderSent: false,
-            expiresAt,
-            outcome: "pending",
-          },
-        },
-      },
-      { new: true },
-    );
-
-    if (!updatedRequest) {
-      // Статус змінився або lock перехопили — не шлемо застарілий лист
-      return null;
-    }
-
-    const offerToken = generateOfferMagicToken({
-      requestId: updatedRequest._id,
-      specialistId: specialist._id,
-      jti,
-      expiresInSec: slaMs / 1000 + 600,
-    });
-
-    const ownerUser = await User.findById(specialist.author).select("locale");
-
-    await sendSpecialistOfferEmail({
-      specialist,
-      recipientLocale: ownerUser?.locale,
-      serviceRequest: updatedRequest,
-      offerToken,
-      distanceKm,
-      expiresAt,
-      isReminder: false,
-    });
-
-    await serviceDispatchQueue.add(
-      "offer-reminder",
-      {
-        requestId: String(updatedRequest._id),
-        specialistId: String(specialist._id),
-        jti,
-      },
-      { delay: reminderMs, jobId: `reminder:${updatedRequest._id}:${jti}` },
-    );
-
-    await serviceDispatchQueue.add(
-      "offer-expire",
-      {
-        requestId: String(updatedRequest._id),
-        specialistId: String(specialist._id),
-        jti,
-      },
-      { delay: slaMs, jobId: `expire:${updatedRequest._id}:${jti}` },
-    );
-
-    return { specialist, expiresAt, matchScore, distanceKm };
-  } finally {
-    await releaseDispatchLock(requestId, lockOwner);
-  }
-}
-
 let workerInstance = null;
 
 /**
@@ -339,7 +462,7 @@ export function startServiceDispatchWorker() {
       const { requestId, specialistId, jti } = job.data;
 
       if (job.name === "offer-reminder") {
-        // Атомарно позначаємо reminderSent = true, лише якщо спроба досі pending і лист ще не відправлявся
+        // Atomically mark reminderSent = true only if the attempt is still pending
         const updated = await ServiceRequest.findOneAndUpdate(
           {
             _id: requestId,
@@ -390,7 +513,7 @@ export function startServiceDispatchWorker() {
       }
 
       if (job.name === "offer-expire") {
-        // Атомарно переводимо outcome з "pending" у "expired" — захист від подвійного спрацювання job
+        // Atomically transition outcome from "pending" to "expired" to prevent duplicate runs
         const updated = await ServiceRequest.findOneAndUpdate(
           {
             _id: requestId,
@@ -423,7 +546,7 @@ export function startServiceDispatchWorker() {
           await specialist.save();
         }
 
-        // Каскадний перехід до наступного кандидата
+        // Cascade to the next eligible candidate
         await dispatchToNextCandidate(updated._id);
       }
     },

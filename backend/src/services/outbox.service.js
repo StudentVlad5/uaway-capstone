@@ -1,33 +1,58 @@
+import crypto from "node:crypto";
 import OutboxEvent from "../models/outboxEvent.model.js";
 import ServiceRequest from "../models/serviceRequest.model.js";
 import { dispatchToNextCandidate } from "../queues/serviceDispatch.queue.js";
 
-const LOCK_DURATION_MS = 2 * 60 * 1000; // 2 хв
+const LOCK_DURATION_MS = 2 * 60 * 1000; // 2 minutes
+const MAX_RETRY_DELAY_MS = 60 * 60 * 1000; // 1 hour
+const BASE_RETRY_DELAY_MS = 30 * 1000; // 30 seconds
+
+function buildOwnerFilter(event) {
+  return {
+    _id: event._id,
+    status: "processing",
+    lockOwner: event.lockOwner,
+  };
+}
 
 /**
- * Атомарно забирає один готовий (або завислий) OutboxEvent.
+ * Atomically claims either a specific OutboxEvent (when eventId is provided)
+ * or the next eligible pending/stale event.
+ * Events that have already exhausted maxAttempts are excluded.
  */
-export async function claimNextOutboxEvent(now = new Date()) {
+export async function claimOutboxEvent({
+  eventId = null,
+  now = new Date(),
+  owner = crypto.randomUUID(),
+} = {}) {
   const lockedUntil = new Date(now.getTime() + LOCK_DURATION_MS);
 
+  const filter = {
+    $expr: { $lt: ["$attempts", "$maxAttempts"] },
+    $or: [
+      {
+        status: "pending",
+        nextRunAt: { $lte: now },
+        $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }],
+      },
+      {
+        status: "processing",
+        lockedUntil: { $lte: now },
+      },
+    ],
+  };
+
+  if (eventId) {
+    filter._id = eventId;
+  }
+
   return OutboxEvent.findOneAndUpdate(
-    {
-      $or: [
-        {
-          status: "pending",
-          nextRunAt: { $lte: now },
-          $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }],
-        },
-        {
-          status: "processing",
-          lockedUntil: { $lte: now },
-        },
-      ],
-    },
+    filter,
     {
       $set: {
         status: "processing",
         lockedUntil,
+        lockOwner: owner,
       },
       $inc: { attempts: 1 },
     },
@@ -39,7 +64,73 @@ export async function claimNextOutboxEvent(now = new Date()) {
 }
 
 /**
- * Обробляє один конкретний OutboxEvent.
+ * Convenience wrapper for the scheduled background worker.
+ */
+export async function claimNextOutboxEvent(
+  now = new Date(),
+  owner = crypto.randomUUID(),
+) {
+  return claimOutboxEvent({ now, owner });
+}
+
+/**
+ * Marks a claimed event as processed only if the caller still owns the lock.
+ */
+export async function markOutboxProcessed(event, now = new Date()) {
+  const result = await OutboxEvent.updateOne(buildOwnerFilter(event), {
+    $set: {
+      status: "processed",
+      processedAt: now,
+      lockedUntil: null,
+      lockOwner: null,
+      lastError: null,
+    },
+  });
+
+  return result.modifiedCount === 1;
+}
+
+/**
+ * Reschedules a claimed event for retry with exponential backoff.
+ */
+export async function scheduleOutboxRetry(event, err, now = new Date()) {
+  const delayMs = Math.min(
+    MAX_RETRY_DELAY_MS,
+    BASE_RETRY_DELAY_MS * 2 ** Math.max(0, (event.attempts || 1) - 1),
+  );
+
+  const result = await OutboxEvent.updateOne(buildOwnerFilter(event), {
+    $set: {
+      status: "pending",
+      nextRunAt: new Date(now.getTime() + delayMs),
+      lockedUntil: null,
+      lockOwner: null,
+      lastError: err?.message || "Outbox processing failed",
+    },
+  });
+
+  return result.modifiedCount === 1;
+}
+
+/**
+ * Marks a claimed event as permanently failed when retries are exhausted.
+ */
+export async function markOutboxFailed(event, err) {
+  const result = await OutboxEvent.updateOne(buildOwnerFilter(event), {
+    $set: {
+      status: "failed",
+      nextRunAt: event.nextRunAt,
+      lockedUntil: null,
+      lockOwner: null,
+      lastError: err?.message || "Outbox processing failed",
+    },
+  });
+
+  return result.modifiedCount === 1;
+}
+
+/**
+ * Processes a single claimed OutboxEvent.
  */
 export async function processOutboxEvent(event) {
   try {
@@ -52,20 +143,10 @@ export async function processOutboxEvent(event) {
       }
 
       const request = await ServiceRequest.findById(requestId).select("status");
-      // Якщо заявку вже видалили або вона більше не в пошуку — просто закриваємо подію
+      // Close the event cleanly if the request was deleted or is no longer searching
       if (!request || request.status !== "searching") {
-        await OutboxEvent.updateOne(
-          { _id: event._id },
-          {
-            $set: {
-              status: "processed",
-              processedAt: new Date(),
-              lockedUntil: null,
-              lastError: null,
-            },
-          },
-        );
-        return { ok: true, skipped: true };
+        const updated = await markOutboxProcessed(event);
+        return { ok: updated, skipped: true, lostLock: !updated };
       }
 
       await dispatchToNextCandidate(requestId);
@@ -73,46 +154,26 @@ export async function processOutboxEvent(event) {
       throw new Error(`Unknown OutboxEvent type: ${event.type}`);
     }
 
-    await OutboxEvent.updateOne(
-      { _id: event._id },
-      {
-        $set: {
-          status: "processed",
-          processedAt: new Date(),
-          lockedUntil: null,
-          lastError: null,
-        },
-      },
-    );
-
-    return { ok: true };
+    const updated = await markOutboxProcessed(event);
+    return { ok: updated, lostLock: !updated };
   } catch (err) {
     const isExhausted = (event.attempts || 0) >= (event.maxAttempts || 5);
-    const delayMs = Math.min(
-      60 * 60 * 1000,
-      30 * 1000 * 2 ** Math.max(0, (event.attempts || 1) - 1),
-    );
 
-    await OutboxEvent.updateOne(
-      { _id: event._id },
-      {
-        $set: {
-          status: isExhausted ? "failed" : "pending",
-          nextRunAt: isExhausted
-            ? event.nextRunAt
-            : new Date(Date.now() + delayMs),
-          lockedUntil: null,
-          lastError: err?.message || "Outbox processing failed",
-        },
-      },
-    );
+    const updated = isExhausted
+      ? await markOutboxFailed(event, err)
+      : await scheduleOutboxRetry(event, err);
 
-    return { ok: false, failed: isExhausted, error: err?.message };
+    return {
+      ok: false,
+      failed: isExhausted,
+      lostLock: !updated,
+      error: err?.message,
+    };
   }
 }
 
 /**
- * Проганяє пачку подій за один тік воркера.
+ * Claims and processes a batch of ready events in a single worker tick.
  */
 export async function processOutboxBatch(limit = 10) {
   let processed = 0;

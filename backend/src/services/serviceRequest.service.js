@@ -9,14 +9,12 @@ import {
   calculateClientTrustScore,
   calculateSpecialistRiskScore,
 } from "./matching.service.js";
-import {
-  cancelOfferTimers,
-  dispatchToNextCandidate,
-} from "../queues/serviceDispatch.queue.js";
+import { dispatchToNextCandidate } from "../queues/serviceDispatch.queue.js";
 import { sendClientAcceptedEmail } from "./dispatchEmail.service.js";
 import { toSpecialistRequestDTO } from "../helper/serviceRequestSerializer.js";
 import mongoose from "mongoose";
 import OutboxEvent from "../models/outboxEvent.model.js";
+import { claimOutboxEvent, processOutboxEvent } from "./outbox.service.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || process.env.SECRET_KEY;
 if (!JWT_SECRET || !JWT_SECRET.trim()) {
@@ -450,36 +448,27 @@ export async function createServiceRequestService({
       lockAcquired = false;
     }
 
-    // Best-effort immediate dispatch (if this fails, cron processor will retry from OutboxEvent)
-    let dispatchStatus = "NO_MATCH";
-    try {
-      const dispatchResult = await dispatchToNextCandidate(serviceRequest._id);
-      dispatchStatus = dispatchResult ? "DISPATCHED" : "NO_MATCH";
-      await OutboxEvent.updateOne(
-        { _id: outboxEvent._id },
-        {
-          $set: {
-            status: "processed",
-            processedAt: new Date(),
-            lockedUntil: null,
-            lastError: null,
-          },
-          $inc: { attempts: 1 },
-        },
-      );
-    } catch (dispatchErr) {
-      dispatchStatus = "PENDING_RETRY";
-      await OutboxEvent.updateOne(
-        { _id: outboxEvent._id },
-        {
-          $set: {
-            status: "pending",
-            nextRunAt: new Date(Date.now() + 30 * 1000),
-            lastError: dispatchErr?.message || "Immediate dispatch failed",
-          },
-          $inc: { attempts: 1 },
-        },
-      );
+    // Trigger immediate dispatch through the shared Outbox claim mechanism
+    let dispatchStatus = "PENDING_RETRY";
+    const claimed = await claimOutboxEvent({ eventId: outboxEvent._id });
+
+    if (claimed) {
+      const outboxResult = await processOutboxEvent(claimed);
+      if (outboxResult.ok) {
+        const latestStatus = outboxResult.dispatchResult?.status;
+        if (
+          latestStatus === "DISPATCHED" ||
+          latestStatus === "ALREADY_DISPATCHED"
+        ) {
+          dispatchStatus = "DISPATCHED";
+        } else if (latestStatus === "NO_MATCH") {
+          dispatchStatus = "NO_MATCH";
+        } else {
+          dispatchStatus = "PENDING_RETRY";
+        }
+      } else {
+        dispatchStatus = "PENDING_RETRY";
+      }
     }
 
     const updatedRequest = await ServiceRequest.findById(
@@ -654,7 +643,17 @@ export async function quickRespondToOfferService({
     await specialist.save();
   }
 
-  await dispatchToNextCandidate(updated._id);
+  const dispatchOutbox = await OutboxEvent.create({
+    type: "SERVICE_REQUEST_DISPATCH",
+    payload: { requestId: String(updated._id) },
+    status: "pending",
+    nextRunAt: new Date(),
+  });
+
+  const claimed = await claimOutboxEvent({ eventId: dispatchOutbox._id });
+  if (claimed) {
+    await processOutboxEvent(claimed);
+  }
 
   return {
     code: "OFFER_DECLINED",
@@ -753,7 +752,17 @@ export async function respondFromCabinetService({
     await specialist.save();
   }
 
-  await dispatchToNextCandidate(updated._id);
+  const dispatchOutbox = await OutboxEvent.create({
+    type: "SERVICE_REQUEST_DISPATCH",
+    payload: { requestId: String(updated._id) },
+    status: "pending",
+    nextRunAt: new Date(),
+  });
+
+  const claimed = await claimOutboxEvent({ eventId: dispatchOutbox._id });
+  if (claimed) {
+    await processOutboxEvent(claimed);
+  }
 
   return {
     code: "OFFER_DECLINED",

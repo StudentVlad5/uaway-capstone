@@ -36,6 +36,25 @@ const DispatchAttemptSchema = new Schema(
     specialistCode: { type: String },
     matchScore: { type: Number },
     distanceKm: { type: Number },
+    delivery: {
+      emailStatus: {
+        type: String,
+        enum: ["pending", "sent", "failed"],
+        default: "pending",
+      },
+      reminderScheduled: {
+        type: Boolean,
+        default: false,
+      },
+      expirationScheduled: {
+        type: Boolean,
+        default: false,
+      },
+      deliveredAt: {
+        type: Date,
+        default: null,
+      },
+    },
 
     // Unique ID of a one-time token for quick-action buttons in an email/notification
     offerTokenJti: { type: String, index: true },
