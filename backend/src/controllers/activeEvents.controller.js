@@ -222,11 +222,38 @@ export const getActiveEventById = async (req, res) => {
  */
 export const addActiveEvent = async (req, res) => {
   try {
-    const { eventId, date, time, price, seats, location, status, type, languages } = req.body;
-    const parent = await Events.findById(eventId).select("author");
-    if (!parent || !canManageEvent(req.user, parent)) return res.sendStatus(403);
+    const {
+      eventId,
+      date,
+      time,
+      price,
+      seats,
+      location,
+      status,
+      type,
+      languages,
+      timezone,
+      durationMinutes,
+    } = req.body;
+    const parent = await Events.findById(eventId).select(
+      "author durationMinutes",
+    );
+    if (!parent || !canManageEvent(req.user, parent))
+      return res.sendStatus(403);
     if (!Number.isSafeInteger(Number(seats))) return res.sendStatus(400);
-    const payload = { eventId, date, time, price, seats, location, status, type, languages: normalizeLanguages(languages) };
+    const payload = {
+      eventId,
+      date,
+      time,
+      price,
+      seats,
+      location,
+      status,
+      type,
+      languages: normalizeLanguages(languages),
+      ...(timezone ? { timezone } : {}),
+      durationMinutes: durationMinutes ?? parent.durationMinutes ?? 120,
+    };
     const newEvent = await ActiveEvents.create(payload);
     res.status(201).json(newEvent);
   } catch (error) {
@@ -245,10 +272,22 @@ export const updateActiveEventById = async (req, res) => {
     if (!slot) return res.sendStatus(404);
     const parent = await Events.findById(slot.eventId).select("author");
     if (!canManageEvent(req.user, parent)) return res.sendStatus(403);
-    for (const key of ["date", "time", "price", "seats", "location", "status", "type", "languages"]) {
+    for (const key of [
+      "date",
+      "time",
+      "price",
+      "seats",
+      "location",
+      "status",
+      "type",
+      "languages",
+      "timezone",
+      "durationMinutes",
+    ]) {
       if (req.body[key] !== undefined) slot.set(key, req.body[key]);
     }
-    if (!Number.isSafeInteger(slot.seats) || slot.seats < slot.booking) return res.sendStatus(400);
+    if (!Number.isSafeInteger(slot.seats) || slot.seats < slot.booking)
+      return res.sendStatus(400);
     slot.vacancies = slot.seats - slot.booking;
     slot.$where = { booking: slot.booking };
     res.json(await slot.save());
@@ -270,7 +309,10 @@ export const deleteActiveEventById = async (req, res) => {
     if (virtualParts) {
       const { scheduleId, dateKey } = virtualParts;
       const updatedSchedule = await EventSchedule.findOneAndUpdate(
-        { _id: scheduleId, ...(req.user.role === "admin" ? {} : { author: req.user.id }) },
+        {
+          _id: scheduleId,
+          ...(req.user.role === "admin" ? {} : { author: req.user.id }),
+        },
         { $addToSet: { excludedDates: dateKey } },
         { new: true },
       );

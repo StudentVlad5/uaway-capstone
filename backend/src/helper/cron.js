@@ -1,9 +1,9 @@
 import cron from "node-cron";
 import { ActiveEvents } from "../models/activeEvents.model.js";
 
-// Щогодини перевіряємо й архівуємо завершені події
-cron.schedule("0 0,12 * * *", async () => {
-  console.log("🕒 [Cron Job]: Запуск планової архівації подій...");
+// Check and archive completed events every hour
+cron.schedule("0 * * * *", async () => {
+  console.log("🕒 [Cron Job]: Starting scheduled event archival...");
 
   try {
     const now = new Date();
@@ -15,9 +15,9 @@ cron.schedule("0 0,12 * * *", async () => {
       {
         status: "active",
         $or: [
-          // Нова модель: архівуємо строго після часу завершення
+          // New model: archive strictly after the event end time
           { endsAtUtc: { $type: "date", $lt: now } },
-          // Fallback для старих записів без endsAtUtc
+          // Fallback for legacy records without endsAtUtc
           {
             endsAtUtc: { $exists: false },
             date: { $lt: startOfTodayUtc },
@@ -35,12 +35,12 @@ cron.schedule("0 0,12 * * *", async () => {
 
     if (result.modifiedCount > 0) {
       console.log(
-        `✅ [Cron Job]: Успішно архівовано подій: ${result.modifiedCount}`,
+        `✅ [Cron Job]: Successfully archived events: ${result.modifiedCount}`,
       );
     }
   } catch (error) {
-    console.error("❌ [Cron Job]: Помилка під час архівації:", error.message);
+    console.error("❌ [Cron Job]: Error during archival:", error.message);
   }
 });
 
-console.log("🚀 Планувальник завдань (Cron) запущено (щогодини)");
+console.log("🚀 Task scheduler (Cron) started (hourly)");

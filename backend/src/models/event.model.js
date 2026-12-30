@@ -12,7 +12,12 @@ const translatableStringSchema = {
 
 const EventsSchema = new Schema(
   {
-    author: { type: Schema.Types.ObjectId, ref: "User", immutable: true, index: true },
+    author: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      immutable: true,
+      index: true,
+    },
     title: translatableStringSchema,
     description: translatableStringSchema,
     article_event: {
@@ -26,6 +31,16 @@ const EventsSchema = new Schema(
       required: true,
     },
     duration: { type: String, required: true },
+    durationMinutes: {
+      type: Number,
+      default: 120,
+      min: 1,
+      max: 10080,
+      validate: {
+        validator: Number.isInteger,
+        message: "durationMinutes must be an integer",
+      },
+    },
     category: { type: String, required: true },
     rating: {
       type: Number,

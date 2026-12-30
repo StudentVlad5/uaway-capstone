@@ -80,6 +80,8 @@ export const createOrder = async (req, res) => {
                 dateKey,
                 date: new Date(`${dateKey}T00:00:00.000Z`),
                 time: schedule.time,
+                timezone: schedule.timezone || "Europe/Amsterdam",
+                durationMinutes: schedule.durationMinutes || 120,
                 price: schedule.price,
                 seats: schedule.seats,
                 booking: 0,
@@ -107,12 +109,23 @@ export const createOrder = async (req, res) => {
         throw new Error("Active event not found");
       }
 
-      // Атомарне списання місць (захист від конкурентного бронювання останнього місця)
+      const now = new Date();
+      if (activeEvent.startsAtUtc && activeEvent.startsAtUtc <= now) {
+        throw new Error(
+          "Cannot book an event that has already started or ended",
+        );
+      }
+      // Atomic seat deduction (protects against concurrent booking of the last seat)
       const updatedEvent = await ActiveEvents.findOneAndUpdate(
         {
           _id: activeEvent._id,
           status: "active",
           vacancies: { $gte: seatsToBook },
+          $or: [
+            { startsAtUtc: null },
+            { startsAtUtc: { $exists: false } },
+            { startsAtUtc: { $gt: now } },
+          ],
         },
         {
           $inc: {

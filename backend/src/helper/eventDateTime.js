@@ -1,10 +1,24 @@
 const DEFAULT_TIMEZONE = "Europe/Amsterdam";
 const DEFAULT_DURATION_MINUTES = 120;
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 /**
- * Повертає зміщення часового поясу в мілісекундах для конкретного моменту UTC.
+ * Strictly validates an HH:mm event time string and returns numeric hours and minutes.
  */
-function getTimezoneOffsetMs(utcDate, timeZone) {
+export function parseEventTime(time) {
+  if (typeof time !== "string" || !TIME_PATTERN.test(time)) {
+    throw new RangeError(`Invalid event time: "${time}" (expected HH:mm)`);
+  }
+
+  const [hours, minutes] = time.split(":").map(Number);
+  return { hours, minutes };
+}
+
+/**
+ * Returns local calendar/time parts for a given UTC instant in the target timezone.
+ */
+function getLocalParts(utcDate, timeZone) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hour12: false,
@@ -18,20 +32,36 @@ function getTimezoneOffsetMs(utcDate, timeZone) {
 
   const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   const hour = map.hour === "24" ? "00" : map.hour;
-  const asUtc = Date.UTC(
-    Number(map.year),
-    Number(map.month) - 1,
-    Number(map.day),
-    Number(hour),
-    Number(map.minute),
-    Number(map.second),
-  );
 
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    hour: Number(hour),
+    minute: Number(map.minute),
+    second: Number(map.second),
+  };
+}
+
+/**
+ * Returns the timezone offset in milliseconds for a specific UTC instant.
+ */
+function getTimezoneOffsetMs(utcDate, timeZone) {
+  const p = getLocalParts(utcDate, timeZone);
+  const asUtc = Date.UTC(
+    p.year,
+    p.month - 1,
+    p.day,
+    p.hour,
+    p.minute,
+    p.second,
+  );
   return asUtc - utcDate.getTime();
 }
 
 /**
- * Обчислює startsAtUtc та endsAtUtc із локальної дати, часу ("18:30") та timezone.
+ * Computes startsAtUtc and endsAtUtc from a local date, time ("18:30"), timezone, and duration.
+ * Throws RangeError for invalid time formats or nonexistent local DST times (spring-forward gap).
  */
 export function computeEventUtcBounds({
   date,
@@ -44,23 +74,42 @@ export function computeEventUtcBounds({
   const d = new Date(date);
   if (Number.isNaN(d.getTime())) return { startsAtUtc: null, endsAtUtc: null };
 
-  const [hhStr = "0", mmStr = "0"] = String(time).split(":");
-  const hh = Number(hhStr) || 0;
-  const mm = Number(mmStr) || 0;
+  const { hours: hh, minutes: mm } = parseEventTime(time);
+
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 1) {
+    throw new RangeError(
+      `Invalid durationMinutes: "${durationMinutes}" (expected positive integer)`,
+    );
+  }
 
   const year = d.getUTCFullYear();
   const month = d.getUTCMonth();
   const day = d.getUTCDate();
 
-  // Початкова оцінка як UTC, потім коригуємо на фактичний offset у цільовій timezone
+  // Initial UTC estimate, then adjust by the actual offset in the target timezone
   const guessUtc = new Date(Date.UTC(year, month, day, hh, mm, 0));
   const offset1 = getTimezoneOffsetMs(guessUtc, timezone);
   let startsAtUtc = new Date(guessUtc.getTime() - offset1);
 
-  // Повторна перевірка на випадок переходу DST саме в цю годину
+  // Re-check offset in case DST transitions during this hour
   const offset2 = getTimezoneOffsetMs(startsAtUtc, timezone);
   if (offset2 !== offset1) {
     startsAtUtc = new Date(guessUtc.getTime() - offset2);
+  }
+
+  // Verify the resolved local wall-clock time matches the requested input.
+  // A mismatch indicates a nonexistent local time inside a DST spring-forward gap.
+  const resolved = getLocalParts(startsAtUtc, timezone);
+  if (
+    resolved.year !== year ||
+    resolved.month !== month + 1 ||
+    resolved.day !== day ||
+    resolved.hour !== hh ||
+    resolved.minute !== mm
+  ) {
+    throw new RangeError(
+      `Nonexistent local time "${time}" on ${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")} in timezone "${timezone}" (DST transition)`,
+    );
   }
 
   const endsAtUtc = new Date(

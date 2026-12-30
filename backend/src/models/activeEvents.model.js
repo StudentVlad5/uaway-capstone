@@ -63,6 +63,16 @@ const ActiveEventsSchema = new Schema(
       default: "Europe/Amsterdam",
       trim: true,
     },
+    durationMinutes: {
+      type: Number,
+      default: 120,
+      min: 1,
+      max: 10080,
+      validate: {
+        validator: Number.isInteger,
+        message: "durationMinutes must be an integer",
+      },
+    },
     startsAtUtc: {
       type: Date,
       default: null,
@@ -82,12 +92,14 @@ ActiveEventsSchema.pre("save", function (next) {
     this.isNew ||
     this.isModified("date") ||
     this.isModified("time") ||
-    this.isModified("timezone")
+    this.isModified("timezone") ||
+    this.isModified("durationMinutes")
   ) {
     const { startsAtUtc, endsAtUtc } = computeEventUtcBounds({
       date: this.date,
       time: this.time,
       timezone: this.timezone || "Europe/Amsterdam",
+      durationMinutes: this.durationMinutes || 120,
     });
     this.startsAtUtc = startsAtUtc;
     this.endsAtUtc = endsAtUtc;
