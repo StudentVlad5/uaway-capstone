@@ -278,7 +278,7 @@
     "Price per hour": "Cena za godzinę, od",
     "Please log in": "Proszę się zalogować",
     "metadata_title": "Nasi specjaliści w Europie",
-    "metadata_description": "Znajdź zweryfikowanych specjalistów i dostawców usług w Europie. Od porad prawnych po usługi kosmetyczne — szukaj według kategorii i lokalizacji, aby znaleźć najlepszego eksperta.",
+    "metadata_description": "Znajdź zweryfikowanych specjalistów i dostawców usług w Europie. Od porad prawnych po usługi kosmetyczne - szukaj według kategorii i lokalizacji, aby znaleźć najlepszego eksperta.",
     "Our specialists": "Nasi specjaliści",
     "Failed to load wizards": "Nie udało się załadować specjalistów",
     "Choose a proven master in your field": "Wybierz sprawdzonego fachowca w swojej dziedzinie",
@@ -315,7 +315,7 @@
     "subtitle": "Serwis dla Ukraińców w Europie",
     "Strength Born of Trials": "Siła zrodzona z prób",
     "part_1": "Dzisiejsza diaspora ukraińska to miliony historii o odwadze i odporności. Znajdując schronienie w Holandii, Niemczech i innych krajach UE, staramy się być użyteczni dla społeczeństwa, które nas przyjęło, a jednocześnie pozostawać dla siebie niezawodnym wsparciem.",
-    "part_2": "Ta platforma, stworzona przez nasze centrum pomysłów w Holandii, stała się wspólną przestrzenią wzajemnej pomocy i profesjonalnej realizacji. Tutaj doświadczeni fachowcy oferują swoje usługi, przedsiębiorcy znajdują klientów, a każdy z nas — praktyczne porady i wsparcie w kwestiach integracji.",
+    "part_2": "Ta platforma, stworzona przez nasze centrum pomysłów w Holandii, stała się wspólną przestrzenią wzajemnej pomocy i profesjonalnej realizacji. Tutaj doświadczeni fachowcy oferują swoje usługi, przedsiębiorcy znajdują klientów, a każdy z nas - praktyczne porady i wsparcie w kwestiach integracji.",
     "part_3": "Szczerze dziękujemy Europie za jej otwarte drzwi i gorące serca. Wspólnie tworzymy społeczność, w której liczy się każdy głos, a wspólna praca pomaga budować bezpieczną przyszłość przy jednoczesnym zachowaniu naszych korzeni.",
     "Contact us": "Skontaktuj się z nami",
     "alt": "Społeczność ukraińska w Europie"
@@ -1012,6 +1012,7 @@
     "invalidPhone": "Wprowadź poprawny numer telefonu (8–15 cyfr)"
   },
   "incomingOrders": {
+    "actionStartWork": "Rozpocznij",
     "cloneSpecialistSearchLabel": "Szukaj specjalisty",
     "cloneSpecialistSearchPlaceholder": "Wpisz imię, kod lub e-mail...",
     "title": "Przychodzące zlecenia",
@@ -1102,5 +1103,79 @@
     "Loading": "Ładowanie...",
     "No orders found": "Brak zamówień biletów",
     "Failed to fetch orders": "Nie udało się pobrać zamówień"
+  },
+  "ServiceRequestsPanel": {
+    "tabs": {
+      "client": "Moje zlecenia",
+      "specialist": "Zgłoszenia wykonawcy"
+    },
+    "availability": {
+      "label": "Status:",
+      "available": "Dostępny",
+      "busy": "Zajęty",
+      "vacation": "Urlop"
+    },
+    "empty": {
+      "client": "Nie masz jeszcze żadnych zleceń usług.",
+      "specialist": "Brak zgłoszeń w tej kategorii."
+    },
+    "errors": {
+      "loadFailed": "Nie udało się pobrać zgłoszeń",
+      "actionFailed": "Operacja nie powiodła się. Spróbuj ponownie."
+    },
+    "clientStatus": {
+      "searching": "Oczekuje na potwierdzenie",
+      "accepted": "Zaakceptowane przez wykonawcę",
+      "in_progress": "W trakcie realizacji",
+      "completed": "Zakończone",
+      "no_masters": "Nie znaleziono dostępnych wykonawców",
+      "cancelled": "Anulowane"
+    },
+    "specialistOutcome": {
+      "pending": "Oczekuje na Twoją odpowiedź",
+      "accepted": "Zaakceptowano",
+      "completed": "Zakończono",
+      "declined": "Odrzucono",
+      "expired": "Czas odpowiedzi minął"
+    },
+    "filters": {
+      "all": "Wszystkie",
+      "pending": "Nowe",
+      "accepted": "Zaakceptowane",
+      "declined": "Odrzucone / Wygasłe"
+    },
+    "labels": {
+      "startWork": "Rozpocznij pracę",
+      "budget": "Budżet",
+      "estimated": "Szacunkowo",
+      "executor": "Wykonawca",
+      "clientContacts": "Kontakty klienta",
+      "confirmCompletion": "Potwierdź wykonanie prac",
+      "markCompleted": "Oznacz jako wykonane",
+      "dispatchHistory": "Historia przydzielania:",
+      "candidate": "Kandydat",
+      "historyAccepted": "Przyjął",
+      "historyDeclined": "Odrzucił",
+      "historyExpired": "Czas minął",
+      "historyPending": "Oczekuje na odpowiedź",
+      "pendingRetryNotice": "Zgłoszenie jest w kolejce do ponownego wyszukiwania wykonawcy. Status zaktualizuje się automatycznie.",
+      "rateWork": "Oceń pracę wykonawcy",
+      "reviewPlaceholder": "Krótka opinia o jakości i punktualności...",
+      "sendReview": "Wyślij opinię",
+      "yourRating": "Twoja ocena",
+      "phoneUnlockHint": "Numer telefonu klienta zostanie odblokowany natychmiast po przyjęciu zlecenia.",
+      "acceptOrder": "Przyjmij zlecenie",
+      "decline": "Odrzuć",
+      "declineAndBusy": "Na zleceniu (odrzuć i ustaw «Zajęty»)",
+      "contactsUnavailable": "Zgłoszenie zostało odrzucone lub przekazane innemu wykonawcy - dane kontaktowe są niedostępne.",
+      "km": "km"
+    },
+    "stepper": {
+      "created": "Utworzono",
+      "searching": "Szukanie",
+      "waiting": "Oczekiwanie",
+      "assigned": "Przydzielono",
+      "completed": "Zakończono"
+    }
   }
 }

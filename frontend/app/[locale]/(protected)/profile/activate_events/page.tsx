@@ -266,7 +266,7 @@ export default function ActiveEventsDashboard() {
           <span className="text-xs text-slate-600 line-clamp-2 max-w-xs">
             {[item?.location?.city, item?.location?.address]
               .filter(Boolean)
-              .join(", ") || "—"}
+              .join(", ") || "-"}
           </span>
         ),
       },
@@ -444,13 +444,13 @@ export default function ActiveEventsDashboard() {
                               {eventTitle}
                             </td>
                             <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
-                              {s.startDate ? formatDateDMY(s.startDate) : "—"} —{" "}
+                              {s.startDate ? formatDateDMY(s.startDate) : "-"} -{" "}
                               {s.endDate
                                 ? formatDateDMY(s.endDate)
                                 : tSchedule("no_end_date")}
                             </td>
                             <td className="px-3 py-2 text-slate-600">
-                              {s.time || "—"}
+                              {s.time || "-"}
                             </td>
                             <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
                               {s.price} € / {s.seats}

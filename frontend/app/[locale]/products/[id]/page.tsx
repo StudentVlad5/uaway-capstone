@@ -33,7 +33,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const image = product.images?.[0] || "/images/no-photo-available-icon.jpg";
 
   return {
-    title: `${title} — €${product.price} | Marketplace NL`,
+    title: `${title} - €${product.price} | Marketplace NL`,
     description: description.substring(0, 160),
     openGraph: {
       title: `${title} | €${product.price}`,

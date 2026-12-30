@@ -170,7 +170,7 @@ export default function NewsDashboardPage() {
         render: (news) => (
           <div className="max-w-sm">
             <div className="font-semibold text-slate-900 line-clamp-2">
-              {news.title?.[locale] || news.title?.uk || "—"}
+              {news.title?.[locale] || news.title?.uk || "-"}
             </div>
             {news.slug && (
               <div className="text-[11px] text-slate-400 truncate">

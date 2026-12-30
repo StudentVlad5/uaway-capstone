@@ -260,7 +260,7 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                           {item.title}
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5">
-                          {item.location?.city ?? item.city ?? "—"}
+                          {item.location?.city ?? item.city ?? "-"}
                           {item.estimatedBudget
                             ? ` · €${item.estimatedBudget}`
                             : ""}
@@ -269,10 +269,10 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
 
                       <td className="px-4 py-3.5 align-middle text-xs">
                         <div className="font-semibold text-slate-800">
-                          {item.clientContact?.name || "—"}
+                          {item.clientContact?.name || "-"}
                         </div>
                         <div className="text-slate-500 tabular-nums">
-                          {item.clientContact?.phone || "—"}
+                          {item.clientContact?.phone || "-"}
                         </div>
                       </td>
 
@@ -282,7 +282,7 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                             {spec?.name?.[locale] ||
                               spec?.name?.uk ||
                               spec?.name?.en ||
-                              "—"}
+                              "-"}
                           </div>
                           <div className="font-mono text-[11px] text-slate-400">
                             {spec?.specialistCode || ""}
@@ -346,9 +346,28 @@ export function IncomingOrdersTable({ mode }: { mode: "seller" | "admin" }) {
                               size="sm"
                               isLoading={isRowUpdating}
                               onClick={() =>
+                                handleStatusChange(item._id, "in_progress")
+                              }
+                              title={t("actionStartWork")}
+                              className="bg-blue-600 hover:bg-blue-700 focus:ring-blue-500 px-2.5"
+                            >
+                              <span className="hidden xl:inline">
+                                {t("actionStartWork")}
+                              </span>
+                            </Button>
+                          )}
+
+                          {item.status === "in_progress" && (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              isLoading={isRowUpdating}
+                              onClick={() =>
                                 handleStatusChange(item._id, "completed")
                               }
-                              className="px-2.5"
+                              title={t("actionComplete")}
+                              className="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500 px-2.5"
                             >
                               <span>{t("actionComplete")}</span>
                             </Button>

@@ -1010,6 +1010,7 @@
     "invalidPhone": "Введіть коректний номер телефону (8–15 цифр)"
   },
   "incomingOrders": {
+    "actionStartWork": "В роботу",
     "cloneSpecialistSearchLabel": "Пошук спеціаліста",
     "cloneSpecialistSearchPlaceholder": "Введіть ім'я, код або email...",
     "title": "Вхідні ордери",
@@ -1100,5 +1101,79 @@
     "Loading": "Завантаження...",
     "No orders found": "Замовлень квитків поки немає",
     "Failed to fetch orders": "Не вдалося завантажити замовлення"
+  },
+  "ServiceRequestsPanel": {
+    "tabs": {
+      "client": "Мої замовлення",
+      "specialist": "Заявки виконавця"
+    },
+    "availability": {
+      "label": "Статус:",
+      "available": "Вільний",
+      "busy": "Зайнятий",
+      "vacation": "Відпустка"
+    },
+    "empty": {
+      "client": "У вас ще немає створених замовлень послуг.",
+      "specialist": "Заявок у цій категорії немає."
+    },
+    "errors": {
+      "loadFailed": "Не вдалося завантажити заявки",
+      "actionFailed": "Не вдалося виконати дію. Спробуйте ще раз."
+    },
+    "clientStatus": {
+      "searching": "Очікує підтвердження",
+      "accepted": "Прийнято виконавцем",
+      "in_progress": "У роботі",
+      "completed": "Виконано",
+      "no_masters": "Вільних майстрів не знайдено",
+      "cancelled": "Скасовано"
+    },
+    "specialistOutcome": {
+      "pending": "Очікує вашої відповіді",
+      "accepted": "Ви прийняли",
+      "completed": "Завершено",
+      "declined": "Ви відхилили",
+      "expired": "Час відповіді вийшов"
+    },
+    "filters": {
+      "all": "Усі",
+      "pending": "Нові",
+      "accepted": "Прийняті",
+      "declined": "Відхилені / Пропущені"
+    },
+    "labels": {
+      "startWork": "Розпочати роботу",
+      "budget": "Бюджет",
+      "estimated": "Орієнтовно",
+      "executor": "Виконавець",
+      "clientContacts": "Контакти замовника",
+      "confirmCompletion": "Підтвердити виконання робіт",
+      "markCompleted": "Позначити як виконане",
+      "dispatchHistory": "Історія призначення:",
+      "candidate": "Кандидат",
+      "historyAccepted": "Прийняв",
+      "historyDeclined": "Відхилив",
+      "historyExpired": "Час вийшов",
+      "historyPending": "Очікує відповіді",
+      "pendingRetryNotice": "Заявка в черзі на повторний пошук спеціаліста. Статус оновиться автоматично.",
+      "rateWork": "Оцініть роботу виконавця",
+      "reviewPlaceholder": "Короткий відгук про якість та пунктуальність...",
+      "sendReview": "Надіслати відгук",
+      "yourRating": "Ваша оцінка",
+      "phoneUnlockHint": "Телефон замовника відкриється одразу після прийняття заявки.",
+      "acceptOrder": "Прийняти замовлення",
+      "decline": "Відхилити",
+      "declineAndBusy": "На об'єкті (відхилити та статус «Зайнятий»)",
+      "contactsUnavailable": "Заявку відхилено або передано іншому виконавцю - контактні дані замовника недоступні.",
+      "km": "км"
+    },
+    "stepper": {
+      "created": "Заявку створено",
+      "searching": "Пошук спеціалістів",
+      "waiting": "Очікуємо відповідь",
+      "assigned": "Виконавця призначено",
+      "completed": "Роботу завершено"
+    }
   }
 }

@@ -2,7 +2,7 @@ export default function Loading() {
   return (
     <div className="container mx-auto px-4 py-12 max-w-7xl animate-pulse">
       <div className="flex flex-col lg:flex-row gap-12">
-        {/* Ліва колонка — Calendar skeleton */}
+        {/* Ліва колонка - Calendar skeleton */}
         <aside className="w-full lg:w-[400px] flex-shrink-0">
           <div className="sticky top-24">
             {/* Title */}
@@ -42,7 +42,7 @@ export default function Loading() {
           </div>
         </aside>
 
-        {/* Права колонка — Events skeleton */}
+        {/* Права колонка - Events skeleton */}
         <main className="flex-grow">
           {/* Page title */}
           <div className="mb-6">

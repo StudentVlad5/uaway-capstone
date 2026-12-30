@@ -68,7 +68,7 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({
           </p>
         )}
 
-        {location && location !== "—" && (
+        {location && location !== "-" && (
           <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 truncate">
             <MapPin size={12} className="text-emerald-600 shrink-0" />
             <span className="truncate">{location}</span>
@@ -78,7 +78,7 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({
         {/* Footer */}
         <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
           <span className="text-base font-black text-slate-900 tabular-nums">
-            {Number(price) > 0 ? `€${price}` : "—"}
+            {Number(price) > 0 ? `€${price}` : "-"}
           </span>
 
           <Link

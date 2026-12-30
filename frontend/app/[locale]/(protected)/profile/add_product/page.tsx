@@ -142,7 +142,7 @@ export default function ProductsDashboardPage() {
   // Resolve localized category title by category ID
   const getCategoryTitle = useCallback(
     (catId?: string) => {
-      if (!catId) return "—";
+      if (!catId) return "-";
       const found = categoriesList.find((c) => c._id === catId);
       return found ? found.title[locale] || found.title.uk : catId;
     },
@@ -182,7 +182,7 @@ export default function ProductsDashboardPage() {
         searchValue: (p) => Object.values(p.title || {}).join(" "),
         render: (p) => (
           <div className="font-semibold text-slate-900 line-clamp-2 max-w-xs">
-            {p.title?.[locale] || p.title?.uk || "—"}
+            {p.title?.[locale] || p.title?.uk || "-"}
           </div>
         ),
       },
@@ -214,7 +214,7 @@ export default function ProductsDashboardPage() {
         searchValue: (p) => p.location?.address || "",
         render: (p) => (
           <span className="text-xs text-slate-600 line-clamp-2 max-w-xs">
-            {p.location?.address || "—"}
+            {p.location?.address || "-"}
           </span>
         ),
       },

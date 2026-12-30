@@ -15,7 +15,7 @@ export default function InvestorStats() {
   const t = useTranslations("content");
   const locale = useLocale();
 
-  const subject = encodeURIComponent(`Investor Inquiry — UAWay.EU (${locale})`);
+  const subject = encodeURIComponent(`Investor Inquiry - UAWay.EU (${locale})`);
   const body = encodeURIComponent(
     "Hello, I would like to discuss partnership and investment opportunities.",
   );

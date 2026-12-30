@@ -256,7 +256,7 @@ export default function MasterCard({ master, userCoords }: MasterCardProps) {
               })}
             </div>
             <span className="text-xs font-extrabold text-slate-900 ml-0.5 tabular-nums">
-              {ratingValue > 0 ? ratingValue.toFixed(1) : "—"}
+              {ratingValue > 0 ? ratingValue.toFixed(1) : "-"}
             </span>
             {typeof reviewsCount === "number" && (
               <span className="text-[11px] text-slate-400 font-medium tabular-nums">

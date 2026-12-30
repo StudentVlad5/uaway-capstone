@@ -174,10 +174,10 @@ export function OrderDetailsDialog({
                   {t("colClient")}
                 </p>
                 <p className="font-bold text-slate-900">
-                  {order.clientContact?.name || "—"}
+                  {order.clientContact?.name || "-"}
                 </p>
                 <p className="text-slate-600 tabular-nums">
-                  {order.clientContact?.phone || "—"}
+                  {order.clientContact?.phone || "-"}
                 </p>
                 <p className="text-xs text-slate-500">
                   {order.clientContact?.preferredMessenger || "phone"}
@@ -189,12 +189,12 @@ export function OrderDetailsDialog({
                   {t("fieldAddress")}
                 </p>
                 <p className="font-bold text-slate-900">
-                  {order.location?.address || "—"}
+                  {order.location?.address || "-"}
                 </p>
                 <p className="text-slate-600">
                   {[order.location?.postalCode, order.location?.city]
                     .filter(Boolean)
-                    .join(" ") || "—"}
+                    .join(" ") || "-"}
                 </p>
               </div>
             </div>
@@ -205,7 +205,7 @@ export function OrderDetailsDialog({
                   {t("fieldBudget")}
                 </p>
                 <p className="font-black text-slate-900 tabular-nums">
-                  {order.estimatedBudget ? `€${order.estimatedBudget}` : "—"}
+                  {order.estimatedBudget ? `€${order.estimatedBudget}` : "-"}
                 </p>
               </div>
               <div>
@@ -213,7 +213,7 @@ export function OrderDetailsDialog({
                   {t("fieldAgreedPrice")}
                 </p>
                 <p className="font-black text-emerald-700 tabular-nums">
-                  {order.agreedPrice ? `€${order.agreedPrice}` : "—"}
+                  {order.agreedPrice ? `€${order.agreedPrice}` : "-"}
                 </p>
               </div>
               <div>
@@ -223,7 +223,7 @@ export function OrderDetailsDialog({
                 <p className="font-bold text-slate-900 tabular-nums">
                   {order.scheduledDate
                     ? new Date(order.scheduledDate).toLocaleDateString(locale)
-                    : "—"}
+                    : "-"}
                 </p>
               </div>
             </div>

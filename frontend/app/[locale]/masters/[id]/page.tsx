@@ -32,7 +32,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const image = master.imageUrl || "/images/no-photo-available-icon.jpg";
 
   return {
-    title: `${name} — ${specialty} | Ukrainians in Europe`,
+    title: `${name} - ${specialty} | Ukrainians in Europe`,
     description: description.substring(0, 160),
     openGraph: {
       title: `${name} | ${specialty}`,

@@ -160,3 +160,16 @@ export const toggleBlacklistEntry = async (
   );
   return response.data;
 };
+
+export async function updateServiceRequestStatus(
+  token: string,
+  requestId: string,
+  status: "in_progress" | "completed" | "cancelled",
+) {
+  const { data } = await axios.patch(
+    `${BASE_URL}/service-requests/${requestId}/status`,
+    { status },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data;
+}

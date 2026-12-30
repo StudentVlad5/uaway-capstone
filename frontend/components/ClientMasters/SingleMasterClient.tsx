@@ -111,7 +111,7 @@ export default function SingleMasterClient({
   }, [master._id]);
 
   const effectiveRating = Number(master.bayesianScore ?? master.rating ?? 0);
-  const ratingValue = effectiveRating > 0 ? effectiveRating.toFixed(1) : "—";
+  const ratingValue = effectiveRating > 0 ? effectiveRating.toFixed(1) : "-";
   const rankingPercent =
     typeof master.rankingScore === "number"
       ? Math.round(master.rankingScore * 100)
@@ -435,7 +435,7 @@ export default function SingleMasterClient({
                 <div className="flex items-center gap-1.5 text-amber-500 font-black text-xl tabular-nums">
                   <Star size={22} className="fill-amber-500" />
                   <span>
-                    {effectiveRating > 0 ? `${ratingValue} / 5.0` : "—"}
+                    {effectiveRating > 0 ? `${ratingValue} / 5.0` : "-"}
                   </span>
                 </div>
               </div>

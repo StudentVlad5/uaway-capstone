@@ -125,7 +125,7 @@ export default function UsersAdministrationPage() {
           <div className="font-semibold text-slate-900">
             {u.fullName ||
               `${u.firstName || ""} ${u.lastName || ""}`.trim() ||
-              "—"}
+              "-"}
           </div>
         ),
       },
@@ -136,7 +136,7 @@ export default function UsersAdministrationPage() {
         searchValue: (u) => u.email || "",
         render: (u) => (
           <span className="text-xs sm:text-sm text-slate-600 break-all">
-            {u.email || "—"}
+            {u.email || "-"}
           </span>
         ),
       },

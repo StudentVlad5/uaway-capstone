@@ -1010,6 +1010,7 @@
     "invalidPhone": "Voer een geldig telefoonnummer in (8–15 cijfers)"
   },
   "incomingOrders": {
+    "actionStartWork": "In uitvoering",
     "cloneSpecialistSearchLabel": "Zoek vakman",
     "cloneSpecialistSearchPlaceholder": "Voer naam, code of e-mail in...",
     "title": "Inkomende aanvragen",
@@ -1100,5 +1101,79 @@
     "Loading": "Laden...",
     "No orders found": "Nog geen ticketbestellingen",
     "Failed to fetch orders": "Kan bestellingen niet laden"
+  },
+  "ServiceRequestsPanel": {
+    "tabs": {
+      "client": "Mijn aanvragen",
+      "specialist": "Aanvragen als vakman"
+    },
+    "availability": {
+      "label": "Status:",
+      "available": "Beschikbaar",
+      "busy": "Bezet",
+      "vacation": "Vakantie"
+    },
+    "empty": {
+      "client": "U heeft nog geen serviceaanvragen.",
+      "specialist": "Geen aanvragen in deze categorie."
+    },
+    "errors": {
+      "loadFailed": "Kan serviceaanvragen niet laden",
+      "actionFailed": "Actie mislukt. Probeer het opnieuw."
+    },
+    "clientStatus": {
+      "searching": "Wacht op bevestiging",
+      "accepted": "Geaccepteerd door vakman",
+      "in_progress": "In uitvoering",
+      "completed": "Voltooid",
+      "no_masters": "Geen beschikbare vakmensen gevonden",
+      "cancelled": "Geannuleerd"
+    },
+    "specialistOutcome": {
+      "pending": "Wacht op uw reactie",
+      "accepted": "Geaccepteerd",
+      "completed": "Voltooid",
+      "declined": "Geweigerd",
+      "expired": "Reactietijd verlopen"
+    },
+    "filters": {
+      "all": "Alle",
+      "pending": "Nieuw",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd / Verlopen"
+    },
+    "labels": {
+      "startWork": "Start werkzaamheden",
+      "budget": "Budget",
+      "estimated": "Geschat",
+      "executor": "Vakman",
+      "clientContacts": "Contactgegevens klant",
+      "confirmCompletion": "Bevestig voltooiing",
+      "markCompleted": "Markeer als voltooid",
+      "dispatchHistory": "Toewijzingsgeschiedenis:",
+      "candidate": "Kandidaat",
+      "historyAccepted": "Geaccepteerd",
+      "historyDeclined": "Geweigerd",
+      "historyExpired": "Verlopen",
+      "historyPending": "Wacht op reactie",
+      "pendingRetryNotice": "Uw aanvraag staat in de wachtrij voor opnieuw zoeken. Status wordt automatisch bijgewerkt.",
+      "rateWork": "Beoordeel de vakman",
+      "reviewPlaceholder": "Korte beoordeling over kwaliteit en stiptheid...",
+      "sendReview": "Beoordeling versturen",
+      "yourRating": "Uw beoordeling",
+      "phoneUnlockHint": "Het telefoonnummer van de klant wordt zichtbaar na acceptatie.",
+      "acceptOrder": "Opdracht accepteren",
+      "decline": "Weigeren",
+      "declineAndBusy": "Op locatie (weigeren & status op Bezet)",
+      "contactsUnavailable": "Deze aanvraag is geweigerd of overgedragen - contactgegevens zijn niet beschikbaar.",
+      "km": "km"
+    },
+    "stepper": {
+      "created": "Aangemaakt",
+      "searching": "Zoeken",
+      "waiting": "Wacht op reactie",
+      "assigned": "Toegewezen",
+      "completed": "Voltooid"
+    }
   }
 }

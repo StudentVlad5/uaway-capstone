@@ -45,7 +45,7 @@ export const MarketplaceSection: React.FC = () => {
             location:
               typeof p.location === "string"
                 ? p.location
-                : p.location?.address || "—",
+                : p.location?.address || "-",
           }));
           setProducts(mappedProducts);
         }

@@ -115,7 +115,7 @@ export default function EventsDashboardPage() {
 
   const getCategoryName = useCallback(
     (categoryId?: string) => {
-      if (!categoryId) return "—";
+      if (!categoryId) return "-";
       const found = categories.find((c) => c._id === categoryId);
       return found ? resolveLocalizedText(found.title) : categoryId;
     },
@@ -124,9 +124,9 @@ export default function EventsDashboardPage() {
 
   const getSpecialistName = useCallback(
     (specialistId?: string) => {
-      if (!specialistId) return "—";
+      if (!specialistId) return "-";
       const found = specialists.find((s) => s._id === specialistId);
-      return found ? resolveLocalizedText(found.name) : "—";
+      return found ? resolveLocalizedText(found.name) : "-";
     },
     [specialists, resolveLocalizedText],
   );
@@ -168,7 +168,7 @@ export default function EventsDashboardPage() {
             : Object.values(item.title || {}).join(" "),
         render: (item) => (
           <div className="font-semibold text-slate-900 line-clamp-2 max-w-sm">
-            {resolveLocalizedText(item.title) || "—"}
+            {resolveLocalizedText(item.title) || "-"}
           </div>
         ),
       },

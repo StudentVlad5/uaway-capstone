@@ -114,7 +114,7 @@ export default function GenericCategoriesDashboard({
         searchValue: (cat) => Object.values(cat.title || {}).join(" "),
         render: (cat) => (
           <div className="font-semibold text-slate-900">
-            {cat.title?.[locale] || cat.title?.uk || "—"}
+            {cat.title?.[locale] || cat.title?.uk || "-"}
           </div>
         ),
       },

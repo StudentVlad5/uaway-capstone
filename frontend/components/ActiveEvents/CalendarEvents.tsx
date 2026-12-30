@@ -41,7 +41,7 @@ const Calendar = ({
   const days = eachDayOfInterval({ start: startDate, end: endDate });
   // Створюємо масив дат для одного тижня (починаючи з понеділка)
   const weeksDays = Array.from({ length: 7 }, (_, i) => {
-    // 2024-01-01 — це Понеділок
+    // 2024-01-01 - це Понеділок
     const date = new Date(2024, 0, 1 + i);
     return new Intl.DateTimeFormat(local, { weekday: "short" }).format(date);
   });

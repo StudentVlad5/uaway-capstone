@@ -699,7 +699,7 @@ export default function TicketOrdersTable() {
                     {t("Event slot ID")}
                   </p>
                   <p className="font-mono text-xs text-slate-700 mt-0.5">
-                    {selectedOrder.activeEventID?._id || "—"}
+                    {selectedOrder.activeEventID?._id || "-"}
                     {selectedOrder.activeEventID?.date
                       ? ` · ${new Date(
                           selectedOrder.activeEventID.date,

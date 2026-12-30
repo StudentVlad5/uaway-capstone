@@ -208,7 +208,7 @@ export default function SpecialistsDashboardPage() {
 
   const getCategoryTitle = useCallback(
     (catId?: string) => {
-      if (!catId) return "—";
+      if (!catId) return "-";
       const found = category.find((it) => it._id === catId);
       return found ? found.title[locale] || found.title.uk : catId;
     },
@@ -270,7 +270,7 @@ export default function SpecialistsDashboardPage() {
               )}
             </div>
             <div className="text-xs text-slate-500">
-              {s.location?.city || s.location?.address || "—"}
+              {s.location?.city || s.location?.address || "-"}
               {s.specialistCode ? ` • ${s.specialistCode}` : ""}
             </div>
           </div>
@@ -283,7 +283,7 @@ export default function SpecialistsDashboardPage() {
         searchValue: (s) => Object.values(s.specialty || {}).join(" "),
         render: (s) => (
           <span className="text-slate-700 line-clamp-2 max-w-xs">
-            {s.specialty?.[locale] ?? s.specialty?.uk ?? "—"}
+            {s.specialty?.[locale] ?? s.specialty?.uk ?? "-"}
           </span>
         ),
       },

@@ -1010,6 +1010,7 @@
     "invalidPhone": "Bitte geben Sie eine gültige Telefonnummer ein (8–15 Ziffern)"
   },
   "incomingOrders": {
+    "actionStartWork": "In Arbeit",
     "cloneSpecialistSearchLabel": "Fachkraft suchen",
     "cloneSpecialistSearchPlaceholder": "Name, Code oder E-Mail eingeben...",
     "title": "Eingehende Aufträge",
@@ -1100,5 +1101,79 @@
     "Loading": "Wird geladen...",
     "No orders found": "Noch keine Ticketbestellungen",
     "Failed to fetch orders": "Bestellungen konnten nicht geladen werden"
+  },
+  "ServiceRequestsPanel": {
+    "tabs": {
+      "client": "Meine Aufträge",
+      "specialist": "Anfragen als Fachkraft"
+    },
+    "availability": {
+      "label": "Status:",
+      "available": "Verfügbar",
+      "busy": "Beschäftigt",
+      "vacation": "Urlaub"
+    },
+    "empty": {
+      "client": "Sie haben noch keine Serviceaufträge.",
+      "specialist": "Keine Anfragen in dieser Kategorie."
+    },
+    "errors": {
+      "loadFailed": "Serviceanfragen konnten nicht geladen werden",
+      "actionFailed": "Aktion fehlgeschlagen. Bitte versuchen Sie es erneut."
+    },
+    "clientStatus": {
+      "searching": "Wartet auf Bestätigung",
+      "accepted": "Von Fachkraft angenommen",
+      "in_progress": "In Bearbeitung",
+      "completed": "Abgeschlossen",
+      "no_masters": "Keine verfügbaren Fachkräfte gefunden",
+      "cancelled": "Storniert"
+    },
+    "specialistOutcome": {
+      "pending": "Wartet auf Ihre Antwort",
+      "accepted": "Angenommen",
+      "completed": "Abgeschlossen",
+      "declined": "Abgelehnt",
+      "expired": "Antwortzeit abgelaufen"
+    },
+    "filters": {
+      "all": "Alle",
+      "pending": "Neu",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt / Abgelaufen"
+    },
+    "labels": {
+      "startWork": "Arbeit beginnen",
+      "budget": "Budget",
+      "estimated": "Geschätzt",
+      "executor": "Fachkraft",
+      "clientContacts": "Kundenkontakte",
+      "confirmCompletion": "Abschluss bestätigen",
+      "markCompleted": "Als abgeschlossen markieren",
+      "dispatchHistory": "Vermittlungsverlauf:",
+      "candidate": "Kandidat",
+      "historyAccepted": "Angenommen",
+      "historyDeclined": "Abgelehnt",
+      "historyExpired": "Abgelaufen",
+      "historyPending": "Wartet auf Antwort",
+      "pendingRetryNotice": "Ihre Anfrage befindet sich in der Warteschlange für einen neuen Suchversuch.",
+      "rateWork": "Bewerten Sie die Arbeit",
+      "reviewPlaceholder": "Kurze Bewertung zu Qualität und Pünktlichkeit...",
+      "sendReview": "Bewertung senden",
+      "yourRating": "Ihre Bewertung",
+      "phoneUnlockHint": "Die Telefonnummer des Kunden wird sofort nach Annahme freigegeben.",
+      "acceptOrder": "Auftrag annehmen",
+      "decline": "Ablehnen",
+      "declineAndBusy": "Vor Ort (ablehnen & Status auf Beschäftigt)",
+      "contactsUnavailable": "Diese Anfrage wurde abgelehnt oder neu zugewiesen - Kontaktdaten sind nicht verfügbar.",
+      "km": "km"
+    },
+    "stepper": {
+      "created": "Erstellt",
+      "searching": "Suche",
+      "waiting": "Wartet",
+      "assigned": "Zugewiesen",
+      "completed": "Abgeschlossen"
+    }
   }
 }
