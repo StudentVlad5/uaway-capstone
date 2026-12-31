@@ -373,23 +373,26 @@ function withTimingAndBookingMeta(item, nowMs = Date.now()) {
     endsAtUtc = bounds.endsAtUtc;
   }
 
-  const startMs = startsAtUtc ? startsAtUtc.getTime() : NaN;
+  const startMs = startsAtUtc instanceof Date ? startsAtUtc.getTime() : NaN;
+  const endMs = endsAtUtc instanceof Date ? endsAtUtc.getTime() : NaN;
+  const hasValidStart = Number.isFinite(startMs);
+  const hasValidEnd = Number.isFinite(endMs);
   const isActive = item.status === "active";
-  const isStarted = Number.isFinite(startMs) && startMs <= nowMs;
   const hasSeats =
     (item.vacancies ?? (item.seats || 0) - (item.booking || 0)) > 0;
 
   let bookingClosedReason = null;
   if (!isActive) bookingClosedReason = "EVENT_INACTIVE";
-  else if (isStarted) bookingClosedReason = "EVENT_STARTED";
+  else if (!hasValidStart) bookingClosedReason = "INVALID_EVENT_TIME";
+  else if (startMs <= nowMs) bookingClosedReason = "EVENT_STARTED";
   else if (!hasSeats) bookingClosedReason = "SOLD_OUT";
 
   return {
     ...item,
     timezone,
     durationMinutes,
-    startsAtUtc: startsAtUtc ? startsAtUtc.toISOString() : null,
-    endsAtUtc: endsAtUtc ? endsAtUtc.toISOString() : null,
+    startsAtUtc: hasValidStart ? startsAtUtc.toISOString() : null,
+    endsAtUtc: hasValidEnd ? endsAtUtc.toISOString() : null,
     canBook: bookingClosedReason === null,
     bookingClosedReason,
   };
@@ -609,18 +612,26 @@ export const gePublicActiveEvents = async (req, res) => {
       }));
     }
 
-    // 3. Sort chronologically
-    merged.sort((a, b) => {
-      const diff = new Date(a.date).getTime() - new Date(b.date).getTime();
-      if (diff !== 0) return diff;
-      return String(a.time || "").localeCompare(String(b.time || ""));
+    // 3. Normalize UTC metadata and sort chronologically
+    const nowMs = Date.now();
+    const normalized = merged.map((item) =>
+      withTimingAndBookingMeta(item, nowMs),
+    );
+
+    normalized.sort((a, b) => {
+      const aMs = a.startsAtUtc ? Date.parse(a.startsAtUtc) : NaN;
+      const bMs = b.startsAtUtc ? Date.parse(b.startsAtUtc) : NaN;
+      const aValid = Number.isFinite(aMs);
+      const bValid = Number.isFinite(bMs);
+
+      if (aValid && bValid && aMs !== bMs) return aMs - bMs;
+      if (aValid !== bValid) return aValid ? -1 : 1;
+
+      return String(a._id).localeCompare(String(b._id));
     });
 
-    const total = merged.length;
-    const nowMs = Date.now();
-    const data = merged
-      .slice(skip, skip + limitNum)
-      .map((item) => withTimingAndBookingMeta(item, nowMs));
+    const total = normalized.length;
+    const data = normalized.slice(skip, skip + limitNum);
 
     res.json({
       success: true,

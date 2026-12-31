@@ -598,7 +598,45 @@ export function startServiceDispatchWorker() {
           { new: true },
         );
 
-        if (!updated) return;
+        if (!updated) {
+          const current = await ServiceRequest.findById(requestId)
+            .select("status dispatchHistory")
+            .lean();
+
+          const currentAttempt = current?.dispatchHistory?.find(
+            (item) => item.offerTokenJti === jti,
+          );
+          const reminderStatus = currentAttempt?.reminderDelivery?.status;
+          const lockedUntil = currentAttempt?.reminderDelivery?.lockedUntil
+            ? new Date(currentAttempt.reminderDelivery.lockedUntil)
+            : null;
+
+          // Якщо заявка вже закрита або нагадування завершене — виходимо чисто
+          if (
+            !current ||
+            current.status !== "searching" ||
+            !currentAttempt ||
+            currentAttempt.outcome !== "pending" ||
+            ["sent", "skipped"].includes(reminderStatus)
+          ) {
+            return;
+          }
+
+          // Якщо інший worker прямо зараз тримає активне блокування — кидаємо помилку,
+          // щоб BullMQ повторив спробу після backoff (а не позначив job як успішний)
+          if (
+            reminderStatus === "sending" &&
+            lockedUntil &&
+            lockedUntil > now
+          ) {
+            throw new Error(
+              `Reminder delivery lock is active until ${lockedUntil.toISOString()}`,
+            );
+          }
+
+          // Якщо lock щойно прострочився між двома запитами — теж просимо BullMQ повторити
+          throw new Error("Reminder delivery claim contention; retrying");
+        }
 
         const attempt = updated.dispatchHistory.find(
           (item) => item.offerTokenJti === jti,

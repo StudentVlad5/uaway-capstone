@@ -280,7 +280,7 @@ The backend and frontend each have their own `package-lock.json`. Use `npm ci` t
 
 ## Testing and Code Quality
 
-The current backend test suite contains **38 unit tests and 16 integration tests**.
+The current backend test suite contains **38 unit tests, 16 integration tests, and 2 regression tests**.
 
 Integration tests are isolated from development data. The test database configuration requires `NODE_ENV=test`, only permits database names matching `^uaway_test(_[a-z0-9_-]+)?$`, and uses Redis database index `/15`.
 
@@ -351,6 +351,10 @@ The current backend test suite contains **38 unit tests and 16 integration tests
 - `outboxWorker.integration.test.js` - concurrent event claiming, stale processing recovery, missing-request handling, retry backoff, locked dispatch retry handling, and terminal failure after the maximum number of attempts.
 - `serviceRequestExpiry.integration.test.js` - rejection of expired offers with `409 Conflict` and atomic acceptance of valid offers.
 - `ticketOrders.integration.test.js` - transactional seat restoration, idempotent repeated rejections, and concurrent last-seat booking.
+
+**Regression tests (2):**
+
+- `v9-regression.test.mjs` - isolated VM-module checks confirming that stale outbox cleanup does not mark a request as `FAILED` when a worker has already processed the event, and that virtual schedule occurrences preserve the schedule `timezone`.
 
 ### Continuous Integration
 

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 import OutboxEvent from "../models/outboxEvent.model.js";
 import ServiceRequest from "../models/serviceRequest.model.js";
 import { dispatchToNextCandidate } from "../queues/serviceDispatch.queue.js";
@@ -15,10 +16,12 @@ function buildOwnerFilter(event) {
   };
 }
 
-async function markRequestDispatchFailed(event, now = new Date()) {
+async function markRequestDispatchFailed(event, now = new Date(), session) {
   if (event.type !== "SERVICE_REQUEST_DISPATCH" || !event.payload?.requestId) {
     return;
   }
+
+  const options = session ? { session } : undefined;
 
   await ServiceRequest.updateOne(
     {
@@ -37,6 +40,7 @@ async function markRequestDispatchFailed(event, now = new Date()) {
         dispatchFailureCode: "DELIVERY_RETRIES_EXHAUSTED",
       },
     },
+    options,
   );
 }
 
@@ -87,38 +91,46 @@ export async function triggerDispatch(eventId) {
 }
 
 /**
- * Finalizes stale processing events whose worker stopped during the final attempt,
- * and marks their related ServiceRequest as FAILED if still searching.
+ * Atomically finalizes stale processing events whose worker stopped during the final attempt,
+ * updating OutboxEvent and ServiceRequest in a single MongoDB transaction.
  */
-export async function finalizeExhaustedEvents(now = new Date()) {
+export async function finalizeExhaustedEvents(now = new Date(), limit = 20) {
   const filter = {
     status: "processing",
     lockedUntil: { $lte: now },
     $expr: { $gte: ["$attempts", "$maxAttempts"] },
   };
 
-  const staleEvents = await OutboxEvent.find(filter)
-    .select("_id type payload")
-    .lean();
+  let modifiedCount = 0;
 
-  if (staleEvents.length === 0) {
-    return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+  for (let i = 0; i < limit; i++) {
+    let finalized = false;
+
+    await mongoose.connection.transaction(async (session) => {
+      const event = await OutboxEvent.findOneAndUpdate(
+        filter,
+        {
+          $set: {
+            status: "failed",
+            lockedUntil: null,
+            lockOwner: null,
+            lastError: "Worker stopped during final attempt",
+          },
+        },
+        { new: true, session },
+      ).lean();
+
+      if (!event) return;
+
+      await markRequestDispatchFailed(event, now, session);
+      finalized = true;
+    });
+
+    if (!finalized) break;
+    modifiedCount += 1;
   }
 
-  const result = await OutboxEvent.updateMany(filter, {
-    $set: {
-      status: "failed",
-      lockedUntil: null,
-      lockOwner: null,
-      lastError: "Worker stopped during final attempt",
-    },
-  });
-
-  for (const event of staleEvents) {
-    await markRequestDispatchFailed(event, now);
-  }
-
-  return result;
+  return { acknowledged: true, modifiedCount };
 }
 
 /**
@@ -220,24 +232,33 @@ export async function scheduleOutboxRetry(event, err, now = new Date()) {
 
 /**
  * Marks a claimed event as permanently failed when retries are exhausted,
- * and marks the related ServiceRequest dispatchStatus as FAILED if still searching.
+ * and marks the related ServiceRequest dispatchStatus as FAILED in the same transaction.
  */
 export async function markOutboxFailed(event, err, now = new Date()) {
-  const result = await OutboxEvent.updateOne(buildOwnerFilter(event), {
-    $set: {
-      status: "failed",
-      nextRunAt: event.nextRunAt,
-      lockedUntil: null,
-      lockOwner: null,
-      lastError: err?.message || "Outbox processing failed",
-    },
+  let updated = false;
+
+  await mongoose.connection.transaction(async (session) => {
+    const result = await OutboxEvent.updateOne(
+      buildOwnerFilter(event),
+      {
+        $set: {
+          status: "failed",
+          nextRunAt: event.nextRunAt,
+          lockedUntil: null,
+          lockOwner: null,
+          lastError: err?.message || "Outbox processing failed",
+        },
+      },
+      { session },
+    );
+
+    if (result.modifiedCount === 1) {
+      await markRequestDispatchFailed(event, now, session);
+      updated = true;
+    }
   });
 
-  if (result.modifiedCount === 1) {
-    await markRequestDispatchFailed(event, now);
-  }
-
-  return result.modifiedCount === 1;
+  return updated;
 }
 
 /**

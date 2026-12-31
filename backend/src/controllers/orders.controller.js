@@ -10,7 +10,7 @@ import { ActiveEvents } from "../models/activeEvents.model.js";
 import { EventSchedule } from "../models/eventSchedule.js";
 import {
   parseVirtualEventId,
-  expandScheduleInRange,
+  isValidOccurrence,
 } from "../helper/scheduleHelpers.js";
 
 const MAX_MATERIALIZE_RETRIES = 3;
@@ -67,13 +67,7 @@ export const createOrder = async (req, res) => {
             throw new Error("Active event not found");
           }
 
-          const start = new Date(dateKey + "T00:00:00.000Z");
-          const end = new Date(start.getTime() + 86399999);
-          if (
-            !Number.isFinite(+start) ||
-            start.toISOString().slice(0, 10) !== dateKey ||
-            !expandScheduleInRange(schedule, start, end).length
-          ) {
+          if (!isValidOccurrence(schedule, dateKey)) {
             throw new Error("Date outside schedule");
           }
 

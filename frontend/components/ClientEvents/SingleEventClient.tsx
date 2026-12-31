@@ -25,6 +25,35 @@ import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 import { getPublicActiveEventsById } from "@/helper/api/getPublicData";
 import { parseLegacyDuration } from "@/helper/eventDuration";
 
+function useEventStarted(startsAtUtc: string | null | undefined) {
+  const startMs = startsAtUtc ? Date.parse(startsAtUtc) : NaN;
+
+  const [started, setStarted] = useState(
+    () => !Number.isFinite(startMs) || Date.now() >= startMs,
+  );
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+
+    function check() {
+      const remaining = startMs - Date.now();
+
+      if (!Number.isFinite(remaining) || remaining <= 0) {
+        setStarted(true);
+        return;
+      }
+
+      setStarted(false);
+      timer = setTimeout(check, Math.min(remaining, 2_147_483_647));
+    }
+
+    check();
+    return () => clearTimeout(timer);
+  }, [startMs]);
+
+  return started;
+}
+
 const emptySubscribe = () => () => {};
 const getClientTimeZone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -40,7 +69,6 @@ const SingleEventClient = ({
   const [event, setEvent] = useState<IActiveEvent>(initialEvent);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const locale = useLocale() as "uk" | "en" | "de" | "nl" | "pl";
   const t = useTranslations("events");
@@ -81,13 +109,9 @@ const SingleEventClient = ({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNowMs(Date.now());
-    }, 30_000);
-
-    return () => clearInterval(timer);
-  }, []);
+  const isEventStarted = useEventStarted(
+    Number.isFinite(eventDateUTC.getTime()) ? eventDateUTC.toISOString() : null,
+  );
 
   const refreshEventData = async () => {
     try {
@@ -136,10 +160,7 @@ const SingleEventClient = ({
   } = event;
 
   const isSoldOut = vacancies <= 0;
-  const isBookingClosed =
-    event.canBook === false ||
-    (Number.isFinite(eventDateUTC.getTime()) &&
-      eventDateUTC.getTime() <= nowMs);
+  const isBookingClosed = event.canBook === false || isEventStarted;
   const isButtonDisabled = isSoldOut || isBookingClosed;
   const isLowSeats = !isSoldOut && vacancies < 5;
   const eventTitle = parentEvent.title[locale] || parentEvent.title.en;
@@ -392,7 +413,7 @@ const SingleEventClient = ({
                         {amsterdamTimeDisplay}
                       </span>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Amsterdam Time
+                        {eventTimeZone}
                       </span>
                     </div>
 

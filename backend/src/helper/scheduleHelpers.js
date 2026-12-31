@@ -78,9 +78,13 @@ export function expandScheduleInRange(schedule, rangeStart, rangeEnd) {
       isVirtual: true,
       scheduleId: schedule._id,
       dateKey,
-      eventId: schedule.eventId,
       date: occurrenceDate,
       time: schedule.time,
+      timezone: schedule.timezone ?? "Europe/Amsterdam",
+      durationMinutes:
+        schedule.durationMinutes ??
+        schedule.parentEvent?.durationMinutes ??
+        null,
       price: schedule.price,
       seats: schedule.seats,
       booking: 0,
