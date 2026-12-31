@@ -104,9 +104,7 @@ export async function finalizeExhaustedEvents(now = new Date(), limit = 20) {
   let modifiedCount = 0;
 
   for (let i = 0; i < limit; i++) {
-    let finalized = false;
-
-    await mongoose.connection.transaction(async (session) => {
+    const finalized = await mongoose.connection.transaction(async (session) => {
       const event = await OutboxEvent.findOneAndUpdate(
         filter,
         {
@@ -120,10 +118,10 @@ export async function finalizeExhaustedEvents(now = new Date(), limit = 20) {
         { new: true, session },
       ).lean();
 
-      if (!event) return;
+      if (!event) return false;
 
       await markRequestDispatchFailed(event, now, session);
-      finalized = true;
+      return true;
     });
 
     if (!finalized) break;
@@ -235,9 +233,7 @@ export async function scheduleOutboxRetry(event, err, now = new Date()) {
  * and marks the related ServiceRequest dispatchStatus as FAILED in the same transaction.
  */
 export async function markOutboxFailed(event, err, now = new Date()) {
-  let updated = false;
-
-  await mongoose.connection.transaction(async (session) => {
+  return mongoose.connection.transaction(async (session) => {
     const result = await OutboxEvent.updateOne(
       buildOwnerFilter(event),
       {
@@ -252,13 +248,11 @@ export async function markOutboxFailed(event, err, now = new Date()) {
       { session },
     );
 
-    if (result.modifiedCount === 1) {
-      await markRequestDispatchFailed(event, now, session);
-      updated = true;
-    }
-  });
+    if (result.modifiedCount !== 1) return false;
 
-  return updated;
+    await markRequestDispatchFailed(event, now, session);
+    return true;
+  });
 }
 
 /**

@@ -1,4 +1,5 @@
 import rrulePkg from "rrule";
+import { resolveDurationMinutes } from "./eventDuration.js";
 
 const { rrulestr } = rrulePkg;
 
@@ -81,10 +82,7 @@ export function expandScheduleInRange(schedule, rangeStart, rangeEnd) {
       date: occurrenceDate,
       time: schedule.time,
       timezone: schedule.timezone ?? "Europe/Amsterdam",
-      durationMinutes:
-        schedule.durationMinutes ??
-        schedule.parentEvent?.durationMinutes ??
-        null,
+      durationMinutes: resolveDurationMinutes(schedule, schedule.parentEvent),
       price: schedule.price,
       seats: schedule.seats,
       booking: 0,

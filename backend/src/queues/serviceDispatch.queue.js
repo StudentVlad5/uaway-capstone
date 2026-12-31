@@ -415,7 +415,7 @@ export async function dispatchToNextCandidate(requestId) {
         {
           delay: remainingReminderMs,
           jobId: `reminder-${updatedRequest._id}-${jti}`,
-          attempts: 4,
+          attempts: 6,
           backoff: {
             type: "exponential",
             delay: 15000,

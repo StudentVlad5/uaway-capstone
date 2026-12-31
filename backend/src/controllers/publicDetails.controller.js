@@ -13,6 +13,7 @@ import {
   calculateCompositeScore,
   getGlobalMeanRating,
 } from "../helper/rankingService.js";
+import { resolveDurationMinutes } from "../helper/eventDuration.js";
 
 export const getPublicSpecialists = async (req, res) => {
   try {
@@ -353,6 +354,27 @@ export const gePublicServices = async (req, res) => {
 };
 
 // ACTIVE EVENTS
+function parsePagination(page, limit) {
+  const p = Number(page ?? 1);
+  const l = Number(limit ?? 10);
+
+  if (
+    !Number.isSafeInteger(p) ||
+    !Number.isSafeInteger(l) ||
+    p < 1 ||
+    p > 100000 ||
+    l < 1 ||
+    l > 100
+  ) {
+    return null;
+  }
+
+  return {
+    page: p,
+    limit: l,
+    skip: (p - 1) * l,
+  };
+}
 
 function withTimingAndBookingMeta(item, nowMs = Date.now()) {
   return {
@@ -370,9 +392,14 @@ export const gePublicActiveEvents = async (req, res) => {
     from,
     to,
   } = req.query;
-  const pageNum = Math.max(1, Number(page) || 1);
-  const limitNum = Math.max(1, Number(limit) || 10);
-  const skip = (pageNum - 1) * limitNum;
+  const pagination = parsePagination(page, limit);
+  if (!pagination) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid pagination parameters",
+    });
+  }
+  const { page: pageNum, limit: limitNum, skip } = pagination;
   const now = new Date();
 
   try {
@@ -397,7 +424,7 @@ export const gePublicActiveEvents = async (req, res) => {
       matchQuery.status = "active";
       matchQuery.date = { $gte: rangeStart, $lte: rangeEnd };
     } else if (filter === "archived") {
-      matchQuery.$or = [{ status: "archived" }, { date: { $lt: now } }];
+      matchQuery.$or = [{ status: "archived" }, { endsAtUtc: { $lte: now } }];
     }
 
     // Load categories once to resolve category ObjectId -> { _id, title }
@@ -531,8 +558,7 @@ export const gePublicActiveEvents = async (req, res) => {
             images: s.parentEvent.images,
             category: resolveCategory(s.parentEvent.category),
             duration: s.parentEvent.duration,
-            durationMinutes:
-              s.durationMinutes ?? s.parentEvent.durationMinutes ?? null,
+            durationMinutes: resolveDurationMinutes(s, s.parentEvent),
             language: s.language || s.parentEvent.language,
             languages: s.languages || s.parentEvent.languages,
             specialistId: s.parentEvent.specialistId,
@@ -716,8 +742,7 @@ export const getPublicActiveEventById = async (req, res) => {
           date: new Date(`${dateKey}T00:00:00.000Z`),
           time: schedule.time,
           timezone: schedule.timezone || "Europe/Amsterdam",
-          durationMinutes:
-            schedule.durationMinutes ?? baseEvent?.durationMinutes ?? 120,
+          durationMinutes: resolveDurationMinutes(schedule, baseEvent),
           price: schedule.price,
           seats: schedule.seats,
           booking: 0,

@@ -47,6 +47,10 @@ test("virtual occurrence retains schedule timezone", async () => {
   const date = new Date("2027-01-15T00:00:00Z");
   const api = await load("src/helper/scheduleHelpers.js", {
     rrule: { default: { rrulestr: () => ({ between: () => [date] }) } },
+    "./eventDuration.js": {
+      resolveDurationMinutes: (schedule, parentEvent) =>
+        schedule?.durationMinutes ?? parentEvent?.durationMinutes ?? 120,
+    },
   });
   const [slot] = api.expandScheduleInRange(
     {
