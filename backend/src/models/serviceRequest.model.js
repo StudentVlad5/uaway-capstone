@@ -193,6 +193,11 @@ const ServiceRequestSchema = new Schema(
       type: String,
       default: null,
     },
+    activeDispatchEventId: {
+      type: Schema.Types.ObjectId,
+      ref: "OutboxEvent",
+      default: null,
+    },
 
     category: { type: String, required: true, index: true },
     title: { type: String, required: true, trim: true, maxlength: 140 },

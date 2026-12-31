@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   toSpecialistRequestDTO,
   serializeRequestForUser,
+  deriveDispatchStatus,
 } from "../src/helper/serviceRequestSerializer.js";
 
 const specialistIds = new Set(["spec-1"]);
@@ -93,4 +94,40 @@ test("serializeRequestForUser returns full object for admin and DTO for seller",
     ["spec-1"],
   );
   assert.equal(sellerView.clientContact, undefined);
+});
+
+test("UAW-801: business statuses override stale dispatchStatus FAILED", () => {
+  assert.equal(
+    deriveDispatchStatus({ status: "searching", dispatchStatus: "FAILED" }),
+    "FAILED",
+  );
+  assert.equal(
+    deriveDispatchStatus({
+      status: "searching",
+      dispatchHistory: [
+        { outcome: "pending", delivery: { emailStatus: "skipped" } },
+      ],
+    }),
+    "DISPATCHED",
+  );
+  assert.equal(
+    deriveDispatchStatus({ status: "accepted", dispatchStatus: "FAILED" }),
+    "DISPATCHED",
+  );
+  assert.equal(
+    deriveDispatchStatus({ status: "in_progress", dispatchStatus: "FAILED" }),
+    "DISPATCHED",
+  );
+  assert.equal(
+    deriveDispatchStatus({ status: "completed", dispatchStatus: "FAILED" }),
+    "DISPATCHED",
+  );
+  assert.equal(
+    deriveDispatchStatus({ status: "cancelled", dispatchStatus: "FAILED" }),
+    "CANCELLED",
+  );
+  assert.equal(
+    deriveDispatchStatus({ status: "no_masters", dispatchStatus: "FAILED" }),
+    "NO_MATCH",
+  );
 });

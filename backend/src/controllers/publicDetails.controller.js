@@ -4,7 +4,9 @@ import { EventSchedule } from "../models/eventSchedule.js";
 import {
   mergeRealAndVirtualEvents,
   parseVirtualEventId,
+  isValidOccurrence,
 } from "../helper/scheduleHelpers.js";
+import { computeEventUtcBounds } from "../helper/eventDateTime.js";
 import {
   calculateBayesianScore,
   calculatePriceScore,
@@ -351,6 +353,48 @@ export const gePublicServices = async (req, res) => {
 };
 
 // ACTIVE EVENTS
+
+function withTimingAndBookingMeta(item, nowMs = Date.now()) {
+  const timezone = item.timezone || "Europe/Amsterdam";
+  const durationMinutes =
+    item.durationMinutes ?? item.parentEvent?.durationMinutes ?? 120;
+
+  let startsAtUtc = item.startsAtUtc ? new Date(item.startsAtUtc) : null;
+  let endsAtUtc = item.endsAtUtc ? new Date(item.endsAtUtc) : null;
+
+  if ((!startsAtUtc || !endsAtUtc) && item.date && item.time) {
+    const bounds = computeEventUtcBounds({
+      date: item.date,
+      time: item.time,
+      timezone,
+      durationMinutes,
+    });
+    startsAtUtc = bounds.startsAtUtc;
+    endsAtUtc = bounds.endsAtUtc;
+  }
+
+  const startMs = startsAtUtc ? startsAtUtc.getTime() : NaN;
+  const isActive = item.status === "active";
+  const isStarted = Number.isFinite(startMs) && startMs <= nowMs;
+  const hasSeats =
+    (item.vacancies ?? (item.seats || 0) - (item.booking || 0)) > 0;
+
+  let bookingClosedReason = null;
+  if (!isActive) bookingClosedReason = "EVENT_INACTIVE";
+  else if (isStarted) bookingClosedReason = "EVENT_STARTED";
+  else if (!hasSeats) bookingClosedReason = "SOLD_OUT";
+
+  return {
+    ...item,
+    timezone,
+    durationMinutes,
+    startsAtUtc: startsAtUtc ? startsAtUtc.toISOString() : null,
+    endsAtUtc: endsAtUtc ? endsAtUtc.toISOString() : null,
+    canBook: bookingClosedReason === null,
+    bookingClosedReason,
+  };
+}
+
 export const gePublicActiveEvents = async (req, res) => {
   const {
     page = 1,
@@ -427,11 +471,15 @@ export const gePublicActiveEvents = async (req, res) => {
       {
         $project: {
           _id: 1,
+          date: 1,
+          time: 1,
+          timezone: 1,
+          startsAtUtc: 1,
+          endsAtUtc: 1,
+          durationMinutes: 1,
           eventId: 1,
           scheduleId: 1,
           dateKey: 1,
-          date: 1,
-          time: 1,
           price: 1,
           location: 1,
           type: 1,
@@ -569,7 +617,10 @@ export const gePublicActiveEvents = async (req, res) => {
     });
 
     const total = merged.length;
-    const data = merged.slice(skip, skip + limitNum);
+    const nowMs = Date.now();
+    const data = merged
+      .slice(skip, skip + limitNum)
+      .map((item) => withTimingAndBookingMeta(item, nowMs));
 
     res.json({
       success: true,
@@ -623,14 +674,14 @@ export const getPublicActiveEventById = async (req, res) => {
         const baseEvent = existing.eventId || null;
         return res.json({
           success: true,
-          data: {
+          data: withTimingAndBookingMeta({
             ...existing,
             vacancies: (existing.seats || 0) - (existing.booking || 0),
             language: existing.language || baseEvent?.language,
             languages: existing.languages || baseEvent?.languages,
             parentEvent: baseEvent,
             specialist: baseEvent?.specialistId || null,
-          },
+          }),
         });
       }
 
@@ -658,21 +709,29 @@ export const getPublicActiveEventById = async (req, res) => {
           .json({ success: false, message: "Event date is cancelled" });
       }
 
+      if (!isValidOccurrence(schedule, dateKey)) {
+        return res.status(404).json({
+          success: false,
+          message: "Occurrence does not match schedule",
+        });
+      }
+
       const baseEvent = schedule.eventId || null;
       const resolvedSpecialist =
         baseEvent?.specialistId || schedule.specialist || null;
 
       return res.json({
         success: true,
-        data: {
+        data: withTimingAndBookingMeta({
           _id: id,
           isVirtual: true,
           scheduleId: schedule._id,
           dateKey,
           date: new Date(`${dateKey}T00:00:00.000Z`),
           time: schedule.time,
+          timezone: schedule.timezone || "Europe/Amsterdam",
           durationMinutes:
-            schedule.durationMinutes ?? baseEvent?.durationMinutes ?? null,
+            schedule.durationMinutes ?? baseEvent?.durationMinutes ?? 120,
           price: schedule.price,
           seats: schedule.seats,
           booking: 0,
@@ -684,7 +743,7 @@ export const getPublicActiveEventById = async (req, res) => {
           languages: schedule.languages || baseEvent?.languages,
           parentEvent: baseEvent,
           specialist: resolvedSpecialist,
-        },
+        }),
       });
     }
 
@@ -720,6 +779,9 @@ export const getPublicActiveEventById = async (req, res) => {
           _id: 1,
           date: 1,
           time: 1,
+          timezone: 1,
+          startsAtUtc: 1,
+          endsAtUtc: 1,
           durationMinutes: 1,
           price: 1,
           seats: 1,
@@ -766,7 +828,7 @@ export const getPublicActiveEventById = async (req, res) => {
       if (cat) eventDoc.parentEvent.category = cat;
     }
 
-    res.json({ success: true, data: eventDoc });
+    res.json({ success: true, data: withTimingAndBookingMeta(eventDoc) });
   } catch (error) {
     console.error("Aggregation error:", error);
     res.status(500).json({ success: false, message: error.message });

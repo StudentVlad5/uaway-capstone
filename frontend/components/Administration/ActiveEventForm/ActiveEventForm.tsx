@@ -21,7 +21,7 @@ interface ActiveEventFormState {
     city: string;
     address: string;
   };
-  status: "active" | "archived";
+  status: "active" | "blocked" | "archived";
   type: "location" | "online";
   languages: string[];
 }

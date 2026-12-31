@@ -280,7 +280,7 @@ The backend and frontend each have their own `package-lock.json`. Use `npm ci` t
 
 ## Testing and Code Quality
 
-The current backend test suite contains **37 unit tests and 16 integration tests**.
+The current backend test suite contains **38 unit tests and 16 integration tests**.
 
 Integration tests are isolated from development data. The test database configuration requires `NODE_ENV=test`, only permits database names matching `^uaway_test(_[a-z0-9_-]+)?$`, and uses Redis database index `/15`.
 
@@ -331,11 +331,11 @@ Or run the complete frontend validation sequence in one command:
 npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 ```
 
-The current backend test suite contains **33 unit tests and 16 integration tests**.
+The current backend test suite contains **38 unit tests and 16 integration tests**.
 
 ### Test Coverage
 
-**Unit tests (37):**
+**Unit tests (38):**
 
 - `authTokenVersion.test.js` - JWT signing, `tokenVersion` revocation, and blocked-user rejection.
 - `domain.test.js` - ownership and RBAC checks, seat-capacity calculations, bounded pagination, and safe regular-expression escaping.

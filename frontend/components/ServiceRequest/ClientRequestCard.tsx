@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { MapPin, Euro, Star, History, Clock } from "lucide-react";
+import { MapPin, Euro, Star, History, Clock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/UI/Button/Button";
 import { Textarea } from "@/components/UI/Textarea/textarea";
 import type { ClientOrderItem } from "@/helper/types/serviceRequest";
@@ -67,6 +67,17 @@ export function ClientRequestCard({
         <div className="flex items-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs font-medium text-amber-900">
           <Clock size={14} className="shrink-0" />
           <span>{t("labels.pendingRetryNotice")}</span>
+        </div>
+      )}
+
+      {order.dispatchStatus === "FAILED" && (
+        <div className="flex items-center gap-2 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-medium text-rose-900">
+          <AlertCircle size={14} className="shrink-0" />
+          <span>
+            {t.has("labels.dispatchFailedNotice")
+              ? t("labels.dispatchFailedNotice")
+              : "Could not complete the specialist search. Please contact support."}
+          </span>
         </div>
       )}
 

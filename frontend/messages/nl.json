@@ -1147,6 +1147,7 @@
       "declined": "Geweigerd / Verlopen"
     },
     "labels": {
+      "dispatchFailedNotice": "Het zoeken naar een specialist kon niet worden voltooid. Neem contact op met de ondersteuning.",
       "startWork": "Start werkzaamheden",
       "budget": "Budget",
       "estimated": "Geschat",

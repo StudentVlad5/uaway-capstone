@@ -110,13 +110,13 @@ export function serializeRequestForUser(request, user, specialistIds = []) {
 
 /**
  * Derives a unified DispatchStatus contract for frontend DTOs:
- * "PENDING" | "DISPATCHED" | "PENDING_RETRY" | "NO_MATCH" | "FAILED"
+ * "PENDING" | "DISPATCHED" | "PENDING_RETRY" | "NO_MATCH" | "FAILED" | "CANCELLED"
  */
 export function deriveDispatchStatus(request) {
   if (!request) return "PENDING";
 
-  if (request.dispatchStatus === "FAILED") {
-    return "FAILED";
+  if (request.status === "cancelled") {
+    return "CANCELLED";
   }
 
   if (request.status === "no_masters") {
@@ -127,8 +127,8 @@ export function deriveDispatchStatus(request) {
     return "DISPATCHED";
   }
 
-  if (request.status === "cancelled") {
-    return "CANCELLED";
+  if (request.status === "searching" && request.dispatchStatus === "FAILED") {
+    return "FAILED";
   }
 
   // status === "searching"

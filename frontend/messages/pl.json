@@ -1149,6 +1149,7 @@
       "declined": "Odrzucone / Wygasłe"
     },
     "labels": {
+      "dispatchFailedNotice": "Nie udało się zakończyć wyszukiwania specjalisty. Skontaktuj się z pomocą techniczną.",
       "startWork": "Rozpocznij pracę",
       "budget": "Budżet",
       "estimated": "Szacunkowo",

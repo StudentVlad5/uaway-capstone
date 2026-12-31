@@ -15,6 +15,31 @@ function buildOwnerFilter(event) {
   };
 }
 
+async function markRequestDispatchFailed(event, now = new Date()) {
+  if (event.type !== "SERVICE_REQUEST_DISPATCH" || !event.payload?.requestId) {
+    return;
+  }
+
+  await ServiceRequest.updateOne(
+    {
+      _id: event.payload.requestId,
+      status: "searching",
+      $or: [
+        { activeDispatchEventId: event._id },
+        { activeDispatchEventId: null },
+        { activeDispatchEventId: { $exists: false } },
+      ],
+    },
+    {
+      $set: {
+        dispatchStatus: "FAILED",
+        dispatchFailedAt: now,
+        dispatchFailureCode: "DELIVERY_RETRIES_EXHAUSTED",
+      },
+    },
+  );
+}
+
 /**
  * Shared helper to create a dispatch OutboxEvent (optionally inside a MongoDB transaction session).
  */
@@ -29,6 +54,19 @@ export async function createDispatchEvent(requestId, session) {
         nextRunAt: new Date(),
       },
     ],
+    options,
+  );
+
+  await ServiceRequest.updateOne(
+    { _id: requestId, status: "searching" },
+    {
+      $set: {
+        activeDispatchEventId: event._id,
+        dispatchStatus: "PENDING",
+        dispatchFailedAt: null,
+        dispatchFailureCode: null,
+      },
+    },
     options,
   );
 
@@ -49,24 +87,38 @@ export async function triggerDispatch(eventId) {
 }
 
 /**
- * Finalizes stale processing events whose worker stopped during the final attempt.
+ * Finalizes stale processing events whose worker stopped during the final attempt,
+ * and marks their related ServiceRequest as FAILED if still searching.
  */
 export async function finalizeExhaustedEvents(now = new Date()) {
-  return OutboxEvent.updateMany(
-    {
-      status: "processing",
-      lockedUntil: { $lte: now },
-      $expr: { $gte: ["$attempts", "$maxAttempts"] },
+  const filter = {
+    status: "processing",
+    lockedUntil: { $lte: now },
+    $expr: { $gte: ["$attempts", "$maxAttempts"] },
+  };
+
+  const staleEvents = await OutboxEvent.find(filter)
+    .select("_id type payload")
+    .lean();
+
+  if (staleEvents.length === 0) {
+    return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+  }
+
+  const result = await OutboxEvent.updateMany(filter, {
+    $set: {
+      status: "failed",
+      lockedUntil: null,
+      lockOwner: null,
+      lastError: "Worker stopped during final attempt",
     },
-    {
-      $set: {
-        status: "failed",
-        lockedUntil: null,
-        lockOwner: null,
-        lastError: "Worker stopped during final attempt",
-      },
-    },
-  );
+  });
+
+  for (const event of staleEvents) {
+    await markRequestDispatchFailed(event, now);
+  }
+
+  return result;
 }
 
 /**
@@ -181,21 +233,8 @@ export async function markOutboxFailed(event, err, now = new Date()) {
     },
   });
 
-  if (
-    result.modifiedCount === 1 &&
-    event.type === "SERVICE_REQUEST_DISPATCH" &&
-    event.payload?.requestId
-  ) {
-    await ServiceRequest.updateOne(
-      { _id: event.payload.requestId, status: "searching" },
-      {
-        $set: {
-          dispatchStatus: "FAILED",
-          dispatchFailedAt: now,
-          dispatchFailureCode: "DELIVERY_RETRIES_EXHAUSTED",
-        },
-      },
-    );
+  if (result.modifiedCount === 1) {
+    await markRequestDispatchFailed(event, now);
   }
 
   return result.modifiedCount === 1;

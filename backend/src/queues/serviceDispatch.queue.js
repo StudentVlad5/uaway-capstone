@@ -414,7 +414,12 @@ export async function dispatchToNextCandidate(requestId) {
         },
         {
           delay: remainingReminderMs,
-          jobId: `reminder:${updatedRequest._id}:${jti}`,
+          jobId: `reminder-${updatedRequest._id}-${jti}`,
+          attempts: 4,
+          backoff: {
+            type: "exponential",
+            delay: 15000,
+          },
         },
       );
 
@@ -527,7 +532,7 @@ export function generateOfferMagicToken({
  */
 export async function cancelOfferTimers(requestId, jti) {
   if (!jti) return;
-  const reminderJobId = `reminder:${requestId}:${jti}`;
+  const reminderJobId = `reminder-${requestId}-${jti}`;
   const expireJobId = `expire:${requestId}:${jti}`;
 
   for (const jobId of [reminderJobId, expireJobId]) {

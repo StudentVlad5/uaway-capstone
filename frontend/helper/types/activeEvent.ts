@@ -18,7 +18,12 @@ export interface IActiveEvent {
   price: number;
   seats: number;
   booking: number;
-  status: "active" | "archived";
+  status: "active" | "blocked" | "archived";
+  timezone?: string;
+  startsAtUtc?: string | null;
+  endsAtUtc?: string | null;
+  canBook?: boolean;
+  bookingClosedReason?: "EVENT_INACTIVE" | "EVENT_STARTED" | "SOLD_OUT" | null;
   type: "online" | "location";
   location?: {
     city?: string;

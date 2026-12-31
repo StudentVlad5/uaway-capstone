@@ -23,7 +23,7 @@ import BookingModal from "@/components/UI/BookingModal/BookingModal";
 import { Link } from "@/navigation";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 import { getPublicActiveEventsById } from "@/helper/api/getPublicData";
-import { parseLegacyDuration } from "@/components/Administration/EventForm/EventForm";
+import { parseLegacyDuration } from "@/helper/eventDuration";
 
 const emptySubscribe = () => () => {};
 const getClientTimeZone = () =>
@@ -40,6 +40,7 @@ const SingleEventClient = ({
   const [event, setEvent] = useState<IActiveEvent>(initialEvent);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const locale = useLocale() as "uk" | "en" | "de" | "nl" | "pl";
   const t = useTranslations("events");
@@ -50,23 +51,42 @@ const SingleEventClient = ({
     getServerTimeZone,
   );
 
-  const eventTimeZone = "Europe/Amsterdam";
+  const eventTimeZone = event.timezone || "Europe/Amsterdam";
+  const eventDateUTC = event.startsAtUtc
+    ? new Date(event.startsAtUtc)
+    : fromZonedTime(
+        `${format(new Date(event.date), "yyyy-MM-dd")}T${event.time}:00`,
+        eventTimeZone,
+      );
 
-  const amsterdamDateTimeStr = `${format(new Date(event.date), "yyyy-MM-dd")}T${event.time}:00`;
-  const eventDateUTC = fromZonedTime(amsterdamDateTimeStr, eventTimeZone);
+  const amsterdamDateDisplay = formatInTimeZone(
+    eventDateUTC,
+    eventTimeZone,
+    "dd MMMM yyyy",
+  );
   const amsterdamTimeDisplay = formatInTimeZone(
     eventDateUTC,
     eventTimeZone,
     "HH:mm",
   );
   const userLocalTime = userTimeZone
-    ? formatInTimeZone(eventDateUTC, userTimeZone, "HH:mm")
-    : amsterdamTimeDisplay;
+    ? formatInTimeZone(eventDateUTC, userTimeZone, "dd.MM.yyyy HH:mm")
+    : `${amsterdamDateDisplay} ${amsterdamTimeDisplay}`;
   const isDifferentTime =
-    Boolean(userTimeZone) && amsterdamTimeDisplay !== userLocalTime;
+    userTimeZone !== null &&
+    formatInTimeZone(eventDateUTC, userTimeZone, "HH:mm") !==
+      amsterdamTimeDisplay;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+
+    return () => clearInterval(timer);
   }, []);
 
   const refreshEventData = async () => {
@@ -110,13 +130,17 @@ const SingleEventClient = ({
     vacancies,
     seats,
     price,
-    date,
     type,
     location,
     languages,
   } = event;
 
   const isSoldOut = vacancies <= 0;
+  const isBookingClosed =
+    event.canBook === false ||
+    (Number.isFinite(eventDateUTC.getTime()) &&
+      eventDateUTC.getTime() <= nowMs);
+  const isButtonDisabled = isSoldOut || isBookingClosed;
   const isLowSeats = !isSoldOut && vacancies < 5;
   const eventTitle = parentEvent.title[locale] || parentEvent.title.en;
   const eventDescription =
@@ -349,7 +373,7 @@ const SingleEventClient = ({
                       {t("Date")}
                     </p>
                     <p className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">
-                      {format(new Date(date), "dd MMMM yyyy")}
+                      {amsterdamDateDisplay}
                     </p>
                   </div>
                 </div>
@@ -473,15 +497,21 @@ const SingleEventClient = ({
                 <div className="pt-2">
                   <button
                     type="button"
-                    disabled={isSoldOut}
+                    disabled={isButtonDisabled}
                     onClick={() => setIsModalOpen(true)}
                     className={`w-full py-3.5 px-6 rounded-xl font-bold text-sm transition-all duration-200 ${
-                      isSoldOut
+                      isButtonDisabled
                         ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
                         : "bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 hover:shadow-lg hover:shadow-blue-600/30 active:scale-[0.98] cursor-pointer"
                     }`}
                   >
-                    {isSoldOut ? t("No seats") : t("Book")}
+                    {isSoldOut
+                      ? t("No seats")
+                      : isBookingClosed
+                        ? t.has("Booking closed")
+                          ? t("Booking closed")
+                          : "Booking closed"
+                        : t("Book")}
                   </button>
 
                   <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-400">

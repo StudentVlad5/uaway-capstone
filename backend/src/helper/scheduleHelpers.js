@@ -138,3 +138,18 @@ export function mergeRealAndVirtualEvents(
 
   return merged;
 }
+
+export function isValidOccurrence(schedule, dateKey) {
+  if (!schedule || typeof dateKey !== "string") return false;
+
+  const start = new Date(`${dateKey}T00:00:00.000Z`);
+  if (
+    !Number.isFinite(start.getTime()) ||
+    start.toISOString().slice(0, 10) !== dateKey
+  ) {
+    return false;
+  }
+
+  const end = new Date(start.getTime() + 86399999);
+  return expandScheduleInRange(schedule, start, end).length > 0;
+}

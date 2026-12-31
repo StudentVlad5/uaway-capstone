@@ -97,6 +97,10 @@ export async function acceptOfferAtomically({
         currentOfferSpecialist: null,
         currentOfferExpiresAt: null,
         acceptedAt: now,
+        dispatchStatus: "DISPATCHED",
+        dispatchFailedAt: null,
+        dispatchFailureCode: null,
+        activeDispatchEventId: null,
         "scoringSnapshot.specialistRiskScoreAtAccept":
           specialist.performanceMetrics?.riskScore ?? 0,
         "scoringSnapshot.winningMatchScore": attempt?.matchScore ?? 100,

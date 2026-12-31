@@ -1147,6 +1147,7 @@
       "declined": "Abgelehnt / Abgelaufen"
     },
     "labels": {
+      "dispatchFailedNotice": "Die Suche nach einem Spezialisten konnte nicht abgeschlossen werden. Bitte wenden Sie sich an den Support.",
       "startWork": "Arbeit beginnen",
       "budget": "Budget",
       "estimated": "Geschätzt",
