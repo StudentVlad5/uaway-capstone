@@ -12,6 +12,7 @@ import {
   parseVirtualEventId,
   isValidOccurrence,
 } from "../helper/scheduleHelpers.js";
+import { resolveDurationMinutes } from "../helper/eventDuration.js";
 
 const MAX_MATERIALIZE_RETRIES = 3;
 
@@ -60,8 +61,14 @@ export const createOrder = async (req, res) => {
         }).session(session);
 
         if (!activeEvent) {
-          const schedule =
-            await EventSchedule.findById(scheduleId).session(session);
+          const schedule = await EventSchedule.findById(scheduleId)
+            .session(session)
+            .populate({
+              path: "eventId",
+              select: "_id durationMinutes",
+              options: { session },
+            })
+            .lean();
 
           if (!schedule || !schedule.isActive) {
             throw new Error("Active event not found");
@@ -70,17 +77,20 @@ export const createOrder = async (req, res) => {
           if (!isValidOccurrence(schedule, dateKey)) {
             throw new Error("Date outside schedule");
           }
-
+          const durationMinutes = resolveDurationMinutes(
+            schedule,
+            schedule.eventId,
+          );
           const [materialized] = await ActiveEvents.create(
             [
               {
-                eventId: schedule.eventId,
+                eventId: schedule.eventId._id,
                 scheduleId: schedule._id,
                 dateKey,
                 date: new Date(`${dateKey}T00:00:00.000Z`),
                 time: schedule.time,
                 timezone: schedule.timezone || "Europe/Amsterdam",
-                durationMinutes: schedule.durationMinutes || 120,
+                durationMinutes,
                 price: schedule.price,
                 seats: schedule.seats,
                 booking: 0,

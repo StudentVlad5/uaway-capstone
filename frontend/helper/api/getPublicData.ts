@@ -17,6 +17,17 @@ interface ApiErrorPayload {
   error?: string;
 }
 
+export interface PaginatedResponse<T> {
+  success: boolean;
+  data: T[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
 /**
  * Removes undefined, null, and empty string values from query params.
  */
@@ -115,21 +126,17 @@ export async function getPublicServicesWithLimits<
 }
 
 /* ===================== ACTIVE EVENTS ===================== */
-export async function getPublicActiveEvents<
-  T = { data?: IActiveEvent[]; total?: number },
->(
-  page?: number,
-  limit?: number,
-  filter?: string | Record<string, unknown>,
-  errorMessage = "Failed to fetch active events",
-): Promise<T> {
-  return getPublicData<T>("/public/active-events", errorMessage, {
-    page,
-    limit,
-    filter,
-  });
+export async function getPublicActiveEvents(
+  page = 1,
+  limit = 20,
+  filter = "active",
+): Promise<PaginatedResponse<IActiveEvent>> {
+  return getPublicData(
+    "/public/active-events",
+    "Failed to fetch active events",
+    { page, limit, filter },
+  );
 }
-
 export async function getPublicActiveEventsById<T = { data?: IActiveEvent }>(
   id: string,
   errorMessage = "Failed to fetch active event",

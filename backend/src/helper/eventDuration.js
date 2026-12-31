@@ -1,14 +1,28 @@
+export const MIN_DURATION_MINUTES = 1;
+export const MAX_DURATION_MINUTES = 10080;
+export const DEFAULT_DURATION_MINUTES = 120;
+
 /**
  * Resolves event duration in minutes with consistent fallback order:
- * schedule/item -> parentEvent -> 120 (default).
+ * item/schedule -> parentEvent -> item.parentEvent -> 120 (default).
+ * Only accepts valid integers within [1, 10080].
  */
-export function resolveDurationMinutes(scheduleOrItem, parentEvent = null) {
-  const raw =
-    scheduleOrItem?.durationMinutes ??
-    parentEvent?.durationMinutes ??
-    scheduleOrItem?.parentEvent?.durationMinutes ??
-    120;
+export function resolveDurationMinutes(item, parentEvent = null) {
+  const candidates = [
+    item?.durationMinutes,
+    parentEvent?.durationMinutes,
+    item?.parentEvent?.durationMinutes,
+  ];
 
-  const num = Number(raw);
-  return Number.isFinite(num) && num > 0 ? num : 120;
+  for (const value of candidates) {
+    if (
+      Number.isInteger(value) &&
+      value >= MIN_DURATION_MINUTES &&
+      value <= MAX_DURATION_MINUTES
+    ) {
+      return value;
+    }
+  }
+
+  return DEFAULT_DURATION_MINUTES;
 }

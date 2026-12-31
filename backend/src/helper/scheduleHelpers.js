@@ -131,13 +131,6 @@ export function mergeRealAndVirtualEvents(
     }
   }
 
-  // Sort chronologically by dateKey and start time
-  merged.sort((a, b) => {
-    const dateCompare = toDateKey(a.date).localeCompare(toDateKey(b.date));
-    if (dateCompare !== 0) return dateCompare;
-    return String(a.time || "").localeCompare(String(b.time || ""));
-  });
-
   return merged;
 }
 

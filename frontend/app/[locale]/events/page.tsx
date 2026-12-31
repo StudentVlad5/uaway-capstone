@@ -13,7 +13,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const locale = params.locale || "uk";
   const t = await getTranslations({ locale, namespace: "events" });
   const res = await getPublicActiveEvents(1, 100, "active");
-  const events = Array.isArray(res) ? res : res?.data || [];
+  const events = res.data;
   const count = events.length;
 
   const firstEventImage =
@@ -63,19 +63,27 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function EventsPage(props: Props) {
   const { locale } = await props.params;
-  const res = await getPublicActiveEvents(1, 10000, "active");
+  const res = await getPublicActiveEvents(1, 100, "active");
   const t = await getTranslations({ locale, namespace: "nav" });
-  const events = Array.isArray(res) ? res : res?.data || [];
+  const events = res.data;
   const langKey = (locale === "uk" ? "uk" : locale) as
     | "uk"
     | "en"
     | "nl"
     | "de"
     | "pl";
+  const validEventsForSeo = events.filter(
+    (event) =>
+      typeof event.startsAtUtc === "string" &&
+      Number.isFinite(Date.parse(event.startsAtUtc)) &&
+      typeof event.endsAtUtc === "string" &&
+      Number.isFinite(Date.parse(event.endsAtUtc)),
+  );
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    itemListElement: events.map((event, index) => {
+    itemListElement: validEventsForSeo.map((event, index) => {
       // Витягуємо переклад безпечно
       const title =
         event.parentEvent?.title[
@@ -95,8 +103,8 @@ export default async function EventsPage(props: Props) {
           name: title,
           description: description,
           image: image,
-          startDate: `${event.date.split("T")[0]}T${event.time}:00`,
-          endDate: `${event.date.split("T")[0]}T${parseInt(event.time.split(":")[0]) + 1}:${event.time.split(":")[1]}:00`,
+          startDate: event.startsAtUtc,
+          endDate: event.endsAtUtc,
           eventStatus: "https://schema.org/EventScheduled",
           eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
           inLanguage: locale,

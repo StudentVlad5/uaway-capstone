@@ -354,6 +354,20 @@ export const gePublicServices = async (req, res) => {
 };
 
 // ACTIVE EVENTS
+
+function normalizeSearch(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const text = value.trim();
+  if (!text || text.length > 80) {
+    return null;
+  }
+
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function parsePagination(page, limit) {
   const p = Number(page ?? 1);
   const l = Number(limit ?? 10);
@@ -439,7 +453,58 @@ export const gePublicActiveEvents = async (req, res) => {
       return categoryMap.get(String(cat)) || cat;
     };
 
-    const searchRegex = search ? new RegExp(search, "i") : null;
+    const safeSearch = normalizeSearch(search);
+    const searchRegex = safeSearch ? new RegExp(safeSearch, "i") : null;
+
+    const matchConditions = [];
+    if (Object.keys(matchQuery).length > 0) {
+      matchConditions.push(matchQuery);
+    }
+
+    if (safeSearch) {
+      matchConditions.push({
+        $or: [
+          { "parentEvent.title.uk": { $regex: safeSearch, $options: "i" } },
+          { "parentEvent.title.en": { $regex: safeSearch, $options: "i" } },
+          { "parentEvent.title.de": { $regex: safeSearch, $options: "i" } },
+          { "parentEvent.title.nl": { $regex: safeSearch, $options: "i" } },
+          { "parentEvent.title.pl": { $regex: safeSearch, $options: "i" } },
+          {
+            "parentEvent.description.uk": {
+              $regex: safeSearch,
+              $options: "i",
+            },
+          },
+          {
+            "parentEvent.description.en": {
+              $regex: safeSearch,
+              $options: "i",
+            },
+          },
+          {
+            "parentEvent.description.de": {
+              $regex: safeSearch,
+              $options: "i",
+            },
+          },
+          {
+            "parentEvent.description.nl": {
+              $regex: safeSearch,
+              $options: "i",
+            },
+          },
+          {
+            "parentEvent.description.pl": {
+              $regex: safeSearch,
+              $options: "i",
+            },
+          },
+        ],
+      });
+    }
+
+    const matchStage =
+      matchConditions.length > 0 ? { $and: matchConditions } : {};
 
     // 1. Real materialized ActiveEvents
     const realEvents = await ActiveEvents.aggregate([
@@ -452,23 +517,7 @@ export const gePublicActiveEvents = async (req, res) => {
         },
       },
       { $unwind: "$parentEvent" },
-      {
-        $match: {
-          ...matchQuery,
-          $or: [
-            { "parentEvent.title.uk": { $regex: search, $options: "i" } },
-            { "parentEvent.title.en": { $regex: search, $options: "i" } },
-            { "parentEvent.title.de": { $regex: search, $options: "i" } },
-            { "parentEvent.title.nl": { $regex: search, $options: "i" } },
-            { "parentEvent.title.pl": { $regex: search, $options: "i" } },
-            { "parentEvent.description.uk": { $regex: search, $options: "i" } },
-            { "parentEvent.description.en": { $regex: search, $options: "i" } },
-            { "parentEvent.description.de": { $regex: search, $options: "i" } },
-            { "parentEvent.description.nl": { $regex: search, $options: "i" } },
-            { "parentEvent.description.pl": { $regex: search, $options: "i" } },
-          ],
-        },
-      },
+      { $match: matchStage },
       {
         $project: {
           _id: 1,
