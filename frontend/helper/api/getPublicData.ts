@@ -126,17 +126,31 @@ export async function getPublicServicesWithLimits<
 }
 
 /* ===================== ACTIVE EVENTS ===================== */
+
+export interface EventQuery {
+  page?: number;
+  limit?: number;
+  filter?: "active" | "archived" | "all";
+  from?: string;
+  to?: string;
+  search?: string;
+}
+
 export async function getPublicActiveEvents(
-  page = 1,
-  limit = 20,
-  filter = "active",
+  params: EventQuery = {},
 ): Promise<PaginatedResponse<IActiveEvent>> {
   return getPublicData(
     "/public/active-events",
     "Failed to fetch active events",
-    { page, limit, filter },
+    {
+      page: 1,
+      limit: 100,
+      filter: "active",
+      ...params,
+    },
   );
 }
+
 export async function getPublicActiveEventsById<T = { data?: IActiveEvent }>(
   id: string,
   errorMessage = "Failed to fetch active event",

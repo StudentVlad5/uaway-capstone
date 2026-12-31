@@ -70,7 +70,7 @@ export const createOrder = async (req, res) => {
             })
             .lean();
 
-          if (!schedule || !schedule.isActive) {
+          if (!schedule || !schedule.isActive || !schedule.eventId?._id) {
             throw new Error("Active event not found");
           }
 

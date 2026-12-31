@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   format,
   startOfMonth,
@@ -17,6 +17,7 @@ import { IconArrowLeft, IconArrowRight } from "@/helper/images/icon";
 import { useLocale } from "next-intl";
 import { enUS, uk, nl, de } from "date-fns/locale";
 import { IActiveEvent } from "@/helper/types/activeEvent";
+import { getEventDateKey } from "@/helper/eventDateKey";
 
 const Calendar = ({
   selectedDate,
@@ -31,6 +32,11 @@ const Calendar = ({
   const local = useLocale();
   const localeMap = { de, ua: uk, en: enUS, nl } as const;
   const locale = localeMap[local as keyof typeof localeMap] ?? uk;
+
+  // Індекс дат усіх подій для O(1) перевірки кожної клітинки календаря
+  const eventDates = useMemo(() => {
+    return new Set(events.map(getEventDateKey));
+  }, [events]);
 
   // Логіка генерації днів для повної сітки місяця
   const startMonth = startOfMonth(viewDate);
@@ -105,9 +111,7 @@ const Calendar = ({
           const isToday = isSameDay(day, new Date());
           const isSameWeekAsSelected =
             selectedDate && isSameWeek(day, selectedDate, { weekStartsOn: 1 });
-          const hasEvents = events?.some((e) =>
-            isSameDay(new Date(e.date), day),
-          );
+          const hasEvents = eventDates.has(format(day, "yyyy-MM-dd"));
 
           return (
             <button

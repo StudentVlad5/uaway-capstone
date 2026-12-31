@@ -1,20 +1,29 @@
+import { cache } from "react";
 import { Metadata } from "next";
 import { getPublicActiveEvents } from "@/helper/api/getPublicData";
 import EventList from "@/components/ClientEvents/EventList";
-import { getTranslations } from "next-intl/server"; // Для серверних компонентів
+import { getTranslations } from "next-intl/server";
 import { SEO_URL } from "@/helper/CONST";
 
 type Props = {
   params: Promise<{ locale: string }> | { locale: string };
 };
 
+const getInitialEvents = cache(async () => {
+  return getPublicActiveEvents({
+    page: 1,
+    limit: 100,
+    filter: "active",
+  });
+});
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
   const locale = params.locale || "uk";
   const t = await getTranslations({ locale, namespace: "events" });
-  const res = await getPublicActiveEvents(1, 100, "active");
+  const res = await getInitialEvents();
   const events = res.data;
-  const count = events.length;
+  const count = res.pagination?.total ?? events.length;
 
   const firstEventImage =
     events[0]?.parentEvent?.images?.[0] || "/no-photo-available-icon.jpg";
@@ -63,7 +72,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function EventsPage(props: Props) {
   const { locale } = await props.params;
-  const res = await getPublicActiveEvents(1, 100, "active");
+  const res = await getInitialEvents();
   const t = await getTranslations({ locale, namespace: "nav" });
   const events = res.data;
   const langKey = (locale === "uk" ? "uk" : locale) as

@@ -1,6 +1,11 @@
+import mongoose from "mongoose";
 import Specialist from "../models/specialist.model.js";
 import Testimonial from "../models/testimonial.model.js";
+import Product from "../models/product.model.js";
+import { ActiveEvents } from "../models/activeEvents.model.js";
 import { EventSchedule } from "../models/eventSchedule.js";
+import { ServiceCategories } from "../models/servicesCategories.model.js";
+import { ProductCategories } from "../models/productCategories.model.js";
 import {
   mergeRealAndVirtualEvents,
   parseVirtualEventId,
@@ -236,7 +241,7 @@ export const getPublicSpecialistById = async (req, res) => {
       getGlobalMeanRating(Specialist),
     ]);
 
-    if (!specialist) {
+    if (!specialist || specialist.moderationStatus !== "approved") {
       return res.status(404).json({ message: "Not found" });
     }
 
@@ -245,9 +250,7 @@ export const getPublicSpecialistById = async (req, res) => {
       specialist.reviewsCount,
       globalMean,
     );
-    if (!specialist || specialist.moderationStatus !== "approved") {
-      return res.status(404).json({ message: "Not found" });
-    }
+
     res.json({
       ...specialist,
       bayesianScore,
@@ -257,9 +260,6 @@ export const getPublicSpecialistById = async (req, res) => {
     res.status(400).json({ message: error.message });
   }
 };
-
-import Product from "../models/product.model.js";
-import { ActiveEvents } from "../models/activeEvents.model.js";
 
 export const getPublicProducts = async (req, res) => {
   try {
@@ -284,11 +284,9 @@ export const getPublicProducts = async (req, res) => {
 /** READ ONE */
 export const getPublicProductById = async (req, res) => {
   try {
-    // Шукаємо продукт і через populate додаємо дані автора
-    // Припускаємо, що модель автора називається User або Specialist
     const product = await Product.findById(req.params.id).populate({
       path: "user",
-      select: "name phone telegram whatsapp email", // вибираємо лише потрібні поля
+      select: "name phone telegram whatsapp email",
     });
 
     if (!product) {
@@ -406,6 +404,7 @@ export const gePublicActiveEvents = async (req, res) => {
     from,
     to,
   } = req.query;
+
   const pagination = parsePagination(page, limit);
   if (!pagination) {
     return res.status(400).json({
@@ -414,6 +413,24 @@ export const gePublicActiveEvents = async (req, res) => {
     });
   }
   const { page: pageNum, limit: limitNum, skip } = pagination;
+
+  const allowedFilters = new Set(["active", "archived", "all"]);
+  if (!allowedFilters.has(filter)) {
+    return res.status(400).json({
+      success: false,
+      code: "INVALID_FILTER",
+      message: "Invalid filter parameter",
+    });
+  }
+
+  if (typeof search !== "string" || search.trim().length > 80) {
+    return res.status(400).json({
+      success: false,
+      code: "INVALID_SEARCH",
+      message: "Invalid search parameters",
+    });
+  }
+
   const now = new Date();
 
   try {
@@ -424,14 +441,23 @@ export const gePublicActiveEvents = async (req, res) => {
 
     const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000;
     const rawStart = from ? new Date(from) : defaultStart;
-    const rangeStart = Number.isFinite(rawStart.getTime())
-      ? rawStart
-      : defaultStart;
-
     const rawEnd = to ? new Date(to) : defaultEnd;
-    const validRawEnd = Number.isFinite(rawEnd.getTime()) ? rawEnd : defaultEnd;
+
+    if (
+      !Number.isFinite(rawStart.getTime()) ||
+      !Number.isFinite(rawEnd.getTime()) ||
+      rawStart > rawEnd
+    ) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_DATE_RANGE",
+        message: "Invalid date range parameters",
+      });
+    }
+
+    const rangeStart = rawStart;
     const maxAllowedEnd = new Date(rangeStart.getTime() + MAX_RANGE_MS);
-    const rangeEnd = validRawEnd > maxAllowedEnd ? maxAllowedEnd : validRawEnd;
+    const rangeEnd = rawEnd > maxAllowedEnd ? maxAllowedEnd : rawEnd;
 
     let matchQuery = {};
     if (filter === "active") {
@@ -698,11 +724,6 @@ export const gePublicActiveEvents = async (req, res) => {
   }
 };
 
-// Контролер для отримання одного івенту за ID
-import mongoose from "mongoose"; // Переконайтеся, що цей імпорт є зверху файлу
-import { ServiceCategories } from "../models/servicesCategories.model.js";
-import { ProductCategories } from "../models/productCategories.model.js";
-
 export const getPublicActiveEventById = async (req, res) => {
   const { id } = req.params;
 
@@ -758,7 +779,7 @@ export const getPublicActiveEventById = async (req, res) => {
         .populate("specialist", specialistSelect)
         .lean();
 
-      if (!schedule || !schedule.isActive) {
+      if (!schedule || !schedule.isActive || !schedule.eventId?._id) {
         return res
           .status(404)
           .json({ success: false, message: "Event not found" });
@@ -777,7 +798,7 @@ export const getPublicActiveEventById = async (req, res) => {
         });
       }
 
-      const baseEvent = schedule.eventId || null;
+      const baseEvent = schedule.eventId;
       const resolvedSpecialist =
         baseEvent?.specialistId || schedule.specialist || null;
 
@@ -916,6 +937,7 @@ export const getAllServiceCategories = async (req, res) => {
     res.status(500).json({ message: "Error fetching categories" });
   }
 };
+
 export const getAllProductsCategories = async (req, res) => {
   try {
     const result = await ProductCategories.find().sort({ "title.uk": 1 });

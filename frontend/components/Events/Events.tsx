@@ -23,7 +23,11 @@ export const EventsSection: React.FC = () => {
     const fetchEvents = async () => {
       try {
         setIsLoading(true);
-        const response = await getPublicActiveEvents(1, 3, "active");
+        const response = await getPublicActiveEvents({
+          page: 1,
+          limit: 3,
+          filter: "active",
+        });
 
         const data = response.data || response;
         if (Array.isArray(data)) {
