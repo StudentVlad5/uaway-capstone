@@ -6,7 +6,7 @@ import {
   parseVirtualEventId,
   isValidOccurrence,
 } from "../helper/scheduleHelpers.js";
-import { computeEventUtcBounds } from "../helper/eventDateTime.js";
+import { getBookingAvailability } from "../helper/eventBookingPolicy.js";
 import {
   calculateBayesianScore,
   calculatePriceScore,
@@ -355,46 +355,9 @@ export const gePublicServices = async (req, res) => {
 // ACTIVE EVENTS
 
 function withTimingAndBookingMeta(item, nowMs = Date.now()) {
-  const timezone = item.timezone || "Europe/Amsterdam";
-  const durationMinutes =
-    item.durationMinutes ?? item.parentEvent?.durationMinutes ?? 120;
-
-  let startsAtUtc = item.startsAtUtc ? new Date(item.startsAtUtc) : null;
-  let endsAtUtc = item.endsAtUtc ? new Date(item.endsAtUtc) : null;
-
-  if ((!startsAtUtc || !endsAtUtc) && item.date && item.time) {
-    const bounds = computeEventUtcBounds({
-      date: item.date,
-      time: item.time,
-      timezone,
-      durationMinutes,
-    });
-    startsAtUtc = bounds.startsAtUtc;
-    endsAtUtc = bounds.endsAtUtc;
-  }
-
-  const startMs = startsAtUtc instanceof Date ? startsAtUtc.getTime() : NaN;
-  const endMs = endsAtUtc instanceof Date ? endsAtUtc.getTime() : NaN;
-  const hasValidStart = Number.isFinite(startMs);
-  const hasValidEnd = Number.isFinite(endMs);
-  const isActive = item.status === "active";
-  const hasSeats =
-    (item.vacancies ?? (item.seats || 0) - (item.booking || 0)) > 0;
-
-  let bookingClosedReason = null;
-  if (!isActive) bookingClosedReason = "EVENT_INACTIVE";
-  else if (!hasValidStart) bookingClosedReason = "INVALID_EVENT_TIME";
-  else if (startMs <= nowMs) bookingClosedReason = "EVENT_STARTED";
-  else if (!hasSeats) bookingClosedReason = "SOLD_OUT";
-
   return {
     ...item,
-    timezone,
-    durationMinutes,
-    startsAtUtc: hasValidStart ? startsAtUtc.toISOString() : null,
-    endsAtUtc: hasValidEnd ? endsAtUtc.toISOString() : null,
-    canBook: bookingClosedReason === null,
-    bookingClosedReason,
+    ...getBookingAvailability(item, nowMs),
   };
 }
 
@@ -418,8 +381,16 @@ export const gePublicActiveEvents = async (req, res) => {
     const defaultEnd = new Date(defaultStart);
     defaultEnd.setUTCFullYear(defaultEnd.getUTCFullYear() + 1);
 
-    const rangeStart = from ? new Date(from) : defaultStart;
-    const rangeEnd = to ? new Date(to) : defaultEnd;
+    const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000;
+    const rawStart = from ? new Date(from) : defaultStart;
+    const rangeStart = Number.isFinite(rawStart.getTime())
+      ? rawStart
+      : defaultStart;
+
+    const rawEnd = to ? new Date(to) : defaultEnd;
+    const validRawEnd = Number.isFinite(rawEnd.getTime()) ? rawEnd : defaultEnd;
+    const maxAllowedEnd = new Date(rangeStart.getTime() + MAX_RANGE_MS);
+    const rangeEnd = validRawEnd > maxAllowedEnd ? maxAllowedEnd : validRawEnd;
 
     let matchQuery = {};
     if (filter === "active") {
@@ -512,7 +483,11 @@ export const gePublicActiveEvents = async (req, res) => {
         startDate: { $lte: rangeEnd },
         $or: [{ endDate: null }, { endDate: { $gte: rangeStart } }],
       })
-        .populate("eventId")
+        .populate({
+          path: "eventId",
+          select:
+            "title description images category duration durationMinutes language languages specialistId",
+        })
         .lean();
 
       const matchingSchedules = schedules
