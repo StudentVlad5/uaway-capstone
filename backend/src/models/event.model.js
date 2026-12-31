@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 const { Schema, model } = mongoose;
+import { durationMinutesField } from "./fields/durationMinutes.js";
 
 // Схема для перекладів з вбудованими повідомленнями про помилки
 const translatableStringSchema = {
@@ -32,17 +33,7 @@ const EventsSchema = new Schema(
     },
     // Legacy compatibility (will be removed after full migration)
     duration: { type: String, required: false },
-    durationMinutes: {
-      type: Number,
-      required: true,
-      default: 120,
-      min: 1,
-      max: 10080,
-      validate: {
-        validator: Number.isInteger,
-        message: "durationMinutes must be an integer",
-      },
-    },
+    durationMinutes: durationMinutesField(),
     category: { type: String, required: true },
     rating: {
       type: Number,

@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { normalizeLanguages } from "../helper/normalizeLanguages.js";
 import { computeEventUtcBounds } from "../helper/eventDateTime.js";
+import { durationMinutesField } from "./fields/durationMinutes.js";
+
 const { Schema, model } = mongoose;
 
 const ActiveEventsSchema = new Schema(
@@ -63,16 +65,7 @@ const ActiveEventsSchema = new Schema(
       default: "Europe/Amsterdam",
       trim: true,
     },
-    durationMinutes: {
-      type: Number,
-      default: 120,
-      min: 1,
-      max: 10080,
-      validate: {
-        validator: Number.isInteger,
-        message: "durationMinutes must be an integer",
-      },
-    },
+    durationMinutes: durationMinutesField(),
     startsAtUtc: {
       type: Date,
       default: null,

@@ -280,7 +280,7 @@ The backend and frontend each have their own `package-lock.json`. Use `npm ci` t
 
 ## Testing and Code Quality
 
-The current backend test suite contains **33 unit tests and 16 integration tests**.
+The current backend test suite contains **37 unit tests and 16 integration tests**.
 
 Integration tests are isolated from development data. The test database configuration requires `NODE_ENV=test`, only permits database names matching `^uaway_test(_[a-z0-9_-]+)?$`, and uses Redis database index `/15`.
 
@@ -335,7 +335,7 @@ The current backend test suite contains **33 unit tests and 16 integration tests
 
 ### Test Coverage
 
-**Unit tests (33):**
+**Unit tests (37):**
 
 - `authTokenVersion.test.js` - JWT signing, `tokenVersion` revocation, and blocked-user rejection.
 - `domain.test.js` - ownership and RBAC checks, seat-capacity calculations, bounded pagination, and safe regular-expression escaping.
@@ -343,6 +343,7 @@ The current backend test suite contains **33 unit tests and 16 integration tests
 - `eventModel.test.js` - numeric `durationMinutes` validation without the legacy `duration` field (rejecting zero, fractional, and excessive values).
 - `serviceRequestSerializer.test.js` - role- and status-based filtering of client contact details.
 - `serviceRequestState.test.js` - allowed and disallowed service-request state transitions.
+- `orderPolicy.test.js` - `canReserve` booking cutoff checks (future active slots allowed; past/started, inactive, and missing `startsAtUtc` slots rejected).
 
 **Integration tests (16):**
 

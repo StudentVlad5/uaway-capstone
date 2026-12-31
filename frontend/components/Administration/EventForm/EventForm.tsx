@@ -13,27 +13,27 @@ import Image from "next/image";
 import { langs, emptyMultilang } from "@/components/Administration/types";
 import { EventFormState } from "@/components/Administration/types";
 
-function parseLegacyDurationToMinutes(value: unknown): string {
-  if (value === undefined || value === null) return "";
-  const raw = String(value).trim().toLowerCase();
-  if (!raw) return "";
+export function parseLegacyDuration(value: unknown): number | null {
+  if (value == null) return null;
 
-  const hoursMatch = raw.match(
-    /^(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hour|hours|год)/,
+  const raw = String(value).trim().toLowerCase().replace(",", ".");
+  if (!raw) return null;
+
+  const hours = raw.match(
+    /^(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h|год)(?:\s*(\d+)\s*(?:minutes?|mins?|m|хв))?$/,
   );
-  if (hoursMatch) {
-    const hours = Number(hoursMatch[1].replace(",", "."));
-    return Number.isFinite(hours) && hours > 0
-      ? String(Math.round(hours * 60))
-      : "";
+  if (hours) {
+    const total = Number(hours[1]) * 60 + Number(hours[2] ?? 0);
+    return Number.isInteger(total) && total >= 1 && total <= 10080
+      ? total
+      : null;
   }
 
-  const minsMatch = raw.match(/^(\d+)\s*(m|min|mins|minute|minutes|хв)?$/);
-  if (minsMatch) {
-    return minsMatch[1];
-  }
+  const minutes = raw.match(/^(\d+)\s*(?:minutes?|mins?|m|хв)?$/);
+  if (!minutes) return null;
 
-  return "";
+  const total = Number(minutes[1]);
+  return total >= 1 && total <= 10080 ? total : null;
 }
 
 export const EventForm = ({
@@ -78,7 +78,10 @@ export const EventForm = ({
       durationMinutes:
         event?.durationMinutes !== undefined
           ? String(event.durationMinutes)
-          : parseLegacyDurationToMinutes(event?.duration),
+          : (() => {
+              const legacy = parseLegacyDuration(event?.duration);
+              return legacy !== null ? String(legacy) : event ? "" : "120";
+            })(),
       category: event?.category ?? "",
       rating: event?.rating ?? 5,
       specialistId: event?.specialistId ?? "",
@@ -208,16 +211,14 @@ export const EventForm = ({
       pl: obj?.pl?.trim() || "",
     });
 
-    const parsedDuration =
-      form.durationMinutes !== "" && form.durationMinutes !== undefined
-        ? Number(form.durationMinutes)
-        : undefined;
+    const { durationMinutes: rawDuration, ...rest } = form;
 
     const payload = {
-      ...form,
-      ...(parsedDuration !== undefined
-        ? { durationMinutes: parsedDuration }
-        : {}),
+      ...rest,
+      ...(rawDuration !== "" &&
+        rawDuration !== undefined && {
+          durationMinutes: Number(rawDuration),
+        }),
       title: cleanMultilang(form.title),
       description: cleanMultilang(form.description),
     };

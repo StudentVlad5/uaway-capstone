@@ -3,6 +3,22 @@ import crypto from "crypto";
 
 const { Schema, model, models } = mongoose;
 
+export const EMAIL_STATUS = Object.freeze({
+  PENDING: "pending",
+  SENT: "sent",
+  FAILED: "failed",
+  SKIPPED: "skipped",
+});
+
+export const DISPATCH_STATUS = Object.freeze({
+  PENDING: "PENDING",
+  DISPATCHED: "DISPATCHED",
+  PENDING_RETRY: "PENDING_RETRY",
+  NO_MATCH: "NO_MATCH",
+  FAILED: "FAILED",
+  CANCELLED: "CANCELLED",
+});
+
 const RequestLocationSchema = new Schema(
   {
     address: { type: String, required: true, trim: true },
@@ -39,8 +55,8 @@ const DispatchAttemptSchema = new Schema(
     delivery: {
       emailStatus: {
         type: String,
-        enum: ["pending", "sent", "failed"],
-        default: "pending",
+        enum: Object.values(EMAIL_STATUS),
+        default: EMAIL_STATUS.PENDING,
       },
       reminderScheduled: {
         type: Boolean,
@@ -54,6 +70,16 @@ const DispatchAttemptSchema = new Schema(
         type: Date,
         default: null,
       },
+    },
+    reminderDelivery: {
+      status: {
+        type: String,
+        enum: ["pending", "sending", "sent", "failed", "skipped"],
+        default: "pending",
+      },
+      lockedUntil: { type: Date, default: null },
+      sentAt: { type: Date, default: null },
+      attempts: { type: Number, default: 0 },
     },
 
     // Unique ID of a one-time token for quick-action buttons in an email/notification
@@ -150,6 +176,20 @@ const ServiceRequestSchema = new Schema(
       index: true,
     },
     dispatchLockOwner: {
+      type: String,
+      default: null,
+    },
+    dispatchStatus: {
+      type: String,
+      enum: Object.values(DISPATCH_STATUS),
+      default: DISPATCH_STATUS.PENDING,
+      index: true,
+    },
+    dispatchFailedAt: {
+      type: Date,
+      default: null,
+    },
+    dispatchFailureCode: {
       type: String,
       default: null,
     },

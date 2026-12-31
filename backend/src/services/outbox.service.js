@@ -167,9 +167,10 @@ export async function scheduleOutboxRetry(event, err, now = new Date()) {
 }
 
 /**
- * Marks a claimed event as permanently failed when retries are exhausted.
+ * Marks a claimed event as permanently failed when retries are exhausted,
+ * and marks the related ServiceRequest dispatchStatus as FAILED if still searching.
  */
-export async function markOutboxFailed(event, err) {
+export async function markOutboxFailed(event, err, now = new Date()) {
   const result = await OutboxEvent.updateOne(buildOwnerFilter(event), {
     $set: {
       status: "failed",
@@ -179,6 +180,23 @@ export async function markOutboxFailed(event, err) {
       lastError: err?.message || "Outbox processing failed",
     },
   });
+
+  if (
+    result.modifiedCount === 1 &&
+    event.type === "SERVICE_REQUEST_DISPATCH" &&
+    event.payload?.requestId
+  ) {
+    await ServiceRequest.updateOne(
+      { _id: event.payload.requestId, status: "searching" },
+      {
+        $set: {
+          dispatchStatus: "FAILED",
+          dispatchFailedAt: now,
+          dispatchFailureCode: "DELIVERY_RETRIES_EXHAUSTED",
+        },
+      },
+    );
+  }
 
   return result.modifiedCount === 1;
 }

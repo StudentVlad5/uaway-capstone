@@ -4,16 +4,8 @@ export const createProduct = async (req, res) => {
   try {
     const { user } = req;
     // Отримуємо поля напряму з req.body, бо ми їх так надсилаємо через FormData
-    const {
-      title,
-      description,
-      location,
-      price,
-      category,
-      tags,
-      deliveryOptions,
-      condition,
-    } = req.body;
+    const { title, description, location, price, category, tags, condition } =
+      req.body;
 
     // Парсимо JSON-рядки, оскільки FormData передає все як рядки
     const parsedTitle = typeof title === "string" ? JSON.parse(title) : title;

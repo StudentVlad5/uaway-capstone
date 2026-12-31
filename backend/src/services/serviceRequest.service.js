@@ -196,6 +196,10 @@ async function declineOfferAtomically({
       _id: requestId,
       status: "searching",
       currentOfferSpecialist: specialistId,
+      $or: [
+        { currentOfferExpiresAt: null },
+        { currentOfferExpiresAt: { $gt: now } },
+      ],
       dispatchHistory: { $elemMatch: attemptMatch },
     },
     { $set: setFields },

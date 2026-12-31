@@ -1,4 +1,9 @@
-import { seatCount, adjustSeats, orderQuery } from "../helper/orderPolicy.js";
+import {
+  canReserve,
+  seatCount,
+  adjustSeats,
+  orderQuery,
+} from "../helper/orderPolicy.js";
 import mongoose from "mongoose";
 import Order from "../models/orders.model.js";
 import { ActiveEvents } from "../models/activeEvents.model.js";
@@ -251,6 +256,18 @@ export const updateOrder = async (req, res) => {
 
       const previousCount = order.bookingSeats;
       const count = seatCount(bookingSeats);
+
+      if (count > previousCount && !canReserve(activeEvent)) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(409).json({
+          code: "EVENT_ALREADY_STARTED",
+          message: "Booking is closed for this slot",
+        });
+      }
+
+      adjustSeats(activeEvent, count - previousCount);
+      await activeEvent.save({ session });
       adjustSeats(activeEvent, count - previousCount);
       await activeEvent.save({ session });
 

@@ -444,6 +444,7 @@ export const gePublicActiveEvents = async (req, res) => {
           "parentEvent.images": 1,
           "parentEvent.category": 1,
           "parentEvent.duration": 1,
+          "parentEvent.durationMinutes": 1,
           "parentEvent.language": 1,
           "parentEvent.languages": 1,
           "parentEvent.specialistId": 1,
@@ -504,6 +505,8 @@ export const gePublicActiveEvents = async (req, res) => {
             images: s.parentEvent.images,
             category: resolveCategory(s.parentEvent.category),
             duration: s.parentEvent.duration,
+            durationMinutes:
+              s.durationMinutes ?? s.parentEvent.durationMinutes ?? null,
             language: s.language || s.parentEvent.language,
             languages: s.languages || s.parentEvent.languages,
             specialistId: s.parentEvent.specialistId,
@@ -516,6 +519,8 @@ export const gePublicActiveEvents = async (req, res) => {
           const parent = scheduleMap.get(String(item.scheduleId)) || null;
           return {
             ...item,
+            durationMinutes:
+              item.durationMinutes ?? parent?.durationMinutes ?? null,
             language: item.language || parent?.language,
             languages:
               Array.isArray(item.languages) && item.languages.length > 0
@@ -666,6 +671,8 @@ export const getPublicActiveEventById = async (req, res) => {
           dateKey,
           date: new Date(`${dateKey}T00:00:00.000Z`),
           time: schedule.time,
+          durationMinutes:
+            schedule.durationMinutes ?? baseEvent?.durationMinutes ?? null,
           price: schedule.price,
           seats: schedule.seats,
           booking: 0,
@@ -713,6 +720,7 @@ export const getPublicActiveEventById = async (req, res) => {
           _id: 1,
           date: 1,
           time: 1,
+          durationMinutes: 1,
           price: 1,
           seats: 1,
           booking: 1,
@@ -728,6 +736,7 @@ export const getPublicActiveEventById = async (req, res) => {
           "parentEvent.article_event": 1,
           "parentEvent.images": 1,
           "parentEvent.duration": 1,
+          "parentEvent.durationMinutes": 1,
           "parentEvent.category": 1,
           "parentEvent.language": 1,
           "parentEvent.languages": 1,

@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { normalizeLanguages } from "../helper/normalizeLanguages.js";
+import { durationMinutesField } from "./fields/durationMinutes.js";
 
 const eventScheduleSchema = new mongoose.Schema(
   {
@@ -30,12 +31,7 @@ const eventScheduleSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-    durationMinutes: {
-      type: Number,
-      required: true,
-      min: 1,
-      default: 120,
-    },
+    durationMinutes: durationMinutesField(),
     timezone: {
       type: String,
       default: "Europe/Amsterdam",

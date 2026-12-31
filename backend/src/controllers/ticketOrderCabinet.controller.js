@@ -1,5 +1,6 @@
 import {
   canManageEvent,
+  canReserve,
   orderQuery,
   seatCount,
   adjustSeats,
@@ -267,10 +268,19 @@ export const updateTicketOrderDetails = async (req, res, next) => {
         ) {
           fail(409, "Invalid event slot");
         }
-
         let count;
         try {
           count = seatCount(bookingSeats ?? current.bookingSeats);
+        } catch (error) {
+          fail(400, error.message);
+        }
+
+        const increasing = count > current.bookingSeats;
+        if ((moving || increasing) && !canReserve(target)) {
+          fail(409, "Booking is closed for this slot");
+        }
+
+        try {
           if (moving) adjustSeats(old, -current.bookingSeats);
           adjustSeats(target, moving ? count : count - current.bookingSeats);
         } catch (error) {

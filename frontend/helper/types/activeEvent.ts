@@ -14,6 +14,7 @@ export interface IActiveEvent {
   eventId: string;
   date: string;
   time: string;
+  durationMinutes?: number | null;
   price: number;
   seats: number;
   booking: number;
@@ -38,6 +39,7 @@ export interface IActiveEvent {
     description: ITranslatableString;
     images: string[];
     duration: string;
+    durationMinutes?: number;
     category:
       | string
       | { _id?: string; title?: ITranslatableString }

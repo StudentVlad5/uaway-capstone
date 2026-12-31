@@ -18,7 +18,7 @@ export interface IEvent {
   specialistId: string;
   duration: string;
   category: string;
-  durationMinutes?: number | string;
+  durationMinutes?: number;
   rating: number;
   images: string[];
   createdAt?: Date;

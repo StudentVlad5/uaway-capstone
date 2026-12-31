@@ -23,6 +23,7 @@ import BookingModal from "@/components/UI/BookingModal/BookingModal";
 import { Link } from "@/navigation";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
 import { getPublicActiveEventsById } from "@/helper/api/getPublicData";
+import { parseLegacyDuration } from "@/components/Administration/EventForm/EventForm";
 
 const emptySubscribe = () => () => {};
 const getClientTimeZone = () =>
@@ -129,6 +130,11 @@ const SingleEventClient = ({
           )
           .map((l) => l.trim().toUpperCase())
       : ["EN"];
+
+  const durationMinutes =
+    event.durationMinutes ??
+    parentEvent.durationMinutes ??
+    parseLegacyDuration(parentEvent.duration);
 
   return (
     <section className="min-h-screen bg-slate-50/70">
@@ -372,9 +378,11 @@ const SingleEventClient = ({
                       </div>
                     )}
 
-                    <p className="text-xs font-medium text-slate-500 mt-1 tabular-nums">
-                      {parentEvent.duration} {t("min")}
-                    </p>
+                    {durationMinutes != null && (
+                      <p className="text-xs font-medium text-slate-500 mt-1 tabular-nums">
+                        {durationMinutes} {t("min")}
+                      </p>
+                    )}
                   </div>
                 </div>
 

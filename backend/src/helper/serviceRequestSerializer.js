@@ -115,6 +115,10 @@ export function serializeRequestForUser(request, user, specialistIds = []) {
 export function deriveDispatchStatus(request) {
   if (!request) return "PENDING";
 
+  if (request.dispatchStatus === "FAILED") {
+    return "FAILED";
+  }
+
   if (request.status === "no_masters") {
     return "NO_MATCH";
   }
@@ -124,7 +128,7 @@ export function deriveDispatchStatus(request) {
   }
 
   if (request.status === "cancelled") {
-    return "FAILED";
+    return "CANCELLED";
   }
 
   // status === "searching"
@@ -137,7 +141,7 @@ export function deriveDispatchStatus(request) {
   }
 
   const emailStatus = pendingAttempt.delivery?.emailStatus;
-  if (emailStatus === "sent") {
+  if (emailStatus === "sent" || emailStatus === "skipped") {
     return "DISPATCHED";
   }
   if (emailStatus === "failed") {

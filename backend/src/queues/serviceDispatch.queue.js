@@ -171,7 +171,9 @@ export async function dispatchToNextCandidate(requestId) {
         return { status: "REQUEST_CLOSED" };
       }
 
-      const emailDone = pendingAttempt.delivery?.emailStatus === "sent";
+      const emailDone = ["sent", "skipped"].includes(
+        pendingAttempt.delivery?.emailStatus,
+      );
       const reminderDone = Boolean(pendingAttempt.delivery?.reminderScheduled);
       const expireDone = Boolean(pendingAttempt.delivery?.expirationScheduled);
 
@@ -191,7 +193,8 @@ export async function dispatchToNextCandidate(requestId) {
       const alreadyTriedIds = request.dispatchHistory
         .filter(
           (item) =>
-            item.delivery?.emailStatus === "sent" || item.outcome !== "pending",
+            ["sent", "skipped"].includes(item.delivery?.emailStatus) ||
+            item.outcome !== "pending",
         )
         .map((item) => String(item.specialist));
 
@@ -311,6 +314,12 @@ export async function dispatchToNextCandidate(requestId) {
                 expirationScheduled: false,
                 deliveredAt: null,
               },
+              reminderDelivery: {
+                status: "pending",
+                lockedUntil: null,
+                sentAt: null,
+                attempts: 0,
+              },
             },
           },
         },
@@ -333,7 +342,7 @@ export async function dispatchToNextCandidate(requestId) {
     const remainingReminderMs = Math.max(0, reminderAt.getTime() - Date.now());
 
     // Step 1: Send offer email if not yet confirmed sent
-    if (targetAttempt.delivery?.emailStatus !== "sent") {
+    if (!["sent", "skipped"].includes(targetAttempt.delivery?.emailStatus)) {
       const offerToken = generateOfferMagicToken({
         requestId: updatedRequest._id,
         specialistId: specialist._id,
@@ -549,7 +558,10 @@ export function startServiceDispatchWorker() {
       const { requestId, specialistId, jti } = job.data;
 
       if (job.name === "offer-reminder") {
-        // Atomically mark reminderSent = true only if the attempt is still pending
+        const now = new Date();
+        const lockUntil = new Date(now.getTime() + 2 * 60 * 1000);
+
+        // Atomically claim reminder delivery so SMTP errors can be retried
         const updated = await ServiceRequest.findOneAndUpdate(
           {
             _id: requestId,
@@ -558,12 +570,25 @@ export function startServiceDispatchWorker() {
               $elemMatch: {
                 offerTokenJti: jti,
                 outcome: "pending",
-                reminderSent: false,
+                $or: [
+                  { "reminderDelivery.status": { $in: ["pending", "failed"] } },
+                  { "reminderDelivery.status": { $exists: false } },
+                  {
+                    "reminderDelivery.status": "sending",
+                    "reminderDelivery.lockedUntil": { $lte: now },
+                  },
+                ],
               },
             },
           },
           {
-            $set: { "dispatchHistory.$.reminderSent": true },
+            $set: {
+              "dispatchHistory.$.reminderDelivery.status": "sending",
+              "dispatchHistory.$.reminderDelivery.lockedUntil": lockUntil,
+            },
+            $inc: {
+              "dispatchHistory.$.reminderDelivery.attempts": 1,
+            },
           },
           { new: true },
         );
@@ -574,7 +599,23 @@ export function startServiceDispatchWorker() {
           (item) => item.offerTokenJti === jti,
         );
         const specialist = await Specialist.findById(specialistId);
-        if (!attempt || !specialist) return;
+
+        if (
+          !attempt ||
+          !specialist ||
+          new Date(attempt.expiresAt) <= new Date()
+        ) {
+          await ServiceRequest.updateOne(
+            { _id: requestId, "dispatchHistory.offerTokenJti": jti },
+            {
+              $set: {
+                "dispatchHistory.$.reminderDelivery.status": "skipped",
+                "dispatchHistory.$.reminderDelivery.lockedUntil": null,
+              },
+            },
+          );
+          return;
+        }
 
         const offerToken = generateOfferMagicToken({
           requestId: updated._id,
@@ -588,15 +629,52 @@ export function startServiceDispatchWorker() {
           "locale",
         );
 
-        await sendSpecialistOfferEmail({
-          specialist,
-          recipientLocale: ownerUser?.locale,
-          serviceRequest: updated,
-          offerToken,
-          distanceKm: attempt.distanceKm || 0,
-          expiresAt: attempt.expiresAt,
-          isReminder: true,
-        });
+        try {
+          const delivery = await sendSpecialistOfferEmail({
+            specialist,
+            recipientLocale: ownerUser?.locale,
+            serviceRequest: updated,
+            offerToken,
+            distanceKm: attempt.distanceKm || 0,
+            expiresAt: attempt.expiresAt,
+            isReminder: true,
+          });
+
+          if (delivery?.status === "SENT") {
+            await ServiceRequest.updateOne(
+              { _id: requestId, "dispatchHistory.offerTokenJti": jti },
+              {
+                $set: {
+                  "dispatchHistory.$.reminderSent": true,
+                  "dispatchHistory.$.reminderDelivery.status": "sent",
+                  "dispatchHistory.$.reminderDelivery.sentAt": new Date(),
+                  "dispatchHistory.$.reminderDelivery.lockedUntil": null,
+                },
+              },
+            );
+          } else {
+            await ServiceRequest.updateOne(
+              { _id: requestId, "dispatchHistory.offerTokenJti": jti },
+              {
+                $set: {
+                  "dispatchHistory.$.reminderDelivery.status": "skipped",
+                  "dispatchHistory.$.reminderDelivery.lockedUntil": null,
+                },
+              },
+            );
+          }
+        } catch (err) {
+          await ServiceRequest.updateOne(
+            { _id: requestId, "dispatchHistory.offerTokenJti": jti },
+            {
+              $set: {
+                "dispatchHistory.$.reminderDelivery.status": "failed",
+                "dispatchHistory.$.reminderDelivery.lockedUntil": null,
+              },
+            },
+          );
+          throw err;
+        }
       }
 
       if (job.name === "offer-expire") {
