@@ -969,6 +969,7 @@
     "SERVER_ERROR": "Server error."
   },
   "serviceOrder": {
+    "invalidDescription": "Description must be between 10 and 2000 characters long.",
     "modalTitle": "Request a Service",
     "subtitle": "Contact details will be unlocked immediately after the specialist accepts",
     "taskTitle": "Short task title",

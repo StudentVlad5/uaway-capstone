@@ -969,6 +969,7 @@
     "SERVER_ERROR": "Serverfout."
   },
   "serviceOrder": {
+    "invalidDescription": "De beschrijving moet tussen de 10 en 2000 tekens lang zijn.",
     "modalTitle": "Dienst aanvragen",
     "subtitle": "Contactgegevens worden direct zichtbaar nadat de vakman uw aanvraag accepteert",
     "taskTitle": "Korte titel van de klus",

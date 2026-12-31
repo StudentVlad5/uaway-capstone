@@ -971,6 +971,7 @@
     "SERVER_ERROR": "Błąd serwera."
   },
   "serviceOrder": {
+    "invalidDescription": "Opis musi mieć od 10 do 2000 znaków.",
     "modalTitle": "Zamów usługę",
     "subtitle": "Dane kontaktowe zostaną udostępnione natychmiast po zaakceptowaniu zlecenia przez specjalistę",
     "taskTitle": "Krótki tytuł zlecenia",
