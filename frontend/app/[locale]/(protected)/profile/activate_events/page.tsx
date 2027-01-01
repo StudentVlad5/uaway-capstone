@@ -41,6 +41,7 @@ type ActiveEventRow = IActiveEvent & {
   isVirtual?: boolean;
   scheduleId?: string | null;
   status?: string;
+  parentEvent?: IEvent | null;
 };
 
 export default function ActiveEventsDashboard() {
@@ -68,18 +69,41 @@ export default function ActiveEventsDashboard() {
   const router = useRouter();
   const token = Cookies.get("accessToken");
 
-  // Resolve localized event title safely
+  // Resolve localized event title safely for both real and virtual occurrences
   const getBaseEventTitle = useCallback(
-    (eventId?: string) => {
-      if (!eventId) return t("unknown_event");
-      const found = baseEvents.find((ev) => ev._id === eventId);
+    (eventOrItem?: string | IEvent | ActiveEventRow | null) => {
+      if (!eventOrItem) return t("unknown_event");
+
+      // Case 1: passed a whole row (real or virtual ActiveEventRow)
+      const eventRef =
+        typeof eventOrItem === "object" && "parentEvent" in eventOrItem
+          ? eventOrItem.parentEvent || eventOrItem.eventId
+          : eventOrItem;
+
+      if (!eventRef) return t("unknown_event");
+
+      // Case 2: populated event object
+      if (typeof eventRef === "object") {
+        const title = eventRef.title;
+        if (typeof title === "string") return title;
+        return title?.[locale] || title?.uk || title?.en || t("unknown_event");
+      }
+
+      // Case 3: string ID — look up in baseEvents
+      const found = baseEvents.find(
+        (ev) => String(ev._id) === String(eventRef),
+      );
       if (!found) return t("unknown_event");
       if (typeof found.title === "string") return found.title;
-      return found.title?.[locale] || found.title?.uk || t("unknown_event");
+      return (
+        found.title?.[locale] ||
+        found.title?.uk ||
+        found.title?.en ||
+        t("unknown_event")
+      );
     },
     [baseEvents, locale, t],
   );
-
   // Load user role, base events, active events, and all event schedules
   const fetchData = useCallback(async () => {
     const accessToken = Cookies.get("accessToken");
@@ -241,9 +265,18 @@ export default function ActiveEventsDashboard() {
       {
         key: "event",
         header: t("event"),
-        sortValue: (item) => getBaseEventTitle(item.eventId),
+        sortValue: (item) => getBaseEventTitle(item),
         searchValue: (item) => {
-          const found = baseEvents.find((ev) => ev._id === item.eventId);
+          const eventRef = item.parentEvent || item.eventId;
+          if (!eventRef) return "";
+          if (typeof eventRef === "object") {
+            return typeof eventRef.title === "string"
+              ? eventRef.title
+              : Object.values(eventRef.title || {}).join(" ");
+          }
+          const found = baseEvents.find(
+            (ev) => String(ev._id) === String(eventRef),
+          );
           if (!found) return "";
           return typeof found.title === "string"
             ? found.title
@@ -251,7 +284,7 @@ export default function ActiveEventsDashboard() {
         },
         render: (item) => (
           <div className="font-semibold text-slate-900 line-clamp-2 max-w-xs">
-            {getBaseEventTitle(item.eventId)}
+            {getBaseEventTitle(item)}
           </div>
         ),
       },
@@ -349,9 +382,11 @@ export default function ActiveEventsDashboard() {
           { value: "archived", label: t("status_archived") },
         ],
         predicate: (row, selected) => {
-          const isPast = new Date(row.date) < new Date();
-          const rowStatus = row.status || (isPast ? "archived" : "active");
-          return rowStatus === selected;
+          const rowEventId =
+            typeof row.eventId === "object" && row.eventId !== null
+              ? (row.eventId as IEvent)._id
+              : row.parentEvent?._id || row.eventId;
+          return String(rowEventId) === String(selected);
         },
       },
       {
