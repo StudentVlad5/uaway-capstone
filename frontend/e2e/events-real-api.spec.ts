@@ -23,7 +23,7 @@ test.describe("Events real API smoke", () => {
       }
     });
 
-    await page.goto("/uk/events");
+    await page.goto("/events");
     await expect(page).toHaveURL(/\/(uk\/)?events/);
 
     await page.waitForLoadState("networkidle");
