@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import axios from "axios";
 import {
   endOfMonth,
   endOfWeek,
@@ -26,16 +27,43 @@ export function useCalendarEvents(
   const [events, setEvents] = useState<IActiveEvent[]>(initialEvents);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+
   const cacheRef = useRef(new Map<string, CalendarCacheEntry>());
   const requestIdRef = useRef(0);
 
-  useEffect(() => {
-    const start = startOfWeek(startOfMonth(viewDate), { weekStartsOn: 1 });
-    const end = endOfWeek(endOfMonth(viewDate), { weekStartsOn: 1 });
-    const from = format(start, "yyyy-MM-dd");
-    const to = format(end, "yyyy-MM-dd");
-    const key = `${from}_${to}`;
+  const from = format(
+    startOfWeek(startOfMonth(viewDate), { weekStartsOn: 1 }),
+    "yyyy-MM-dd",
+  );
+  const to = format(
+    endOfWeek(endOfMonth(viewDate), { weekStartsOn: 1 }),
+    "yyyy-MM-dd",
+  );
+  const key = `${from}_${to}`;
 
+  const refresh = useCallback(() => {
+    cacheRef.current.delete(key);
+    setRefreshVersion((value) => value + 1);
+  }, [key]);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        const cached = cacheRef.current.get(key);
+        if (!cached || Date.now() - cached.updatedAt >= CACHE_TTL) {
+          refresh();
+        }
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [key, refresh]);
+
+  useEffect(() => {
     const requestId = ++requestIdRef.current;
 
     const cached = cacheRef.current.get(key);
@@ -47,6 +75,7 @@ export function useCalendarEvents(
     }
 
     const controller = new AbortController();
+    setEvents([]);
     setIsLoading(true);
     setError(null);
 
@@ -93,9 +122,19 @@ export function useCalendarEvents(
 
         setEvents(collected);
       } catch (err) {
-        if (controller.signal.aborted || requestIdRef.current !== requestId) {
+        if (
+          controller.signal.aborted ||
+          axios.isCancel(err) ||
+          requestIdRef.current !== requestId
+        ) {
           return;
         }
+
+        if (axios.isAxiosError(err) && err.code === "ECONNABORTED") {
+          setError("EVENTS_TIMEOUT");
+          return;
+        }
+
         setError(err instanceof Error ? err.message : "Failed to load events");
       } finally {
         if (!controller.signal.aborted && requestIdRef.current === requestId) {
@@ -109,7 +148,7 @@ export function useCalendarEvents(
     return () => {
       controller.abort();
     };
-  }, [viewDate]);
+  }, [from, to, key, refreshVersion]);
 
-  return { events, isLoading, error };
+  return { events, isLoading, error, refresh };
 }

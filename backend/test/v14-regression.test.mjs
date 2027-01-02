@@ -57,12 +57,25 @@ for (const q of [{ from: "2099-01-01" }, { to: "2000-01-01" }]) {
   });
 }
 const tick = () => new Promise((r) => setImmediate(r));
+const docStub = {
+  visibilityState: "visible",
+  addEventListener: () => {},
+  removeEventListener: () => {},
+};
+globalThis.document ??= docStub;
+
 async function harness(api) {
   const slots = [];
   let i = 0,
-    cleanup;
+    cleanups = [];
   const stubs = {
     IActiveEvent: null,
+    default: {
+      isCancel: (err) =>
+        err?.name === "CanceledError" || err?.code === "ERR_CANCELED",
+      isAxiosError: (err) => Boolean(err?.isAxiosError),
+    },
+    useCallback: (fn) => fn,
     useRef(current) {
       return (slots[i++] ??= { current });
     },
@@ -72,8 +85,8 @@ async function harness(api) {
       return [slots[k], (v) => (slots[k] = v)];
     },
     useEffect(f) {
-      cleanup?.();
-      cleanup = f();
+      const fn = f();
+      if (typeof fn === "function") cleanups.push(fn);
     },
     format: (d) => d,
     startOfMonth: (d) => d,
@@ -99,6 +112,7 @@ async function harness(api) {
     },
   };
 }
+
 const result = (key) => ({ data: [key], pagination: { totalPages: 1 } });
 test("250 events collected", async () => {
   const h = await harness(async ({ page }) => ({

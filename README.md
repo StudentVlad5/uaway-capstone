@@ -280,7 +280,7 @@ The backend and frontend each have their own `package-lock.json`. Use `npm ci` t
 
 ## Testing and Code Quality
 
-The current backend test suite contains **38 unit tests, 16 integration tests, and 20 regression tests**.
+The current backend test suite contains **38 unit tests, 16 integration tests, and 28 regression tests**.
 
 Integration tests are isolated from development data. The test database configuration requires `NODE_ENV=test`, only permits database names matching `^uaway_test(_[a-z0-9_-]+)?$`, and uses Redis database index `/15`.
 
@@ -331,8 +331,6 @@ Or run the complete frontend validation sequence in one command:
 npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 ```
 
-The current backend test suite contains **38 unit tests, 16 integration tests, and 20 regression tests**.
-
 ### Test Coverage
 
 **Unit tests (38):**
@@ -352,13 +350,15 @@ The current backend test suite contains **38 unit tests, 16 integration tests, a
 - `serviceRequestExpiry.integration.test.js` - rejection of expired offers with `409 Conflict` and atomic acceptance of valid offers.
 - `ticketOrders.integration.test.js` - transactional seat restoration, idempotent repeated rejections, and concurrent last-seat booking.
 
-**Regression tests (20):**
+**Regression tests (28):**
 
 - `v9-regression.test.mjs` (2) - isolated VM-module checks confirming that stale outbox cleanup does not mark a request as `FAILED` when a worker has already processed the event, and that virtual schedule occurrences preserve the schedule `timezone`.
 - `v10-regression.test.mjs` (4) - checks for DST nonexistent-time isolation (`INVALID_EVENT_TIME`), consistency between `getBookingAvailability` and `canReserve` when `startsAtUtc` is missing, preserving valid `startsAtUtc` when `endsAtUtc` is absent, and booking valid virtual occurrences.
 - `v11-regression.test.mjs` (4) - checks that numeric pagination limits used by `EventsPage` are accepted by the API, the archive `$or` predicate survives search filtering (`$and` composition), literal special characters like `[` in search queries do not cause HTTP 500, and virtual DST gap occurrences close booking cleanly.
 - `v12-regression.test.mjs` (6) - checks that invalid durations fall back to the parent event duration, pagination splits 250 records into 100 + 100 + 50 distinct IDs, and the API rejects overlong (>80 chars) or non-string `search` values, unknown `filter` values, and reversed `from`/`to` date ranges with `400`.
 - `v13-regression.test.mjs` (4) - checks that nonexistent calendar dates such as February 30 are rejected with `400`, and that explicit `from`/`to` date ranges are consistently applied to MongoDB aggregation filters for `active`, `all`, and `archived` queries.
+- `v14-regression.test.mjs` (5) - one-sided date ranges in `gePublicActiveEvents`, 250-event pagination in `useCalendarEvents`, cache loading state, and stale response protection.
+- `v15-regression.test.mjs` (3) - configured `api` client `baseURL` resolution (SSR & separate frontend/API origins) and `AbortSignal` forwarding outside query params.
 
 **Frontend E2E tests (Playwright):**
 
@@ -366,8 +366,9 @@ The current backend test suite contains **38 unit tests, 16 integration tests, a
 
 Run locally from `frontend/`:
 
-````bash
+```bash
 npx playwright test
+```
 
 ### Continuous Integration
 
@@ -464,12 +465,13 @@ uaway-capstone/
 │   ├── helper/
 │   ├── lib/
 │   ├── messages/
+│   ├── e2e/
 │   └── package.json
 ├── docker-compose.yml
 ├── .env.example
 ├── CODE_REVIEW.md
 └── README.md
-````
+```
 
 ## Deployment
 

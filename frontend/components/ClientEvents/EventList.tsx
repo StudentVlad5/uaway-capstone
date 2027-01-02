@@ -15,6 +15,7 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
     events: calendarEvents,
     isLoading,
     error,
+    refresh,
   } = useCalendarEvents(viewDate, events);
 
   const t = useTranslations("events");
@@ -27,10 +28,18 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
     setSelectedDate(date);
     setViewDate(date);
   };
+
   const handleMonthChange = (date: Date) => {
     setViewDate(date);
     setSelectedDate(date);
   };
+
+  const errorMessage =
+    error === "EVENTS_TIMEOUT"
+      ? t.has("timeoutError")
+        ? t("timeoutError")
+        : "Request timed out. Please try again."
+      : error;
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-7xl">
@@ -85,8 +94,18 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
           )}
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
-              {error}
+            <div
+              role="alert"
+              className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700 flex items-center justify-between gap-4"
+            >
+              <span>{errorMessage}</span>
+              <button
+                type="button"
+                onClick={refresh}
+                className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors shrink-0"
+              >
+                {t.has("retry") ? t("retry") : "Retry"}
+              </button>
             </div>
           )}
 

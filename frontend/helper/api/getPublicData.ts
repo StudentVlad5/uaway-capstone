@@ -58,16 +58,24 @@ function extractErrorMessage(error: unknown, fallbackMessage: string): string {
 /**
  * Executes a GET request with optional query parameters and unified error handling.
  */
-async function getPublicData<T = unknown>(
+async function getPublicData<T>(
   url: string,
   fallbackMessage: string,
   params?: QueryParams,
+  signal?: AbortSignal,
 ): Promise<T> {
   try {
-    const config = params ? { params: cleanParams(params) } : undefined;
-    const { data } = await api.get<T>(url, config);
+    const { data } = await api.get<T>(url, {
+      params: cleanParams(params),
+      signal,
+    });
+
     return data;
   } catch (error) {
+    if (axios.isCancel(error)) {
+      throw error;
+    }
+
     throw new Error(extractErrorMessage(error, fallbackMessage));
   }
 }
@@ -136,21 +144,22 @@ export interface EventQuery {
   search?: string;
   signal?: AbortSignal;
 }
-
 export async function getPublicActiveEvents(
-  params: EventQuery,
+  params: EventQuery = {},
 ): Promise<PaginatedResponse<IActiveEvent>> {
-  const { signal, ...queryParams } = params;
+  const { signal, ...query } = params;
 
-  const response = await axios.get<PaginatedResponse<IActiveEvent>>(
-    "/api/public/active-events",
+  return getPublicData(
+    "/public/active-events",
+    "Failed to fetch active events",
     {
-      params: queryParams,
-      signal,
+      page: 1,
+      limit: 100,
+      filter: "active",
+      ...query,
     },
+    signal,
   );
-
-  return response.data;
 }
 
 export async function getPublicActiveEventsById<T = { data?: IActiveEvent }>(
