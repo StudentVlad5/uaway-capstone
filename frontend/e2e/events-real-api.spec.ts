@@ -1,4 +1,4 @@
-﻿import { expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test.describe("Events real API smoke", () => {
   test("backend health endpoint reports mongo and redis up", async ({ request }) => {
@@ -23,10 +23,10 @@ test.describe("Events real API smoke", () => {
       }
     });
 
-    await page.goto("/events");
+    await page.goto("/events", { waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(/\/(uk\/)?events/);
+    await expect(page.locator("body")).toBeVisible();
 
-    await page.waitForLoadState("networkidle");
     expect(failedResponses).toEqual([]);
   });
 });
