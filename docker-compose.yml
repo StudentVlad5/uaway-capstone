@@ -1,4 +1,4 @@
-services:
+﻿services:
   # 1. Database MongoDB (with 2dsphere indexes and replica set rs0)
   mongo:
     image: mongo:7
@@ -65,6 +65,9 @@ services:
       - TEST_MONGODB_URI=mongodb://mongo:27017/uaway_test?replicaSet=rs0&directConnection=true
     volumes:
       - ./backend:/app
+      - ./frontend:/frontend:ro
+      - ./.nvmrc:/.nvmrc:ro
+      - ./docker-compose.yml:/docker-compose.yml:ro
       - /app/node_modules
       - ./.env:/app/.env:ro
     depends_on:
@@ -92,7 +95,6 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
-      - ./frontend:/frontend:ro
     depends_on:
       - backend
 

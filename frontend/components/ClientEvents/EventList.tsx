@@ -35,11 +35,7 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
   };
 
   const errorMessage =
-    error === "EVENTS_TIMEOUT"
-      ? t("timeoutError")
-        ? t("timeoutError")
-        : "Request timed out. Please try again."
-      : error;
+    error === "EVENTS_TIMEOUT" ? t("timeoutError") : t("errorLoading");
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-7xl">
