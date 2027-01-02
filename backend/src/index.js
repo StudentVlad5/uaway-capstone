@@ -7,7 +7,7 @@ import cors from "cors";
 import helmet from "helmet";
 import logger from "morgan";
 import mongoose from "mongoose";
-import { redis } from "./config/redis.js";
+import { redis, bullmqConnection } from "./config/redis.js";
 import authRoutes from "./routes/auth.routes.js";
 import profileRouter from "./routes/profile.routes.js";
 import productsRouter from "./routes/products.routes.js";
@@ -30,7 +30,7 @@ import statsRouter from "./routes/stats.routes.js";
 import eventScheduleRoutes from "./routes/eventSchedule.routes.js";
 
 import { startModerationWorker } from "./workers/moderationWorker.js";
-import { startOutboxWorker } from "./workers/outbox.worker.js";
+import { startOutboxWorker, stopOutboxWorker, waitForOutboxIdle } from "./workers/outbox.worker.js";
 import { startServiceDispatchWorker } from "./queues/serviceDispatch.queue.js";
 
 import "./helper/cron.js";
@@ -191,31 +191,61 @@ if (shouldStartServer) {
   connectDB()
     .then(() => {
       if (process.env.ENABLE_WORKER !== "false") {
-        startModerationWorker();
-        startServiceDispatchWorker();
+        const moderationWorker = startModerationWorker();
+        const dispatchWorker = startServiceDispatchWorker();
         startOutboxWorker();
       }
 
       const server = app.listen(PORT, "0.0.0.0", () => {
         console.log(
-          `✅ DB connected. 🚀 Server running on http://localhost:${PORT}`,
+          `вњ… DB connected. рџљЂ Server running on http://localhost:${PORT}`,
         );
       });
 
+      let isShuttingDown = false;
+      const SHUTDOWN_TIMEOUT_MS = 20_000;
+
       const shutdown = async (signal) => {
+        if (isShuttingDown) {
+          console.log(`${signal} received again, shutdown already in progress...`);
+          return;
+        }
+        isShuttingDown = true;
         console.log(`\n${signal} received. Shutting down gracefully...`);
-        server.close(async () => {
-          try {
-            await mongoose.connection.close();
-            if (typeof redis.quit === "function") {
-              await redis.quit();
-            }
-          } catch (err) {
-            console.error("Error during shutdown:", err);
-          } finally {
-            process.exit(0);
-          }
-        });
+
+        const forceTimer = setTimeout(() => {
+          console.error("Graceful shutdown timed out. Forcing exit.");
+          process.exit(1);
+        }, SHUTDOWN_TIMEOUT_MS);
+        if (forceTimer.unref) forceTimer.unref();
+
+        try {
+          await new Promise((resolve) => server.close(() => resolve()));
+
+          stopOutboxWorker();
+
+          await Promise.allSettled([
+            moderationWorker?.close?.(),
+            dispatchWorker?.close?.(),
+            waitForOutboxIdle(),
+          ]);
+
+          await Promise.allSettled([
+            typeof redis?.quit === "function" ? redis.quit() : Promise.resolve(),
+            typeof bullmqConnection?.quit === "function"
+              ? bullmqConnection.quit()
+              : Promise.resolve(),
+          ]);
+
+          await mongoose.connection.close();
+          clearTimeout(forceTimer);
+          console.log("Graceful shutdown completed.");
+          process.exit(0);
+        } catch (err) {
+          clearTimeout(forceTimer);
+          console.error("Error during graceful shutdown:", err);
+          process.exit(1);
+        }
       };
 
       process.on("SIGTERM", () => shutdown("SIGTERM"));
