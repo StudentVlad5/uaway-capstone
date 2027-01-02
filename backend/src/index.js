@@ -188,6 +188,20 @@ const PORT = Number(process.env.PORT) || 3030;
 const shouldStartServer = process.env.VERCEL !== "1";
 
 if (shouldStartServer) {
+  const requiredEnvVars = [
+    "MONGODB_URI",
+    "REDIS_URL",
+    "SECRET_KEY",
+    "FRONTEND_URL",
+  ];
+
+  if (process.env.NODE_ENV === "production") {
+    for (const key of requiredEnvVars) {
+      if (!process.env[key]?.trim()) {
+        throw new Error(`Missing required environment variable: ${key}`);
+      }
+    }
+  }
   connectDB()
     .then(() => {
       if (process.env.ENABLE_WORKER !== "false") {
