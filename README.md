@@ -130,7 +130,7 @@ Important environment variables:
 | `GEMINI_API_KEY` / `GEMINI_MODEL`                                      | Gemini API configuration for AI-assisted moderation.                                    |
 | `ENABLE_WORKER`                                                        | Set to `false` to disable BullMQ background workers inside the API process.             |
 
-Use the values and defaults in `.env.example` as the source of truth for the complete variable list. Never commit `.env` or expose private backend credentials through `NEXT_PUBLIC_*` variables.
+Use the values and defaults in `.env.example` (or `.env.development.example` / `.env.production.example`) as the source of truth for the complete variable list. Never commit `.env` or `.env.production`, and never expose private backend credentials through `NEXT_PUBLIC_*` variables.
 
 ### Run the Full Application with Docker
 
@@ -156,12 +156,13 @@ Wait until MongoDB and Redis report healthy status and the backend is ready.
 
 #### Local URLs
 
-| Service               | URL                          |
-| --------------------- | ---------------------------- |
-| Frontend              | http://localhost:3000        |
-| Backend API           | http://localhost:3030        |
-| Backend health check  | http://localhost:3030/health |
-| Mailpit web interface | http://localhost:8025        |
+| Service               | URL                             |
+| --------------------- | ------------------------------- |
+| Frontend              | http://localhost:3000           |
+| Backend API           | http://localhost:3030           |
+| Backend health check  | http://localhost:3030/health    |
+| Frontend readiness    | http://localhost:3000/api/ready |
+| Mailpit web interface | http://localhost:8025           |
 
 Mailpit captures local outgoing email so that registration, verification, and notification flows can be tested without sending real emails.
 
@@ -365,11 +366,19 @@ npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 **Frontend E2E tests (Playwright):**
 
 - `e2e/calendar-pagination.spec.ts` (1) - verifies that switching months in the events calendar loads events across multiple API pages and displays an event beyond the first 100 records.
+- `e2e/events-real-api.spec.ts` (2) - verifies backend `/health` (MongoDB + Redis) and live events loading from the real backend API without CORS/server errors.
+- `e2e/ticket-booking.spec.ts` (1) - verifies the full ticket-booking lifecycle (reserving seats, persistence after reload, idempotent cancellation/rejection, and seat restoration) when `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` are provided.
 
 Run locally from `frontend/`:
 
 ```bash
-npx playwright test
+npx playwright test --reporter=list,html
+```
+
+To run the full booking lifecycle test:
+
+```bash
+E2E_ADMIN_EMAIL=admin@example.com E2E_ADMIN_PASSWORD=your_password npx playwright test e2e/ticket-booking.spec.ts
 ```
 
 ### Continuous Integration
@@ -378,6 +387,7 @@ GitHub Actions is configured in `.github/workflows/ci.yml` and runs on pushes an
 
 - **Backend tests:** Provisions Redis 7 and MongoDB 7.0 as a replica set (`rs0`), installs dependencies with `npm ci`, and runs `npm run lint`, `npm run test:unit`, `npm run test:regression`, and `npm run test:integration`.
 - **Frontend checks:** Installs dependencies with `npm ci`, runs Next.js type generation, ESLint, TypeScript validation, unused-code checks (`knip`), and a production build.
+- **E2E (Playwright + Real Backend):** Starts MongoDB replica set, Redis, Backend (`NODE_ENV=test`), and Frontend production build, then runs the Playwright test suite with HTML report artifacts.
 
 ## Engineering Highlights
 
@@ -403,6 +413,10 @@ Service dispatch events are stored as `OutboxEvent` records before asynchronous 
 ### Distributed Locking
 
 Redis-based dispatch locks prevent multiple workers from processing the same request concurrently and protect against one worker releasing another worker's lock.
+
+### Graceful Shutdown
+
+On `SIGTERM` / `SIGINT`, the backend stops accepting new HTTP connections, stops the Outbox polling timer, waits for active BullMQ workers and Outbox batches to finish, closes Redis and BullMQ connections, and closes MongoDB before exiting (`stop_grace_period: 30s` in `docker-compose.prod.yml`).
 
 ### Authentication and Data Protection
 
@@ -446,7 +460,6 @@ uaway-capstone/
 │   └── workflows/
 │       └── ci.yml
 ├── backend/
-├── backend/
 │   ├── src/
 │   │   ├── config/
 │   │   ├── controllers/
@@ -476,9 +489,11 @@ uaway-capstone/
 ├── docker-compose.yml
 ├── docker-compose.prod.yml
 ├── .nvmrc
+├── .editorconfig
 ├── .env.example
+├── .env.development.example
+├── .env.production.example
 └── README.md
-
 ```
 
 ## Deployment
@@ -487,14 +502,26 @@ For production, use managed or properly secured infrastructure rather than the l
 
 ### Production Docker Compose
 
-To build and run the stack locally in production mode (multi-stage builds, non-root `node` user, and Next.js standalone output):
+To build and run the isolated `uaway-prod` stack locally in production mode (multi-stage builds, non-root `node` user, Next.js standalone output, and graceful worker shutdown with `stop_grace_period: 30s`):
+
+1. Copy `.env.production.example` to `.env.production` and fill in your secrets (do not commit `.env.production`).
+2. Start the stack:
 
 ```bash
-docker compose -f docker-compose.prod.yml up --build -d
+docker compose --env-file .env.production -f docker-compose.prod.yml up --build -d
 ```
+
+3. Verify container health and readiness endpoints:
 
 ```bash
 docker compose -f docker-compose.prod.yml ps
+curl [http://127.0.0.1:3030/health](http://127.0.0.1:3030/health)
+curl -i [http://127.0.0.1:3000/api/ready](http://127.0.0.1:3000/api/ready)
+```
+
+4. Stop the stack:
+
+```bash
 docker compose -f docker-compose.prod.yml down
 ```
 
