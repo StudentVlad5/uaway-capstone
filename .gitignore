@@ -33,3 +33,9 @@ Thumbs.db
 # Testing and Code Coverage
 coverage/
 atlas-backup/
+
+# Playwright
+**/test-results/
+**/playwright-report/
+**/blob-report/
+**/playwright/.cache/

@@ -435,27 +435,12 @@ export const gePublicActiveEvents = async (req, res) => {
   const now = new Date();
 
   try {
-    const defaultStart = new Date(now);
-    defaultStart.setUTCHours(0, 0, 0, 0);
-    const defaultEnd = new Date(defaultStart);
-    defaultEnd.setUTCFullYear(defaultEnd.getUTCFullYear() + 1);
+    const dateRange = resolveEventDateRange({
+      from,
+      to,
+      now,
+    });
 
-    const rawStart = from ? new Date(from) : defaultStart;
-    const rawEnd = to ? new Date(to) : defaultEnd;
-
-    if (
-      !Number.isFinite(rawStart.getTime()) ||
-      !Number.isFinite(rawEnd.getTime()) ||
-      rawStart > rawEnd
-    ) {
-      return res.status(400).json({
-        success: false,
-        code: "INVALID_DATE_RANGE",
-        message: "Invalid date range parameters",
-      });
-    }
-
-    const dateRange = resolveEventDateRange({ from, to, now });
     if (dateRange.error) {
       return res.status(400).json({
         success: false,
@@ -463,6 +448,7 @@ export const gePublicActiveEvents = async (req, res) => {
         message: dateRange.error,
       });
     }
+
     const { rangeStart, rangeEnd } = dateRange;
 
     const matchQuery = {};

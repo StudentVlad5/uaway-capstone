@@ -30,7 +30,7 @@
     "test:all": "npm test && npm run test:integration",
     "test:unit": "node --test test/domain.test.js test/serviceRequestState.test.js test/authTokenVersion.test.js test/serviceRequestSerializer.test.js test/eventDateTime.test.js test/eventModel.test.js test/orderPolicy.test.js",
     "test:integration": "cross-env NODE_ENV=test node --env-file-if-exists=../.env --test --test-concurrency=1 --test-force-exit test/ticketOrders.integration.test.js test/dispatchLock.integration.test.js test/outboxWorker.integration.test.js test/serviceRequestExpiry.integration.test.js",
-    "test:regression": "node --experimental-vm-modules --test test/v9-regression.test.mjs test/v10-regression.test.mjs test/v11-regression.test.mjs test/v12-regression.test.mjs test/v13-regression.test.mjs",
+    "test:regression": "node --experimental-vm-modules --test test/v9-regression.test.mjs test/v10-regression.test.mjs test/v11-regression.test.mjs test/v12-regression.test.mjs test/v13-regression.test.mjs test/v14-regression.test.mjs",
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "docker:test:unit": "docker compose exec backend npm run test:unit",
