@@ -107,3 +107,102 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  e2e:
+    name: E2E (Playwright + Real Backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'try { rs.status().ok } catch (e) { rs.initiate({_id:\"rs0\", members:[{_id:0, host:\"127.0.0.1:27017\"}]}).ok }'"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      PORT: "3030"
+      MONGODB_URI: mongodb://127.0.0.1:27017/uaway_e2e?replicaSet=rs0&directConnection=true
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/uaway_test?replicaSet=rs0&directConnection=true
+      REDIS_URL: redis://127.0.0.1:6379
+      SECRET_KEY: ci-e2e-secret-key-not-for-prod
+      JWT_SECRET: ci-e2e-jwt-secret-not-for-prod
+      ENABLE_WORKER: "false"
+      FRONTEND_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:3030/api
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      INTERNAL_API_URL: http://127.0.0.1:3030/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Start backend and frontend
+        run: |
+          nohup npm --prefix backend start > backend.log 2>&1 &
+          nohup npm --prefix frontend run start -- -H 127.0.0.1 -p 3000 > frontend.log 2>&1 &
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3030/health > /dev/null && curl -sf http://127.0.0.1:3000 > /dev/null; then
+              echo "Backend and frontend are ready"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Services failed to start in time"
+          cat backend.log || true
+          cat frontend.log || true
+          exit 1
+
+      - name: Run Playwright E2E tests
+        working-directory: frontend
+        run: npx playwright test e2e/events-real-api.spec.ts
+
+      - name: Upload logs and Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-diagnostics
+          path: |
+            backend.log
+            frontend.log
+            frontend/playwright-report/
