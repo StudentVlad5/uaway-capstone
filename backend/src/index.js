@@ -204,9 +204,12 @@ if (shouldStartServer) {
   }
   connectDB()
     .then(() => {
+      let moderationWorker = null;
+      let dispatchWorker = null;
+
       if (process.env.ENABLE_WORKER !== "false") {
-        const moderationWorker = startModerationWorker();
-        const dispatchWorker = startServiceDispatchWorker();
+        moderationWorker = startModerationWorker();
+        dispatchWorker = startServiceDispatchWorker();
         startOutboxWorker();
       }
 
