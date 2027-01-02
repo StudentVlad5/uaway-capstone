@@ -18,7 +18,7 @@ function buildEvent(index: number, date: string) {
         en: `Fixture event #${index}`,
       },
       description: {
-        uk: `Опис події #${index}`,
+        uk: `РћРїРёСЃ РїРѕРґС–С— #${index}`,
         en: `Description #${index}`,
       },
       images: [],
@@ -101,7 +101,7 @@ test("Loads events beyond the first page when switching months", async ({
     });
   });
 
-  await page.goto("/uk/events");
+  await page.goto("/events");
   await page.getByRole("button", { name: "Next Month" }).click();
   await page.getByRole("button", { name: "15", exact: true }).click();
 
