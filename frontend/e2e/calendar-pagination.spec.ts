@@ -18,7 +18,7 @@ function buildEvent(index: number, date: string) {
         en: `Fixture event #${index}`,
       },
       description: {
-        uk: `РћРїРёСЃ РїРѕРґС–С— #${index}`,
+        uk: `Опис події #${index}`,
         en: `Description #${index}`,
       },
       images: [],
