@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -206,8 +206,8 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
         run: npx playwright test --reporter=list,html
 
-      - name: Upload logs and Playwright report on failure
-        if: failure()
+      - name: Upload logs and Playwright report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-diagnostics
