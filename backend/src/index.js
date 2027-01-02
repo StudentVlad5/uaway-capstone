@@ -214,9 +214,7 @@ if (shouldStartServer) {
       }
 
       const server = app.listen(PORT, "0.0.0.0", () => {
-        console.log(
-          `вњ… DB connected. рџљЂ Server running on http://localhost:${PORT}`,
-        );
+        console.log(`Database connected. Server listening on port ${PORT}`);
       });
 
       let isShuttingDown = false;
