@@ -76,7 +76,12 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(logger(isProd ? "short" : "dev"));
 
 const corsOptions = {
-  origin: ["http://localhost:3000", "https://uaway.eu", "https://www.uaway.eu"],
+  origin: [
+    "http://localhost:3000",
+    "https://uaway.eu",
+    "https://www.uaway.eu",
+    ...(process.env.NODE_ENV === "test" ? ["http://127.0.0.1:3000"] : []),
+  ],
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
   allowedHeaders: [
     "Content-Type",
