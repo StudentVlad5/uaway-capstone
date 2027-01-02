@@ -134,21 +134,23 @@ export interface EventQuery {
   from?: string;
   to?: string;
   search?: string;
+  signal?: AbortSignal;
 }
 
 export async function getPublicActiveEvents(
-  params: EventQuery = {},
+  params: EventQuery,
 ): Promise<PaginatedResponse<IActiveEvent>> {
-  return getPublicData(
-    "/public/active-events",
-    "Failed to fetch active events",
+  const { signal, ...queryParams } = params;
+
+  const response = await axios.get<PaginatedResponse<IActiveEvent>>(
+    "/api/public/active-events",
     {
-      page: 1,
-      limit: 100,
-      filter: "active",
-      ...params,
+      params: queryParams,
+      signal,
     },
   );
+
+  return response.data;
 }
 
 export async function getPublicActiveEventsById<T = { data?: IActiveEvent }>(

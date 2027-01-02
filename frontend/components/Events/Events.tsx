@@ -23,17 +23,14 @@ export const EventsSection: React.FC = () => {
     const fetchEvents = async () => {
       try {
         setIsLoading(true);
-        const response = await getPublicActiveEvents({
+        const { data } = await getPublicActiveEvents({
           page: 1,
           limit: 3,
           filter: "active",
         });
 
-        const data = response.data || response;
-        if (Array.isArray(data)) {
-          setEvents(data);
-          setGetError(false);
-        }
+        setEvents(data);
+        setGetError(false);
       } catch (e) {
         setGetError(true);
         onFetchError(t("failedToLoad"));

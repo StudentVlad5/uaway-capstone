@@ -11,6 +11,14 @@ import {
 import { getPublicActiveEvents } from "@/helper/api/getPublicData";
 import { IActiveEvent } from "@/helper/types/activeEvent";
 
+interface CalendarCacheEntry {
+  events: IActiveEvent[];
+  updatedAt: number;
+}
+
+const CACHE_TTL = 60_000;
+const MAX_CACHE_SIZE = 12;
+
 export function useCalendarEvents(
   viewDate: Date,
   initialEvents: IActiveEvent[] = [],
@@ -18,7 +26,7 @@ export function useCalendarEvents(
   const [events, setEvents] = useState<IActiveEvent[]>(initialEvents);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cacheRef = useRef(new Map<string, IActiveEvent[]>());
+  const cacheRef = useRef(new Map<string, CalendarCacheEntry>());
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -28,14 +36,17 @@ export function useCalendarEvents(
     const to = format(end, "yyyy-MM-dd");
     const key = `${from}_${to}`;
 
+    const requestId = ++requestIdRef.current;
+
     const cached = cacheRef.current.get(key);
-    if (cached) {
-      setEvents(cached);
+    if (cached && Date.now() - cached.updatedAt < CACHE_TTL) {
+      setEvents(cached.events);
       setError(null);
+      setIsLoading(false);
       return;
     }
 
-    const requestId = ++requestIdRef.current;
+    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
 
@@ -52,27 +63,52 @@ export function useCalendarEvents(
             filter: "active",
             from,
             to,
+            signal: controller.signal,
           });
+
+          if (controller.signal.aborted || requestIdRef.current !== requestId) {
+            return;
+          }
+
           collected.push(...response.data);
           totalPages = response.pagination?.totalPages ?? 1;
           page += 1;
         } while (page <= totalPages);
 
-        if (requestIdRef.current !== requestId) return;
+        if (controller.signal.aborted || requestIdRef.current !== requestId) {
+          return;
+        }
 
-        cacheRef.current.set(key, collected);
+        cacheRef.current.set(key, {
+          events: collected,
+          updatedAt: Date.now(),
+        });
+
+        if (cacheRef.current.size > MAX_CACHE_SIZE) {
+          const oldest = cacheRef.current.keys().next().value;
+          if (oldest !== undefined) {
+            cacheRef.current.delete(oldest);
+          }
+        }
+
         setEvents(collected);
       } catch (err) {
-        if (requestIdRef.current !== requestId) return;
+        if (controller.signal.aborted || requestIdRef.current !== requestId) {
+          return;
+        }
         setError(err instanceof Error ? err.message : "Failed to load events");
       } finally {
-        if (requestIdRef.current === requestId) {
+        if (!controller.signal.aborted && requestIdRef.current === requestId) {
           setIsLoading(false);
         }
       }
     }
 
     loadRange();
+
+    return () => {
+      controller.abort();
+    };
   }, [viewDate]);
 
   return { events, isLoading, error };

@@ -27,6 +27,10 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
     setSelectedDate(date);
     setViewDate(date);
   };
+  const handleMonthChange = (date: Date) => {
+    setViewDate(date);
+    setSelectedDate(date);
+  };
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-7xl">
@@ -48,7 +52,7 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
               selectedDate={selectedDate}
               setSelectedDate={handleSelectDate}
               viewDate={viewDate}
-              setViewDate={setViewDate}
+              setViewDate={handleMonthChange}
               events={calendarEvents}
             />
 
