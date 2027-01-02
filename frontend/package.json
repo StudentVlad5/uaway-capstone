@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "check:unused": "knip"
+    "check:unused": "knip",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@next/third-parties": "^16.1.3",
@@ -30,6 +31,7 @@
     "yet-another-react-lightbox": "^3.28.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/js-cookie": "^3.0.6",
     "@types/node": "^20",

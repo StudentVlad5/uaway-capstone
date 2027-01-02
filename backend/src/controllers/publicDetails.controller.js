@@ -19,6 +19,7 @@ import {
   getGlobalMeanRating,
 } from "../helper/rankingService.js";
 import { resolveDurationMinutes } from "../helper/eventDuration.js";
+import { resolveEventDateRange } from "../helper/eventDateRange.js";
 
 export const getPublicSpecialists = async (req, res) => {
   try {
@@ -439,7 +440,6 @@ export const gePublicActiveEvents = async (req, res) => {
     const defaultEnd = new Date(defaultStart);
     defaultEnd.setUTCFullYear(defaultEnd.getUTCFullYear() + 1);
 
-    const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000;
     const rawStart = from ? new Date(from) : defaultStart;
     const rawEnd = to ? new Date(to) : defaultEnd;
 
@@ -455,16 +455,25 @@ export const gePublicActiveEvents = async (req, res) => {
       });
     }
 
-    const rangeStart = rawStart;
-    const maxAllowedEnd = new Date(rangeStart.getTime() + MAX_RANGE_MS);
-    const rangeEnd = rawEnd > maxAllowedEnd ? maxAllowedEnd : rawEnd;
+    const dateRange = resolveEventDateRange({ from, to, now });
+    if (dateRange.error) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_DATE_RANGE",
+        message: dateRange.error,
+      });
+    }
+    const { rangeStart, rangeEnd } = dateRange;
 
-    let matchQuery = {};
+    const matchQuery = {};
     if (filter === "active") {
       matchQuery.status = "active";
-      matchQuery.date = { $gte: rangeStart, $lte: rangeEnd };
     } else if (filter === "archived") {
       matchQuery.$or = [{ status: "archived" }, { endsAtUtc: { $lte: now } }];
+    }
+
+    if (filter === "active" || from || to) {
+      matchQuery.date = { $gte: rangeStart, $lte: rangeEnd };
     }
 
     // Load categories once to resolve category ObjectId -> { _id, title }

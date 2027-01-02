@@ -45,7 +45,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
             : locale === "de"
               ? "de_DE"
               : locale === "pl"
-                ? "de_PL"
+                ? "pl_PL"
                 : "uk_UA",
       images: [
         {

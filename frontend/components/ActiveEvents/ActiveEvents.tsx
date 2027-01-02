@@ -22,6 +22,7 @@ import EventsFilter, {
 import { getCategories } from "@/helper/api/viewNewsCategoriesData";
 import Cookies from "js-cookie";
 import { ICategory } from "@/helper/types/category";
+import { getEventDateKey } from "@/helper/eventDateKey";
 
 type ActiveEventWithExtras = IActiveEvent & {
   type?: string;
@@ -40,6 +41,10 @@ type ActiveEventWithExtras = IActiveEvent & {
     language?: string | string[];
     languages?: string[];
   };
+};
+
+type IndexedActiveEvent = ActiveEventWithExtras & {
+  calendarDate: Date;
 };
 
 // Resolve category ID or object into a localized display label
@@ -115,7 +120,15 @@ const ActiveEvents = ({
   const t = useTranslations("events");
   const locale = useLocale();
 
-  const typedEvents = events as ActiveEventWithExtras[];
+  // Pre-compute timezone-aware calendarDate once per event
+  const indexedEvents = useMemo<IndexedActiveEvent[]>(
+    () =>
+      (events as ActiveEventWithExtras[]).map((event) => ({
+        ...event,
+        calendarDate: parseISO(getEventDateKey(event)),
+      })),
+    [events],
+  );
 
   // Fetch service categories to map category IDs to localized names
   useEffect(() => {
@@ -148,7 +161,7 @@ const ActiveEvents = ({
   // Build unique category (specialty) options for EventsFilter MultiSelect
   const categoryOptions = useMemo(() => {
     const unique = new Set<string>();
-    typedEvents.forEach((event) => {
+    indexedEvents.forEach((event) => {
       const label = getCategoryLabel(
         event.parentEvent?.category,
         categoriesMap,
@@ -159,14 +172,14 @@ const ActiveEvents = ({
     return Array.from(unique)
       .sort((a, b) => a.localeCompare(b, locale))
       .map((label) => ({ id: label, label }));
-  }, [typedEvents, categoriesMap, locale]);
+  }, [indexedEvents, categoriesMap, locale]);
 
   // Filter events by selected date period, categories, and search query
   const filteredEvents = useMemo(() => {
     const query = appliedFilters.search.trim().toLowerCase();
 
-    return typedEvents.filter((event) => {
-      const eventDate = parseISO(event.date);
+    return indexedEvents.filter((event) => {
+      const eventDate = event.calendarDate;
 
       let matchesDate = false;
       if (filterType === "day")
@@ -215,7 +228,7 @@ const ActiveEvents = ({
       return true;
     });
   }, [
-    typedEvents,
+    indexedEvents,
     selectedDate,
     filterType,
     appliedFilters,
@@ -333,7 +346,7 @@ const ActiveEvents = ({
                 <div className="absolute top-3.5 inset-x-3.5 z-10 flex items-center justify-between gap-2 pointer-events-none">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600/90 backdrop-blur-md border border-blue-300/40 text-white text-[11px] font-semibold tracking-wide shadow-sm">
                     <CalendarDays size={12} className="shrink-0" />
-                    <span>{format(parseISO(event.date), "dd MMM yyyy")}</span>
+                    <span>{format(event.calendarDate, "dd MMM yyyy")}</span>
                   </div>
 
                   <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/90 backdrop-blur-md border border-blue-300/40 text-white text-[11px] font-bold tracking-wide shadow-sm tabular-nums">

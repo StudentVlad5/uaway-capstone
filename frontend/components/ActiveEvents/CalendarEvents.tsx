@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   format,
   startOfMonth,
@@ -15,39 +15,38 @@ import {
 } from "date-fns";
 import { IconArrowLeft, IconArrowRight } from "@/helper/images/icon";
 import { useLocale } from "next-intl";
-import { enUS, uk, nl, de } from "date-fns/locale";
+import { uk } from "date-fns/locale";
 import { IActiveEvent } from "@/helper/types/activeEvent";
 import { getEventDateKey } from "@/helper/eventDateKey";
+import { dateFnsLocaleMap } from "@/helper/locales";
 
 const Calendar = ({
   selectedDate,
   setSelectedDate,
+  viewDate,
+  setViewDate,
   events = [],
 }: {
   selectedDate: Date;
   setSelectedDate: (date: Date) => void;
+  viewDate: Date;
+  setViewDate: (date: Date) => void;
   events: IActiveEvent[];
 }) => {
-  const [viewDate, setViewDate] = useState(new Date());
   const local = useLocale();
-  const localeMap = { de, ua: uk, en: enUS, nl } as const;
-  const locale = localeMap[local as keyof typeof localeMap] ?? uk;
+  const locale = dateFnsLocaleMap[local as keyof typeof dateFnsLocaleMap] ?? uk;
 
-  // Індекс дат усіх подій для O(1) перевірки кожної клітинки календаря
   const eventDates = useMemo(() => {
     return new Set(events.map(getEventDateKey));
   }, [events]);
 
-  // Логіка генерації днів для повної сітки місяця
   const startMonth = startOfMonth(viewDate);
   const endMonth = endOfMonth(startMonth);
   const startDate = startOfWeek(startMonth, { weekStartsOn: 1 });
   const endDate = endOfWeek(endMonth, { weekStartsOn: 1 });
 
   const days = eachDayOfInterval({ start: startDate, end: endDate });
-  // Створюємо масив дат для одного тижня (починаючи з понеділка)
   const weeksDays = Array.from({ length: 7 }, (_, i) => {
-    // 2024-01-01 - це Понеділок
     const date = new Date(2024, 0, 1 + i);
     return new Intl.DateTimeFormat(local, { weekday: "short" }).format(date);
   });
@@ -61,6 +60,7 @@ const Calendar = ({
         </h2>
         <div className="flex gap-1">
           <button
+            data-testid="calendar-prev-month"
             title="Previous Month"
             type="button"
             onClick={() => setViewDate(subMonths(viewDate, 1))}
@@ -69,6 +69,7 @@ const Calendar = ({
             <IconArrowLeft />
           </button>
           <button
+            data-testid="calendar-next-month"
             type="button"
             title="Next Month"
             onClick={() => setViewDate(addMonths(viewDate, 1))}
@@ -128,7 +129,6 @@ const Calendar = ({
             >
               <span className="text-sm font-semibold">{format(day, "d")}</span>
 
-              {/* Маркер події */}
               {hasEvents && (
                 <span
                   className={`absolute bottom-1 w-1 h-1 rounded-full ${
@@ -143,4 +143,5 @@ const Calendar = ({
     </div>
   );
 };
+
 export default Calendar;

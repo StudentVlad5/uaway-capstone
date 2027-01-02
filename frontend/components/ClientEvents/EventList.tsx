@@ -5,15 +5,28 @@ import Calendar from "@/components/ActiveEvents/CalendarEvents";
 import ActiveEvents from "@/components/ActiveEvents/ActiveEvents";
 import { useTranslations } from "next-intl";
 import Breadcrumbs from "../Breadcrumbs/Breadcrumbs";
+import { useCalendarEvents } from "@/helper/useCalendarEvents";
 
 const EventList = ({ events }: { events: IActiveEvent[] }) => {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [viewDate, setViewDate] = useState<Date>(new Date());
+
+  const {
+    events: calendarEvents,
+    isLoading,
+    error,
+  } = useCalendarEvents(viewDate, events);
 
   const t = useTranslations("events");
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
+
+  const handleSelectDate = (date: Date) => {
+    setSelectedDate(date);
+    setViewDate(date);
+  };
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-7xl">
@@ -33,8 +46,10 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
             </h3>
             <Calendar
               selectedDate={selectedDate}
-              setSelectedDate={setSelectedDate}
-              events={events}
+              setSelectedDate={handleSelectDate}
+              viewDate={viewDate}
+              setViewDate={setViewDate}
+              events={calendarEvents}
             />
 
             {/* Додаткова інфо-картка під календарем */}
@@ -58,7 +73,20 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
               {t("Find the perfect event for you")}
             </p>
           </div>
-          <ActiveEvents events={events} selectedDate={selectedDate} />
+
+          {isLoading && (
+            <div className="mb-4 text-sm text-gray-500 animate-pulse">
+              {t.has("loading") ? t("loading") : "Loading events..."}
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
+          <ActiveEvents events={calendarEvents} selectedDate={selectedDate} />
         </main>
       </div>
     </div>

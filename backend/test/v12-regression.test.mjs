@@ -3,6 +3,7 @@ import { readFileSync as read } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { getBookingAvailability } from "../src/helper/eventBookingPolicy.js";
+import { resolveEventDateRange } from "../src/helper/eventDateRange.js";
 
 const mocks = {
   ServiceCategories: {
@@ -18,13 +19,14 @@ const mocks = {
   },
   getBookingAvailability,
   mergeRealAndVirtualEvents: (rows) => rows,
+  resolveEventDateRange,
 };
 const mod = new vm.SourceTextModule(
   read("src/controllers/publicDetails.controller.js", "utf8"),
 );
 await mod.link(() => {
   const names =
-    "default ServiceCategories ProductCategories ActiveEvents EventSchedule mergeRealAndVirtualEvents parseVirtualEventId isValidOccurrence getBookingAvailability calculateBayesianScore calculatePriceScore calculateCompositeScore getGlobalMeanRating resolveDurationMinutes".split(
+    "default ServiceCategories ProductCategories ActiveEvents EventSchedule mergeRealAndVirtualEvents parseVirtualEventId isValidOccurrence getBookingAvailability calculateBayesianScore calculatePriceScore calculateCompositeScore getGlobalMeanRating resolveDurationMinutes resolveEventDateRange".split(
       " ",
     );
   return new vm.SyntheticModule(names, function () {
