@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./navigation";
@@ -44,7 +44,7 @@ export function proxy(request: NextRequest) {
   }
 
   // Explicit rewrite for defaultLocale when URL has no prefix (fixes [locale] 404 in Next.js 16 Turbopack)
-  if (!matchedLocale) {
+  if (!matchedLocale && process.env.NODE_ENV === "development") {
     const rewriteUrl = request.nextUrl.clone();
     rewriteUrl.pathname = `/${routing.defaultLocale}${pathname === "/" ? "" : pathname}`;
     const response = NextResponse.rewrite(rewriteUrl);
@@ -60,3 +60,4 @@ export default proxy;
 export const config = {
   matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
 };
+
