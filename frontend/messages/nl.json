@@ -444,6 +444,8 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "retry": "Opnieuw proberen",
+    "timeoutError": "De aanvraag duurde te lang. Probeer het opnieuw.",
     "search_placeholder": "Zoek cursus of evenement...",
     "all_categories": "Alle specialiteiten",
     "reset_filters": "Filters resetten",

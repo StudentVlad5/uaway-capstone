@@ -444,6 +444,8 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "retry": "Спробувати ще раз",
+    "timeoutError": "Час очікування вичерпано",
     "search_placeholder": "Пошук курсу або події...",
     "all_categories": "Усі спеціальності",
     "reset_filters": "Скинути фільтри",

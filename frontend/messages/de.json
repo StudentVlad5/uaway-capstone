@@ -444,6 +444,8 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "retry": "Erneut versuchen",
+    "timeoutError": "Die Anfrage hat zu lange gedauert. Bitte versuchen Sie es erneut.",
     "search_placeholder": "Kurs oder Veranstaltung suchen...",
     "all_categories": "Alle Fachbereiche",
     "reset_filters": "Filter zurücksetzen",

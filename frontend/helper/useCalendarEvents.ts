@@ -31,6 +31,7 @@ export function useCalendarEvents(
 
   const cacheRef = useRef(new Map<string, CalendarCacheEntry>());
   const requestIdRef = useRef(0);
+  const isFirstRunRef = useRef(true);
 
   const from = format(
     startOfWeek(startOfMonth(viewDate), { weekStartsOn: 1 }),
@@ -48,6 +49,8 @@ export function useCalendarEvents(
   }, [key]);
 
   useEffect(() => {
+    if (typeof document === "undefined") return;
+
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         const cached = cacheRef.current.get(key);
@@ -71,11 +74,17 @@ export function useCalendarEvents(
       setEvents(cached.events);
       setError(null);
       setIsLoading(false);
+      isFirstRunRef.current = false;
       return;
     }
 
     const controller = new AbortController();
-    setEvents([]);
+    const shouldKeepInitial = isFirstRunRef.current && initialEvents.length > 0;
+    isFirstRunRef.current = false;
+
+    if (!shouldKeepInitial) {
+      setEvents([]);
+    }
     setIsLoading(true);
     setError(null);
 
@@ -130,7 +139,10 @@ export function useCalendarEvents(
           return;
         }
 
-        if (axios.isAxiosError(err) && err.code === "ECONNABORTED") {
+        if (
+          axios.isAxiosError(err) &&
+          (err.code === "ECONNABORTED" || err.code === "ETIMEDOUT")
+        ) {
           setError("EVENTS_TIMEOUT");
           return;
         }
@@ -148,7 +160,7 @@ export function useCalendarEvents(
     return () => {
       controller.abort();
     };
-  }, [from, to, key, refreshVersion]);
+  }, [from, to, key, refreshVersion, initialEvents.length]);
 
   return { events, isLoading, error, refresh };
 }

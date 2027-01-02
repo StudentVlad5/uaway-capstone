@@ -444,6 +444,8 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "retry": "Retry",
+    "timeoutError": "The request timed out. Please try again.",
     "search_placeholder": "Search course or event...",
     "all_categories": "All specialties",
     "reset_filters": "Reset filters",

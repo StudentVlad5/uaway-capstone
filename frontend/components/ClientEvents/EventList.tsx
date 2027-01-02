@@ -36,7 +36,7 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
 
   const errorMessage =
     error === "EVENTS_TIMEOUT"
-      ? t.has("timeoutError")
+      ? t("timeoutError")
         ? t("timeoutError")
         : "Request timed out. Please try again."
       : error;
@@ -89,7 +89,7 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
 
           {isLoading && (
             <div className="mb-4 text-sm text-gray-500 animate-pulse">
-              {t.has("loading") ? t("loading") : "Loading events..."}
+              {t("loading") ? t("loading") : "Loading events..."}
             </div>
           )}
 
@@ -104,12 +104,17 @@ const EventList = ({ events }: { events: IActiveEvent[] }) => {
                 onClick={refresh}
                 className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors shrink-0"
               >
-                {t.has("retry") ? t("retry") : "Retry"}
+                {t("retry") ? t("retry") : "Retry"}
               </button>
             </div>
           )}
 
-          <ActiveEvents events={calendarEvents} selectedDate={selectedDate} />
+          <ActiveEvents
+            events={calendarEvents}
+            selectedDate={selectedDate}
+            isLoading={isLoading}
+            hasError={Boolean(error)}
+          />
         </main>
       </div>
     </div>

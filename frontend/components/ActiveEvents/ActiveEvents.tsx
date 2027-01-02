@@ -105,9 +105,13 @@ const getEventLanguages = (event: ActiveEventWithExtras): string[] => {
 const ActiveEvents = ({
   events,
   selectedDate,
+  isLoading,
+  hasError,
 }: {
   events: IActiveEvent[];
   selectedDate: Date;
+  isLoading: boolean;
+  hasError: boolean;
 }) => {
   const [filterType, setFilterType] = useState<"day" | "week" | "month">(
     "month",
@@ -466,7 +470,7 @@ const ActiveEvents = ({
         })}
       </div>
 
-      {filteredEvents.length === 0 && (
+      {isLoading && !hasError && filteredEvents.length === 0 && (
         <div className="text-center py-20 bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
           <p className="text-slate-400 mb-3">
             {t("There are no events scheduled for the selected period")}

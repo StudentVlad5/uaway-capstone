@@ -76,6 +76,13 @@ async function getPublicData<T>(
       throw error;
     }
 
+    if (
+      axios.isAxiosError(error) &&
+      (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT")
+    ) {
+      throw error;
+    }
+
     throw new Error(extractErrorMessage(error, fallbackMessage));
   }
 }

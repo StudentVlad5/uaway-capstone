@@ -446,6 +446,8 @@
   "activate_event": {},
   "calendar": {},
   "events": {
+    "retry": "Spróbuj ponownie",
+    "timeoutError": "Przekroczono czas oczekiwania. Spróbuj ponownie.",
     "search_placeholder": "Szukaj kursu lub wydarzenia...",
     "all_categories": "Wszystkie specjalizacje",
     "reset_filters": "Resetuj filtry",

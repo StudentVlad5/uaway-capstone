@@ -280,7 +280,7 @@ The backend and frontend each have their own `package-lock.json`. Use `npm ci` t
 
 ## Testing and Code Quality
 
-The current backend test suite contains **38 unit tests, 16 integration tests, and 28 regression tests**.
+The current backend test suite contains **38 unit tests, 16 integration tests, and 31 regression tests**.
 
 Integration tests are isolated from development data. The test database configuration requires `NODE_ENV=test`, only permits database names matching `^uaway_test(_[a-z0-9_-]+)?$`, and uses Redis database index `/15`.
 
@@ -350,15 +350,16 @@ npx next typegen && npm run lint && npx tsc --noEmit && npm run build
 - `serviceRequestExpiry.integration.test.js` - rejection of expired offers with `409 Conflict` and atomic acceptance of valid offers.
 - `ticketOrders.integration.test.js` - transactional seat restoration, idempotent repeated rejections, and concurrent last-seat booking.
 
-**Regression tests (28):**
+**Regression tests (31):**
 
 - `v9-regression.test.mjs` (2) - isolated VM-module checks confirming that stale outbox cleanup does not mark a request as `FAILED` when a worker has already processed the event, and that virtual schedule occurrences preserve the schedule `timezone`.
 - `v10-regression.test.mjs` (4) - checks for DST nonexistent-time isolation (`INVALID_EVENT_TIME`), consistency between `getBookingAvailability` and `canReserve` when `startsAtUtc` is missing, preserving valid `startsAtUtc` when `endsAtUtc` is absent, and booking valid virtual occurrences.
 - `v11-regression.test.mjs` (4) - checks that numeric pagination limits used by `EventsPage` are accepted by the API, the archive `$or` predicate survives search filtering (`$and` composition), literal special characters like `[` in search queries do not cause HTTP 500, and virtual DST gap occurrences close booking cleanly.
 - `v12-regression.test.mjs` (6) - checks that invalid durations fall back to the parent event duration, pagination splits 250 records into 100 + 100 + 50 distinct IDs, and the API rejects overlong (>80 chars) or non-string `search` values, unknown `filter` values, and reversed `from`/`to` date ranges with `400`.
 - `v13-regression.test.mjs` (4) - checks that nonexistent calendar dates such as February 30 are rejected with `400`, and that explicit `from`/`to` date ranges are consistently applied to MongoDB aggregation filters for `active`, `all`, and `archived` queries.
-- `v14-regression.test.mjs` (5) - one-sided date ranges in `gePublicActiveEvents`, 250-event pagination in `useCalendarEvents`, cache loading state, and stale response protection.
-- `v15-regression.test.mjs` (3) - configured `api` client `baseURL` resolution (SSR & separate frontend/API origins) and `AbortSignal` forwarding outside query params.
+- `v14-regression.test.mjs` (5) - checks one-sided date ranges in `gePublicActiveEvents`, 250-event pagination in `useCalendarEvents`, cache loading state, and stale response protection.
+- `v15-regression.test.mjs` (3) - verifies configured `api` client `baseURL` resolution (SSR and separate frontend/API origins) and `AbortSignal` forwarding outside query params.
+- `v16-regression.test.mjs` (3) - checks preservation of `ERR_CANCELED` and `ECONNABORTED`/`ETIMEDOUT` errors in the API client and presence of `retry`/`timeoutError` translations across all five locales (`uk`, `en`, `de`, `pl`, `nl`).
 
 **Frontend E2E tests (Playwright):**
 
@@ -372,9 +373,9 @@ npx playwright test
 
 ### Continuous Integration
 
-GitHub Actions is configured in `.github/workflows/ci.yml` and runs on pushes and pull requests to `main`.
+GitHub Actions is configured in `.github/workflows/ci.yml` and runs on pushes and pull requests to `main` using **Node.js 24**.
 
-- **Backend tests:** Provisions Redis 7 and MongoDB 7.0 as a replica set (`rs0`), installs dependencies with `npm ci`, and runs `npm run test:unit` and `npm run test:integration`.
+- **Backend tests:** Provisions Redis 7 and MongoDB 7.0 as a replica set (`rs0`), installs dependencies with `npm ci`, and runs `npm run lint`, `npm run test:unit`, `npm run test:regression`, and `npm run test:integration`.
 - **Frontend checks:** Installs dependencies with `npm ci`, runs Next.js type generation, ESLint, TypeScript validation, unused-code checks (`knip`), and a production build.
 
 ## Engineering Highlights
